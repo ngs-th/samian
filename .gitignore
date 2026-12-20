@@ -1,0 +1,56 @@
+# Local environment, secrets, and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+auth.json
+*.log
+npm-debug.log*
+
+# Runtime databases, backups, snapshots, and dumps
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite*
+*.dump
+*.backup
+data/
+storage/tenants/
+storage/backups/
+storage/app/private/
+storage/framework/
+storage/logs/
+bootstrap/cache/
+public/storage
+
+# Build and dependency output
+node_modules/
+vendor/
+public/build/
+public/hot
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Android / IDE / OS
+.gradle/
+build/
+local.properties
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local BMAD and agent artifacts (may contain private planning context)
+_bmad/
+_bmad-output/
+.agent/
+.agents/
+.claude/
+opencode.json
