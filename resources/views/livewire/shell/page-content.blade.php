@@ -5,6 +5,8 @@
         <livewire:ledger.allocations />
     @elseif ($pageKey === 'overview')
         <livewire:ledger.overview />
+    @elseif ($pageKey === 'settings')
+        <livewire:ledger.settings />
     @elseif ($pageKey === 'transactions')
         <livewire:ledger.transactions :open="$open" />
     @else

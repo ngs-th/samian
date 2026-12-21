@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\TenantExportDownloadController;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Onboarding\Wizard;
@@ -33,4 +34,7 @@ Route::middleware('auth')->prefix('t/{tenant}')->group(function (): void {
     Route::livewire('tax', TenantPage::class)->defaults('page', 'tax')->name('tenant.tax');
     Route::livewire('documents', TenantPage::class)->defaults('page', 'documents')->name('tenant.documents');
     Route::livewire('settings', TenantPage::class)->defaults('page', 'settings')->name('tenant.settings');
+    Route::get('exports/{reference}/download', TenantExportDownloadController::class)
+        ->whereUuid('reference')
+        ->name('tenant.exports.download');
 });

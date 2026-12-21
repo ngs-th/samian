@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Domain\Backup\TenantBackup;
+use App\Domain\Export\TenantExport;
 use App\Domain\Ledger\AllocationLedger;
 use App\Domain\Ledger\LedgerDatabase;
 use App\Domain\Ledger\LedgerGate;
@@ -32,6 +34,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(LedgerGate::class);
         $this->app->bind(LedgerReader::class);
         $this->app->bind(LedgerWriter::class);
+        $this->app->bind(TenantExport::class, fn (): TenantExport => new TenantExport(TenantExport::defaultRoot()));
+        $this->app->bind(TenantBackup::class, fn ($app): TenantBackup => new TenantBackup($app->make(TenantRegistry::class), $app->make(TenantDatabaseProvisioner::class), $app->make(TenantContext::class), $app->make(LedgerDatabase::class), TenantBackup::defaultRoot()));
     }
 
     public function boot(): void
