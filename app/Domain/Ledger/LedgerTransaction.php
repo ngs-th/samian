@@ -103,15 +103,13 @@ final readonly class LedgerTransaction
             return null;
         }
 
-        if ($this->kind === self::KIND_TRANSFER) {
-            $fromIsAccount = $this->signedSatang < 0;
-        } elseif ($this->kind === self::KIND_REVERSAL) {
-            $fromIsAccount = $this->signedSatang > 0;
-        } else {
+        if ($this->kind !== self::KIND_TRANSFER && $this->kind !== self::KIND_REVERSAL) {
             return null;
         }
 
-        return $fromIsAccount
+        // Money always flows out of the account when signed is negative; this
+        // holds for normal transfer legs and for reversal legs alike.
+        return $this->signedSatang < 0
             ? $this->accountName.' → '.$this->counterpartAccountName
             : $this->counterpartAccountName.' → '.$this->accountName;
     }

@@ -162,7 +162,7 @@
     </div>
 
     {{-- Detail flyout (W-04): full record + origin + กลับรายการ only --}}
-    <flux:modal name="tx-detail" variant="flyout" position="right" class="w-full max-w-md dark:bg-[#141414] dark:border-s-[#262626]" data-testid="tx-detail">
+    <flux:modal name="tx-detail" variant="flyout" position="right" class="w-full max-w-md dark:bg-[#141414]! dark:border-s-[#262626]!" data-testid="tx-detail">
         @if ($detail)
             @php $d = $detail['transaction']; $sib = $detail['sibling']; @endphp
             <div class="flex flex-col gap-4" data-testid="tx-detail-body">

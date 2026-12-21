@@ -55,15 +55,15 @@
             @endif
         </div>
     @else
-        {{-- Desktop table (md and up) --}}
-        <div class="hidden md:block">
+        {{-- Desktop table (lg and up) --}}
+        <div class="hidden lg:block">
             <flux:table class="w-full" style="table-layout: fixed">
                 <flux:table.columns>
-                    <flux:table.column class="w-[24%]">กระเป๋า</flux:table.column>
-                    <flux:table.column align="end" class="w-[16%]">จัดสรร</flux:table.column>
-                    <flux:table.column align="end" class="w-[16%]">ใช้แล้ว</flux:table.column>
-                    <flux:table.column class="w-[36%]">คงเหลือ</flux:table.column>
-                    <flux:table.column align="end" class="w-[8%]"><span class="sr-only">จัดการ</span></flux:table.column>
+                    <flux:table.column>กระเป๋า</flux:table.column>
+                    <flux:table.column align="end" class="w-[10.5rem]">จัดสรร</flux:table.column>
+                    <flux:table.column align="end" class="w-[10.5rem]">ใช้แล้ว</flux:table.column>
+                    <flux:table.column class="w-[10.5rem]">คงเหลือ</flux:table.column>
+                    <flux:table.column align="end" class="w-[3.5rem]"><span class="sr-only">จัดการ</span></flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>
                     @foreach ($buckets as $item)
@@ -112,8 +112,8 @@
             </flux:table>
         </div>
 
-        {{-- Mobile list (< md) --}}
-        <div class="flex flex-col gap-3 md:hidden">
+        {{-- Mobile/card list (< lg) --}}
+        <div class="flex flex-col gap-3 lg:hidden">
             @foreach ($buckets as $item)
                 <div wire:key="bucket-mobile-{{ $item->id }}" class="rounded-lg border border-[#e5e2dd] bg-[#f9fafb] p-3 dark:border-[#262626] dark:bg-[#1c1c1c]">
                     <div class="flex items-start justify-between gap-3">
