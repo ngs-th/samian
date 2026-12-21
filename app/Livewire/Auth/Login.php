@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
 use App\Domain\Tenant\Contracts\TenantRegistry;
@@ -60,7 +61,18 @@ final class Login extends Component
         session()->put('tenant_id', $verified->id);
         session()->put('tenant_owner_id', (int) $user->id);
 
-        $this->redirectRoute($ledger->isOnboarded($verified) ? 'tenant.overview' : 'tenant.onboarding', ['tenant' => $verified->id]);
+        try {
+            $onboarded = $ledger->isOnboarded($verified);
+        } catch (LedgerRejectedException) {
+            Auth::logout();
+            session()->invalidate();
+            session()->regenerateToken();
+            $this->addError('email', 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง');
+
+            return;
+        }
+
+        $this->redirectRoute($onboarded ? 'tenant.overview' : 'tenant.onboarding', ['tenant' => $verified->id]);
     }
 
     public function render(): View

@@ -38,20 +38,38 @@ final class Wizard extends Component
     {
         $tenant = $ledger->tenant();
 
-        if ($ledger->isOnboarded()) {
+        if ($tenant->readOnly()) {
             $this->redirectRoute('tenant.overview', ['tenant' => $tenant->id]);
 
             return;
         }
 
+        try {
+            if ($ledger->isOnboarded()) {
+                $this->redirectRoute('tenant.overview', ['tenant' => $tenant->id]);
+
+                return;
+            }
+        } catch (LedgerRejectedException) {
+            abort(404, 'ไม่พบหน้านี้ในบัญชีนี้');
+        }
+
         $this->account_type = $tenant->type;
         $this->tenant_name = $tenant->name;
-        $this->account_name = $tenant->isCompany() ? '' : '';
+        $this->account_name = '';
     }
 
     public function nextFromType(TenantLedger $ledger, TenantRegistry $registry): void
     {
         $this->resetErrorBag();
+
+        try {
+            $tenant = $ledger->tenant();
+        } catch (LedgerRejectedException $e) {
+            $this->addError('tenant_name', $e->getMessage());
+
+            return;
+        }
 
         $name = trim(preg_replace('/\s+/u', ' ', $this->tenant_name) ?? '');
 
@@ -67,7 +85,12 @@ final class Wizard extends Component
             return;
         }
 
-        $tenant = $ledger->tenant();
+        if ($tenant->readOnly()) {
+            $this->addError('tenant_name', 'บัญชีนี้อยู่ในโหมดอ่านอย่างเดียว แก้ไขไม่ได้');
+
+            return;
+        }
+
         if ($name !== $tenant->name) {
             $registry->rename($tenant->id, $name);
         }

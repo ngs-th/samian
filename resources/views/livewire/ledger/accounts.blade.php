@@ -1,7 +1,9 @@
 <div>
-    <div class="mb-4 flex justify-end">
-        <flux:button variant="primary" icon="plus" wire:click="openCreate">{{ $accounts === [] ? 'เพิ่มบัญชีแรก' : 'เพิ่มบัญชี' }}</flux:button>
-    </div>
+    @if (! $readOnly)
+        <div class="mb-4 flex justify-end">
+            <flux:button variant="primary" icon="plus" wire:click="openCreate">{{ $accounts === [] ? 'เพิ่มบัญชีแรก' : 'เพิ่มบัญชี' }}</flux:button>
+        </div>
+    @endif
 
     @if ($accounts === [])
         <flux:card>
@@ -15,7 +17,7 @@
 
         {{-- Desktop table (md and up) --}}
         <flux:card class="hidden md:block">
-            <flux:table>
+            <flux:table class="w-full">
                 <flux:table.columns>
                     <flux:table.column>บัญชี</flux:table.column>
                     <flux:table.column>ชนิด</flux:table.column>
@@ -26,14 +28,19 @@
                     @foreach ($accounts as $item)
                         <flux:table.row wire:key="account-row-{{ $item->id }}">
                             <flux:table.cell variant="strong">
-                                <span class="{{ $item->isClosed() ? 'font-normal text-[#6b7280] dark:text-[#888888]' : '' }}">{{ $item->name }}@if ($item->isClosed()) <span class="font-normal">(ปิดแล้ว)</span>@endif</span>
+                                <span class="flex min-w-0 max-w-full items-baseline gap-1">
+                                    <span class="min-w-0 truncate {{ $item->isClosed() ? 'font-normal text-[#6b7280] dark:text-[#888888]' : '' }}">{{ $item->name }}</span>
+                                    @if ($item->isClosed())
+                                        <span class="shrink-0 whitespace-nowrap font-normal text-[#6b7280] dark:text-[#888888]">(ปิดแล้ว)</span>
+                                    @endif
+                                </span>
                             </flux:table.cell>
                             <flux:table.cell>{{ $item->typeLabel() }}</flux:table.cell>
                             <flux:table.cell align="end">
                                 <span class="money {{ $item->isClosed() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ \App\Domain\Ledger\Satang::hero($item->balanceSatang) }}</span>
                             </flux:table.cell>
                             <flux:table.cell align="end">
-                                @if (! $item->isClosed())
+                                @if (! $item->isClosed() && ! $readOnly)
                                     <flux:dropdown position="bottom" align="end">
                                         <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
                                         <flux:menu>
@@ -53,15 +60,18 @@
         <div class="flex flex-col gap-3 md:hidden">
             @foreach ($accounts as $item)
                 <flux:card wire:key="account-mobile-{{ $item->id }}" class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="truncate text-sm font-medium {{ $item->isClosed() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">
-                            {{ $item->name }}@if ($item->isClosed()) <span class="font-normal">(ปิดแล้ว)</span>@endif
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-baseline gap-1">
+                            <span class="truncate text-sm font-medium {{ $item->isClosed() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ $item->name }}</span>
+                            @if ($item->isClosed())
+                                <span class="shrink-0 whitespace-nowrap text-xs font-normal text-[#6b7280] dark:text-[#888888]">(ปิดแล้ว)</span>
+                            @endif
                         </div>
                         <div class="mt-0.5 text-xs text-[#6b7280] dark:text-[#888888]">{{ $item->typeLabel() }}</div>
                     </div>
                     <div class="flex shrink-0 items-center gap-1">
                         <span class="money text-sm {{ $item->isClosed() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ \App\Domain\Ledger\Satang::hero($item->balanceSatang) }}</span>
-                        @if (! $item->isClosed())
+                        @if (! $item->isClosed() && ! $readOnly)
                             <flux:dropdown position="bottom" align="end">
                                 <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
                                 <flux:menu>
@@ -86,23 +96,25 @@
                 บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
             </div>
 
-            <flux:input wire:model="name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น กสิร ออมทรัพย์" />
-            <flux:error name="name" />
+            <flux:input wire:model.live.debounce.300ms="name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น กสิกร ออมทรัพย์" />
 
             <flux:radio.group wire:model.live="type" variant="segmented" label="ชนิด">
                 <flux:radio value="cash" label="เงินสด" />
                 <flux:radio value="bank" label="ธนาคาร" />
                 <flux:radio value="credit_card" label="บัตรเครดิต" />
             </flux:radio.group>
-            <flux:error name="type" />
 
-            <flux:input wire:model="opening_balance" label="{{ $type === 'credit_card' ? 'ยอดหนี้ตั้งต้น (฿)' : 'ยอดตั้งต้น (฿)' }}" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" />
-            <flux:error name="opening_balance" />
+            <flux:input wire:model.live.debounce.300ms="opening_balance" label="{{ $type === 'credit_card' ? 'ยอดหนี้ตั้งต้น (฿)' : 'ยอดตั้งต้น (฿)' }}" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" />
 
             @if ($type === 'credit_card')
                 <flux:input wire:model="credit_limit" label="วงเงินบัตร (฿) — ไม่บังคับ" type="text" inputmode="decimal" placeholder="เว้นว่างถ้าไม่กำหนด" />
-                <flux:error name="credit_limit" />
             @endif
+
+            <div class="flex flex-col gap-1 rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8" data-testid="create-echo">
+                <div>ชื่อบัญชี: <strong>{{ $createEcho['name'] }}</strong></div>
+                <div>ยอดที่จะบันทึก: <span class="money">{{ $createEcho['stored'] }}</span></div>
+                <div>ยอดเงินจริงรวม: <span class="money">{{ $createEcho['before'] }}</span> → <span class="money">{{ $createEcho['after'] }}</span></div>
+            </div>
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
@@ -129,8 +141,7 @@
                 </div>
             @endif
 
-            <flux:input wire:model="editing_name" label="ชื่อใหม่" type="text" maxlength="80" />
-            <flux:error name="editing_name" />
+            <flux:input wire:model.live.debounce.300ms="editing_name" label="ชื่อใหม่" type="text" maxlength="80" />
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>

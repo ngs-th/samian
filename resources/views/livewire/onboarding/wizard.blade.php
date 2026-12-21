@@ -24,7 +24,6 @@
                     <flux:radio value="personal" icon="user" label="ส่วนตัว (บุคคล)" description="เงินส่วนตัว ค่าใช้จ่าย" />
                     <flux:radio value="company" icon="building-office" label="บริษัท / ฟรีแลนซ์" description="รายรับ เอกสาร ภาษี" />
                 </flux:radio.group>
-                <flux:error name="account_type" />
 
                 <flux:callout icon="information-circle" variant="secondary">
                     <flux:text>ประเภทบัญชีถูกกำหนดตอนสมัครแล้ว และเปลี่ยนภายหลังไม่ได้</flux:text>
@@ -46,21 +45,17 @@
                 </div>
 
                 <flux:input wire:model="account_name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น กสิกร ออมทรัพย์" />
-                <flux:error name="account_name" />
 
-                <flux:radio.group wire:model="account_type_choice" variant="segmented" label="ชนิด">
+                <flux:radio.group wire:model.live="account_type_choice" variant="segmented" label="ชนิด">
                     <flux:radio value="cash" label="เงินสด" />
                     <flux:radio value="bank" label="ธนาคาร" />
                     <flux:radio value="credit_card" label="บัตรเครดิต" />
                 </flux:radio.group>
-                <flux:error name="account_type_choice" />
 
                 <flux:input wire:model="opening_balance" label="{{ $account_type_choice === 'credit_card' ? 'ยอดหนี้ตั้งต้น (฿)' : 'ยอดตั้งต้น (฿)' }}" type="text" inputmode="decimal" placeholder="0.00" description="ใส่ทศนิยมได้ไม่เกิน 2 ตำแหน่ง" />
-                <flux:error name="opening_balance" />
 
                 @if ($account_type_choice === 'credit_card')
                     <flux:input wire:model="credit_limit" label="วงเงินบัตร (฿) — ไม่บังคับ" type="text" inputmode="decimal" placeholder="เว้นว่างถ้าไม่กำหนด" />
-                    <flux:error name="credit_limit" />
                 @endif
 
                 <div class="flex justify-between gap-3">

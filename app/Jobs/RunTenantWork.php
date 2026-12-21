@@ -16,8 +16,8 @@ use Illuminate\Queue\SerializesModels;
 /**
  * Queue-side tenant work (AD-10): the tenant and owner are re-verified against
  * the registry and manifest before the tenant database is opened through an
- * on-demand DB::build() connection, and that connection is always purged when
- * the job ends.
+ * on-demand LedgerDatabase connection, and that connection is always purged
+ * when the job ends.
  */
 final class RunTenantWork implements ShouldQueue
 {

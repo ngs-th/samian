@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Ledger;
 
+use App\Domain\Ledger\BalancePolicy;
 use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\FinancialAccount;
+use App\Domain\Ledger\Satang;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\TenantContext;
 use Flux\Flux;
@@ -179,10 +181,46 @@ final class Accounts extends Component
 
         return view('livewire.ledger.accounts', [
             'tenant' => $tenant,
+            'readOnly' => (bool) $tenant->readOnly(),
             'accounts' => $accounts,
             'totalSatang' => $total,
             'closing' => $this->closingId !== null ? $this->find($accounts, $this->closingId) : null,
             'editing' => $this->editingId !== null ? $this->find($accounts, $this->editingId) : null,
+            'createEcho' => $this->createEcho($total),
         ]);
+    }
+
+    /**
+     * Live Gate echo for the create modal: name, the balance that will be
+     * stored (credit card debt shown negative) and total real money before → after.
+     *
+     * @return array{name: string, stored: string, before: string, after: string, valid: bool}
+     */
+    private function createEcho(int $total): array
+    {
+        $name = trim(preg_replace('/\s+/u', ' ', $this->name) ?? '');
+        $before = Satang::hero($total);
+        $stored = '—';
+        $after = '—';
+        $valid = false;
+
+        try {
+            $satang = Satang::fromDecimalString($this->opening_balance);
+            if (in_array($this->type, BalancePolicy::TYPES, true)) {
+                $balance = $this->type === 'credit_card' && $satang > 0 ? -$satang : $satang;
+                $stored = Satang::hero($balance);
+                $after = Satang::hero($total + $balance);
+                $valid = true;
+            }
+        } catch (\InvalidArgumentException) {
+        }
+
+        return [
+            'name' => $name !== '' ? $name : '—',
+            'stored' => $stored,
+            'before' => $before,
+            'after' => $after,
+            'valid' => $valid,
+        ];
     }
 }

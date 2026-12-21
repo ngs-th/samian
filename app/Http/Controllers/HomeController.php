@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
 use App\Domain\Tenant\Contracts\TenantRegistry;
@@ -40,6 +41,12 @@ final class HomeController extends Controller
             throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
         }
 
-        return redirect()->route($ledger->isOnboarded($verified) ? 'tenant.overview' : 'tenant.onboarding', ['tenant' => $verified->id]);
+        try {
+            $onboarded = $ledger->isOnboarded($verified);
+        } catch (LedgerRejectedException) {
+            throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
+        }
+
+        return redirect()->route($onboarded ? 'tenant.overview' : 'tenant.onboarding', ['tenant' => $verified->id]);
     }
 }

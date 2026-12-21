@@ -52,7 +52,12 @@ final readonly class Tenant
      */
     public function readOnly(): bool
     {
-        return $this->degraded || $this->isSuspended();
+        return $this->degraded || $this->status !== 'active';
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === 'active';
     }
 
     public function accentColor(): string

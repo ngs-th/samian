@@ -10,9 +10,9 @@ use Illuminate\Database\QueryException;
 
 /**
  * Tenant-scoped ledger work. Every method resolves the verified tenant from
- * TenantContext, builds an on-demand connection via LedgerDatabase (DB::build),
- * scopes every query by tenant_id, runs writes in one IMMEDIATE transaction,
- * and purges the connection when done.
+ * TenantContext, opens an on-demand connection via LedgerDatabase, scopes every
+ * query by tenant_id, refuses writes for read-only/degraded/suspended tenants,
+ * runs writes in one IMMEDIATE transaction, and purges the connection when done.
  */
 final class TenantLedger
 {
@@ -44,6 +44,12 @@ final class TenantLedger
     {
         $tenant = $this->tenant($tenant);
 
+        // Degraded/suspended tenants stay on the read-only overview instead of
+        // being pushed into onboarding they cannot complete.
+        if ($tenant->readOnly()) {
+            return true;
+        }
+
         try {
             $connection = $this->database->connection($tenant->dbPath);
 
@@ -55,8 +61,8 @@ final class TenantLedger
                 ->where('tenant_id', $tenant->id)
                 ->where('key', self::ONBOARDING_KEY)
                 ->exists();
-        } catch (\Throwable) {
-            return false;
+        } catch (\Throwable $e) {
+            throw new LedgerRejectedException('LEDGER_UNREADABLE', 'อ่านข้อมูลบัญชีนี้ไม่ได้ในขณะนี้', previous: $e);
         } finally {
             $this->database->purge();
         }
@@ -203,6 +209,7 @@ final class TenantLedger
     private function runInTransaction(callable $callback): mixed
     {
         $tenant = $this->tenant();
+        $this->ensureWritable($tenant);
 
         try {
             $connection = $this->database->connection($tenant->dbPath);
@@ -210,6 +217,17 @@ final class TenantLedger
             return $connection->transaction(fn () => $callback($connection));
         } finally {
             $this->database->purge();
+        }
+    }
+
+    private function ensureWritable(Tenant $tenant): void
+    {
+        if ($tenant->isSuspended()) {
+            throw new LedgerRejectedException('TENANT_SUSPENDED', 'บัญชีนี้ถูกพักการใช้งานชั่วคราว แก้ไขรายการไม่ได้');
+        }
+
+        if ($tenant->readOnly()) {
+            throw new LedgerRejectedException('TENANT_READ_ONLY', 'บัญชีนี้อยู่ในโหมดอ่านอย่างเดียว แก้ไขรายการไม่ได้');
         }
     }
 

@@ -2,12 +2,14 @@
 
 namespace App\Livewire\Shell;
 
+use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\TenantContext;
 use App\Domain\Tenant\Tenant;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class TenantPage extends Component
 {
@@ -22,10 +24,18 @@ final class TenantPage extends Component
 
         $tenant = app(TenantContext::class)->current();
 
-        if ($tenant instanceof Tenant && ! app(TenantLedger::class)->isOnboarded()) {
-            $this->redirectRoute('tenant.onboarding', ['tenant' => $tenant->id]);
+        if ($tenant instanceof Tenant) {
+            try {
+                $onboarded = app(TenantLedger::class)->isOnboarded();
+            } catch (LedgerRejectedException) {
+                throw new NotFoundHttpException(message: 'ไม่พบหน้านี้ในบัญชีนี้');
+            }
 
-            return;
+            if (! $onboarded) {
+                $this->redirectRoute('tenant.onboarding', ['tenant' => $tenant->id]);
+
+                return;
+            }
         }
 
         $this->page = $page;
