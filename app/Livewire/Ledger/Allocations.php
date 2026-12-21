@@ -189,6 +189,20 @@ final class Allocations extends Component
         $this->resetErrorBag();
         $this->resetValidation();
 
+        $fromEmpty = trim($this->move_from) === '';
+        $toEmpty = trim($this->move_to) === '';
+
+        if ($fromEmpty || $toEmpty) {
+            if ($fromEmpty) {
+                $this->addError('move_from', 'กรุณาเลือกกระเป๋าต้นทาง');
+            }
+            if ($toEmpty) {
+                $this->addError('move_to', 'กรุณาเลือกกระเป๋าปลายทาง');
+            }
+
+            return;
+        }
+
         try {
             $ledger->move((int) $this->move_from, (int) $this->move_to, $this->moving_amount);
         } catch (LedgerRejectedException $e) {
@@ -207,7 +221,7 @@ final class Allocations extends Component
     private function moveErrorField(string $reason): string
     {
         return match ($reason) {
-            'ALLOCATION_SAME_BUCKET', 'BUCKET_NOT_FOUND', 'BUCKET_ARCHIVED', 'ALLOCATION_INSUFFICIENT_BUCKET' => 'move_to',
+            'ALLOCATION_SAME_BUCKET', 'BUCKET_NOT_FOUND', 'BUCKET_ARCHIVED' => 'move_to',
             default => 'moving_amount',
         };
     }

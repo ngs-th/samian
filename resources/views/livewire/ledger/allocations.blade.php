@@ -11,15 +11,15 @@
     </div>
 
     {{-- Three totals + progress --}}
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="allocation-summary">
+    <div class="grid grid-cols-1 gap-3 lg:grid-cols-3" data-testid="allocation-summary">
         <div class="rounded-lg border border-[#e5e2dd] p-3 dark:border-[#262626]">
             <flux:text size="sm">ยอดเงินจริง (อ้างอิง)</flux:text>
-            <div class="money mt-1 text-lg font-medium" data-testid="summary-real">{{ \App\Domain\Ledger\Satang::hero($summary['real']) }}</div>
+            <div class="money mt-1 text-lg font-medium whitespace-nowrap" data-testid="summary-real">{{ \App\Domain\Ledger\Satang::hero($summary['real']) }}</div>
             <flux:text size="sm" class="mt-1 text-[#6b7280] dark:text-[#888888]">ไม่เปลี่ยนแปลงเมื่อจัดสรร</flux:text>
         </div>
         <div class="rounded-lg border border-[#e5e2dd] p-3 dark:border-[#262626]">
             <flux:text size="sm">จัดสรรแล้ว</flux:text>
-            <div class="money mt-1 text-lg font-medium" data-testid="summary-allocated">{{ \App\Domain\Ledger\Satang::hero($summary['allocated']) }}</div>
+            <div class="money mt-1 text-lg font-medium whitespace-nowrap" data-testid="summary-allocated">{{ \App\Domain\Ledger\Satang::hero($summary['allocated']) }}</div>
             <div class="mt-2 flex items-center gap-2">
                 <div class="w-full" data-testid="progress-allocated" data-percent="{{ $allocatedPercent }}">
                     <flux:progress :value="$allocatedPercent" />
@@ -29,7 +29,7 @@
         </div>
         <div class="rounded-lg border border-[#e5e2dd] p-3 dark:border-[#262626]">
             <flux:text size="sm">ยังไม่จัดสรร</flux:text>
-            <div class="money mt-1 text-lg font-medium" data-testid="summary-unallocated">{{ \App\Domain\Ledger\Satang::hero($summary['unallocated']) }}</div>
+            <div class="money mt-1 text-lg font-medium whitespace-nowrap" data-testid="summary-unallocated">{{ \App\Domain\Ledger\Satang::hero($summary['unallocated']) }}</div>
             <div class="mt-2 flex items-center gap-2">
                 <div class="w-full" data-testid="progress-unallocated" data-percent="{{ max(0, 100 - $allocatedPercent) }}">
                     <flux:progress :value="max(0, 100 - $allocatedPercent)" />
