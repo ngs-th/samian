@@ -105,7 +105,7 @@
     </flux:main>
 
     @php $bottomTabClass = 'flex-col justify-center gap-0.5 h-14! px-1! py-1.5 text-xs [&>[data-content]]:ms-0! [&>[data-content]]:flex-none! [&>[data-content]]:text-xs! [&>[data-content]]:leading-normal!'; @endphp
-    <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[#e5e2dd] bg-white md:hidden dark:border-[#262626] dark:bg-[#141414]" aria-label="เมนูด้านล่าง">
+    <nav class="fixed inset-x-0 bottom-0 z-30 grid {{ $tenant->readOnly() ? 'grid-cols-3' : 'grid-cols-4' }} border-t border-[#e5e2dd] bg-white md:hidden dark:border-[#262626] dark:bg-[#141414]" aria-label="เมนูด้านล่าง">
         <flux:navbar.item icon="home" :href="route('tenant.overview', ['tenant' => $tenant->id])" :current="($currentPage ?? 'overview') === 'overview'" :aria-current="($currentPage ?? 'overview') === 'overview' ? 'page' : null" :class="$bottomTabClass">
             ภาพรวม
         </flux:navbar.item>
@@ -115,9 +115,11 @@
         <flux:navbar.item icon="inbox" :href="route('tenant.inbox', ['tenant' => $tenant->id])" :current="($currentPage ?? 'overview') === 'inbox'" :aria-current="($currentPage ?? 'overview') === 'inbox' ? 'page' : null" :class="$bottomTabClass">
             กล่องตรวจ
         </flux:navbar.item>
-        <flux:navbar.item icon="plus" :href="route('tenant.transactions', ['tenant' => $tenant->id])" :class="$bottomTabClass">
-            บันทึก
-        </flux:navbar.item>
+        @if (! $tenant->readOnly())
+            <flux:navbar.item icon="plus" :href="route('tenant.transactions', ['tenant' => $tenant->id, 'open' => 1])" data-testid="bottom-record-btn" :class="$bottomTabClass">
+                บันทึก
+            </flux:navbar.item>
+        @endif
     </nav>
 
     <flux:toast />

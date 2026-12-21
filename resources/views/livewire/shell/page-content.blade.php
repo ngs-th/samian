@@ -6,7 +6,7 @@
     @elseif ($pageKey === 'overview')
         <livewire:ledger.overview />
     @elseif ($pageKey === 'transactions')
-        <livewire:ledger.transactions />
+        <livewire:ledger.transactions :open="$open" />
     @else
         <flux:card>
             <div class="flex flex-col gap-3">

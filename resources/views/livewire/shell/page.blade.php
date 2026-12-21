@@ -1,4 +1,4 @@
-<div>
+<div @if (! $tenant->readOnly()) x-data x-on:keydown.window="if ($event.code === 'KeyN' && ! $event.repeat && ! $event.metaKey && ! $event.ctrlKey && ! $event.altKey && ! ['INPUT', 'TEXTAREA', 'SELECT'].includes($event.target.tagName) && ! $event.target.isContentEditable && ! document.querySelector('dialog[open]')) { $event.preventDefault(); @if ($pageKey === 'transactions') $dispatch('record-open'); @else window.location.href = @js(route('tenant.transactions', ['tenant' => $tenant->id, 'open' => 1])); @endif }" @endif>
     <div class="mb-6 flex items-start justify-between gap-3">
         <div class="min-w-0">
             <flux:heading size="xl" level="1">{{ $meta['title'] }}</flux:heading>
@@ -13,5 +13,5 @@
         @endif
     </div>
 
-    <livewire:shell.page-content :page-key="$pageKey" :key="'page-content-'.$pageKey" />
+    <livewire:shell.page-content :page-key="$pageKey" :open="request()->query('open') === '1'" :key="'page-content-'.$pageKey" />
 </div>

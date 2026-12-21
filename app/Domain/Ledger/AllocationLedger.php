@@ -330,9 +330,9 @@ final class AllocationLedger
     }
 
     /**
-     * allocated = every active bucket's original plan (remaining + used), so
-     * spending from a bucket does not silently free up plan money; unallocated
-     * stays real - allocated.
+     * allocated = sum of active bucket remaining balances only; spending from
+     * a bucket already lowers both the real account and the bucket, so adding
+     * `used` back would double-count it (B3). unallocated = real - allocated.
      *
      * @return array{real: int, allocated: int, unallocated: int}
      */
@@ -348,13 +348,10 @@ final class AllocationLedger
 
         $allocated = 0;
         if ($connection->getSchemaBuilder()->hasTable('allocation_buckets')) {
-            $used = $this->usageFrom($connection, $tenantId);
-            foreach ($connection->table('allocation_buckets')
+            $allocated = (int) $connection->table('allocation_buckets')
                 ->where('tenant_id', $tenantId)
                 ->where('status', '!=', 'archived')
-                ->get(['id', 'balance_satang']) as $bucket) {
-                $allocated += (int) $bucket->balance_satang + max(0, (int) ($used[(int) $bucket->id] ?? 0));
-            }
+                ->sum('balance_satang');
         }
 
         return [

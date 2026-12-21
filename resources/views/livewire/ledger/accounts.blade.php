@@ -40,7 +40,9 @@
                                 <span class="money {{ $item->isClosed() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ \App\Domain\Ledger\Satang::hero($item->balanceSatang) }}</span>
                             </flux:table.cell>
                             <flux:table.cell align="end">
-                                @if (! $item->isClosed() && ! $readOnly)
+                                @if ($readOnly)
+                                    <flux:button size="sm" variant="ghost" icon="list-bullet" :href="route('tenant.transactions', ['tenant' => $tenant->id, 'account_id' => $item->id])" data-testid="account-view-tx-{{ $item->id }}">ดูรายการ</flux:button>
+                                @elseif (! $item->isClosed())
                                     <flux:dropdown position="bottom" align="end">
                                         <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
                                         <flux:menu>
@@ -72,7 +74,9 @@
                     </div>
                     <div class="flex shrink-0 items-center gap-1">
                         <span class="money text-sm {{ $item->isClosed() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ \App\Domain\Ledger\Satang::hero($item->balanceSatang) }}</span>
-                        @if (! $item->isClosed() && ! $readOnly)
+                        @if ($readOnly)
+                            <flux:button size="sm" variant="ghost" icon="list-bullet" :href="route('tenant.transactions', ['tenant' => $tenant->id, 'account_id' => $item->id])" data-testid="account-view-tx-mobile-{{ $item->id }}">ดูรายการ</flux:button>
+                        @elseif (! $item->isClosed())
                             <flux:dropdown position="bottom" align="end">
                                 <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
                                 <flux:menu>
@@ -122,7 +126,7 @@
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
                 <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
             </div>
@@ -149,7 +153,7 @@
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
                 <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
             </div>
@@ -179,7 +183,7 @@
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
                 <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
             </div>

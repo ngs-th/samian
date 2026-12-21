@@ -70,6 +70,12 @@ final class Transactions extends Component
 
     public string $wht = '';
 
+    public string $tax_base = '';
+
+    public bool $vat_manual = false;
+
+    public bool $wht_manual = false;
+
     public string $vat_rate = '';
 
     public string $wht_rate = '';
@@ -84,12 +90,12 @@ final class Transactions extends Component
 
     public ?string $saved_message = null;
 
-    public function mount(): void
+    public function mount(bool $open = false): void
     {
         $this->effective_date = now()->toDateString();
         $this->reversal_date = now()->toDateString();
 
-        if ((int) request()->query('open', 0) === 1) {
+        if ($open && app(LedgerWriter::class)->hasWritableTenant()) {
             $this->openRecord('income');
         }
     }
@@ -149,8 +155,11 @@ final class Transactions extends Component
         $this->bucket_id = '';
         $this->vat = '';
         $this->wht = '';
+        $this->tax_base = '';
         $this->vat_rate = '';
         $this->wht_rate = '';
+        $this->vat_manual = false;
+        $this->wht_manual = false;
         $this->tax_open = false;
         $this->saved_at = null;
         $this->saved_message = null;
@@ -168,6 +177,9 @@ final class Transactions extends Component
      */
     public function recordAgain(int $transactionId, LedgerReader $reader): void
     {
+        $this->resetErrorBag();
+        $this->resetValidation();
+
         $found = $reader->detail($transactionId);
         if ($found === null) {
             return;
@@ -207,6 +219,11 @@ final class Transactions extends Component
 
         $this->vat = $tx->vatSatang !== null ? Satang::toDecimalString($tx->vatSatang) : '';
         $this->wht = $tx->whtSatang !== null ? Satang::toDecimalString($tx->whtSatang) : '';
+        $this->tax_base = '';
+        $this->vat_rate = '';
+        $this->wht_rate = '';
+        $this->vat_manual = false;
+        $this->wht_manual = false;
         $this->tax_open = $tx->vatSatang !== null || $tx->whtSatang !== null;
         $this->dispatch('modal-close', name: 'tx-detail');
         $this->dispatch('modal-show', name: 'record-entry');
@@ -218,8 +235,26 @@ final class Transactions extends Component
         $this->autofillFromRate('wht');
     }
 
+    public function updatedTaxBase(): void
+    {
+        $this->autofillFromRate('vat');
+        $this->autofillFromRate('wht');
+    }
+
+    public function updatedVat(): void
+    {
+        $this->vat_manual = true;
+    }
+
+    public function updatedWht(): void
+    {
+        $this->wht_manual = true;
+    }
+
     public function updatedVatRate(): void
     {
+        $this->vat_manual = false;
+
         if ($this->vat_rate === '') {
             $this->vat = '';
 
@@ -231,6 +266,8 @@ final class Transactions extends Component
 
     public function updatedWhtRate(): void
     {
+        $this->wht_manual = false;
+
         if ($this->wht_rate === '') {
             $this->wht = '';
 
@@ -269,6 +306,7 @@ final class Transactions extends Component
                 ? $writer->recordTransfer($raw, $idempotencyKey, $gate['gate'], $actorId)
                 : $writer->recordIncomeExpense($raw, $idempotencyKey, $gate['gate'], $actorId);
         } catch (LedgerRejectedException $e) {
+            $this->writable = $writer->hasWritableTenant();
             $this->addError($this->recordErrorField($e->reason), $e->getMessage());
 
             return;
@@ -350,8 +388,11 @@ final class Transactions extends Component
         $this->bucket_id = '';
         $this->vat = '';
         $this->wht = '';
+        $this->tax_base = '';
         $this->vat_rate = '';
         $this->wht_rate = '';
+        $this->vat_manual = false;
+        $this->wht_manual = false;
         $this->tax_open = false;
         $this->newIdempotencyKey();
     }
@@ -363,6 +404,10 @@ final class Transactions extends Component
 
     private function autofillFromRate(string $which): void
     {
+        if ($this->{$which.'_manual'}) {
+            return;
+        }
+
         $rate = $this->{$which.'_rate'};
 
         if ($rate === '') {
@@ -374,10 +419,22 @@ final class Transactions extends Component
             return;
         }
 
-        try {
-            $amount = Satang::fromDecimalString($this->amount);
-        } catch (\InvalidArgumentException) {
-            return;
+        $amount = null;
+        if (trim($this->tax_base) !== '') {
+            try {
+                $base = Satang::fromDecimalString($this->tax_base);
+                if ($base > 0) {
+                    $amount = $base;
+                }
+            } catch (\InvalidArgumentException) {
+            }
+        }
+        if ($amount === null) {
+            try {
+                $amount = Satang::fromDecimalString($this->amount);
+            } catch (\InvalidArgumentException) {
+                return;
+            }
         }
 
         if ($amount <= 0) {
@@ -444,13 +501,14 @@ final class Transactions extends Component
         return match ($reason) {
             'AMOUNT_INVALID', 'AMOUNT_TOO_MANY_DECIMALS', 'AMOUNT_OVERFLOW', 'AMOUNT_MUST_BE_POSITIVE',
             'NEGATIVE_NOT_ALLOWED', 'CARD_OVERPAYMENT', 'CARD_LIMIT_EXCEEDED', 'BUCKET_INSUFFICIENT_USE' => 'amount',
-            'ACCOUNT_REQUIRED', 'ACCOUNT_NOT_FOUND', 'ACCOUNT_CLOSED' => 'form_account_id',
+            'ACCOUNT_REQUIRED', 'ACCOUNT_NOT_FOUND' => 'form_account_id',
             'TRANSFER_FROM_REQUIRED' => 'transfer_from',
             'TRANSFER_TO_REQUIRED', 'TRANSFER_SAME_ACCOUNT' => 'transfer_to',
             'BUCKET_NOT_FOUND', 'BUCKET_ARCHIVED', 'BUCKET_TAG_EXPENSE_ONLY' => 'bucket_id',
             'DESCRIPTION_TOO_LONG' => 'description',
             'DATE_INVALID' => 'effective_date',
             'TENANT_READ_ONLY', 'TENANT_SUSPENDED', 'ONBOARDING_REQUIRED' => 'record',
+            'ACCOUNT_CLOSED' => $this->closedAccountField(),
             default => match (true) {
                 str_starts_with($reason, 'VAT_') => 'vat',
                 str_starts_with($reason, 'WHT_') => 'wht',
@@ -458,6 +516,30 @@ final class Transactions extends Component
                 default => 'record',
             },
         };
+    }
+
+    private function closedAccountField(): string
+    {
+        if ($this->entry_type !== 'transfer') {
+            return 'form_account_id';
+        }
+
+        try {
+            foreach (app(TenantLedger::class)->accounts() as $account) {
+                if (! $account->isClosed()) {
+                    continue;
+                }
+                if ((string) $account->id === (string) $this->transfer_from) {
+                    return 'transfer_from';
+                }
+                if ((string) $account->id === (string) $this->transfer_to) {
+                    return 'transfer_to';
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        return 'transfer_to';
     }
 
     public function render(): View
@@ -504,6 +586,13 @@ final class Transactions extends Component
         $echo = $this->gateEcho($accounts, $buckets);
 
         $activeAccounts = array_values(array_filter($accounts, fn (FinancialAccount $a): bool => ! $a->isClosed()));
+        $selectedIds = array_map('intval', array_filter([$this->form_account_id, $this->transfer_from, $this->transfer_to], fn ($v): bool => $v !== ''));
+        $formAccounts = $activeAccounts;
+        foreach ($accounts as $acc) {
+            if ($acc->isClosed() && in_array($acc->id, $selectedIds, true)) {
+                $formAccounts[] = $acc;
+            }
+        }
 
         $this->writable = $writer->hasWritableTenant();
 
@@ -513,7 +602,7 @@ final class Transactions extends Component
             'writable' => $this->writable,
             'result' => $result,
             'readError' => $readError,
-            'accounts' => $activeAccounts,
+            'accounts' => $formAccounts,
             'allAccounts' => $accounts,
             'buckets' => $buckets,
             'detail' => $detail,

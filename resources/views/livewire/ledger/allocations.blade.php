@@ -57,18 +57,18 @@
     @else
         {{-- Desktop table (md and up) --}}
         <div class="hidden md:block">
-            <flux:table class="w-full" style="table-layout: auto">
+            <flux:table class="w-full" style="table-layout: fixed">
                 <flux:table.columns>
-                    <flux:table.column>กระเป๋า</flux:table.column>
-                    <flux:table.column align="end">จัดสรร</flux:table.column>
-                    <flux:table.column align="end">ใช้แล้ว</flux:table.column>
-                    <flux:table.column>คงเหลือ</flux:table.column>
-                    <flux:table.column align="end"><span class="sr-only">จัดการ</span></flux:table.column>
+                    <flux:table.column class="w-[24%]">กระเป๋า</flux:table.column>
+                    <flux:table.column align="end" class="w-[16%]">จัดสรร</flux:table.column>
+                    <flux:table.column align="end" class="w-[16%]">ใช้แล้ว</flux:table.column>
+                    <flux:table.column class="w-[36%]">คงเหลือ</flux:table.column>
+                    <flux:table.column align="end" class="w-[8%]"><span class="sr-only">จัดการ</span></flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>
                     @foreach ($buckets as $item)
                         <flux:table.row wire:key="bucket-row-{{ $item->id }}">
-                            <flux:table.cell variant="strong" style="width: 100%; max-width: 0">
+                            <flux:table.cell variant="strong" class="max-w-0">
                                 <span class="flex min-w-0 max-w-full items-baseline gap-1">
                                     <span class="min-w-0 truncate {{ $item->isArchived() ? 'font-normal text-[#6b7280] dark:text-[#888888]' : '' }}">{{ $item->name }}</span>
                                     @if ($item->isArchived())
@@ -82,12 +82,15 @@
                             <flux:table.cell align="end">
                                 <span class="money whitespace-nowrap {{ $item->isArchived() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}" data-testid="bucket-used-{{ $item->id }}">{{ \App\Domain\Ledger\Satang::hero($used[$item->id]) }}</span>
                             </flux:table.cell>
-                            <flux:table.cell>
-                                <div class="flex min-w-[5.5rem] items-center gap-2">
-                                    <div class="w-full" data-testid="bucket-progress-{{ $item->id }}" data-percent="{{ $progress[$item->id] }}">
-                                        <flux:progress :value="$progress[$item->id]" />
+                            <flux:table.cell class="max-w-0">
+                                <div class="flex w-full min-w-[7rem] flex-col gap-1">
+                                    <span class="money whitespace-nowrap tabular-nums {{ $item->isArchived() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}" data-testid="bucket-remaining-{{ $item->id }}">{{ \App\Domain\Ledger\Satang::hero($remaining[$item->id]) }}</span>
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-full" data-testid="bucket-progress-{{ $item->id }}" data-percent="{{ $progress[$item->id] }}">
+                                            <flux:progress :value="$progress[$item->id]" />
+                                        </div>
+                                        <span class="money shrink-0 text-xs text-[#6b7280] dark:text-[#888888]">{{ $progress[$item->id] }}%</span>
                                     </div>
-                                    <span class="money shrink-0 text-xs text-[#6b7280] dark:text-[#888888]">{{ $progress[$item->id] }}%</span>
                                 </div>
                             </flux:table.cell>
                             <flux:table.cell align="end">
@@ -174,7 +177,7 @@
             <flux:input wire:model.live.debounce.300ms="name" label="ชื่อกระเป๋า" type="text" maxlength="80" placeholder="เช่น ภาษีสำรอง" />
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
                 <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
             </div>
@@ -199,7 +202,7 @@
             <flux:input wire:model.live.debounce.300ms="editing_name" label="ชื่อใหม่" type="text" maxlength="80" />
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
                 <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
             </div>
@@ -227,7 +230,7 @@
             <flux:error name="archive" />
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
                 <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
             </div>
@@ -257,7 +260,7 @@
             <flux:input wire:model.live.debounce.300ms="funding_amount" label="จำนวนเงิน (฿)" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" />
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
                 <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
             </div>
@@ -294,7 +297,7 @@
             <flux:input wire:model.live.debounce.300ms="moving_amount" label="จำนวนเงิน (฿)" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" />
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
                 <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
             </div>

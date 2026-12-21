@@ -14,9 +14,13 @@ final class PageContent extends Component
     #[Locked]
     public string $pageKey = 'overview';
 
-    public function mount(string $pageKey): void
+    #[Locked]
+    public bool $open = false;
+
+    public function mount(string $pageKey, bool $open = false): void
     {
         $this->pageKey = $pageKey;
+        $this->open = $open;
     }
 
     public function placeholder(): View

@@ -92,4 +92,27 @@ final readonly class LedgerTransaction
     {
         return $this->vatSatang !== null || $this->whtSatang !== null;
     }
+
+    /**
+     * Canonical transfer direction "from → to" for both normal legs and legs
+     * of a reversal, or null when the entry is not a transfer leg (B6).
+     */
+    public function transferRoute(): ?string
+    {
+        if ($this->counterpartAccountName === null) {
+            return null;
+        }
+
+        if ($this->kind === self::KIND_TRANSFER) {
+            $fromIsAccount = $this->signedSatang < 0;
+        } elseif ($this->kind === self::KIND_REVERSAL) {
+            $fromIsAccount = $this->signedSatang > 0;
+        } else {
+            return null;
+        }
+
+        return $fromIsAccount
+            ? $this->accountName.' → '.$this->counterpartAccountName
+            : $this->counterpartAccountName.' → '.$this->accountName;
+    }
 }
