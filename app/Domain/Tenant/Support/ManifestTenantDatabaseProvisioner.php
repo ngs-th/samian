@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tenant\Support;
 
+use App\Domain\Ledger\LedgerSchema;
 use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
 use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Exceptions\InvalidTenantState;
@@ -85,6 +86,8 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
                     Manifest::PROTECTION,
                     now()->toIso8601String(),
                 ]);
+
+                LedgerSchema::install($pdo);
             } finally {
                 $pdo = null;
             }

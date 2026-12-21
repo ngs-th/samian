@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Domain\Ledger\LedgerDatabase;
 use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
 use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Exceptions\InvalidTenantState;
@@ -11,12 +12,12 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Queue-side tenant work (AD-10): the tenant and owner are re-verified against
- * the registry and manifest before the tenant database is opened, and the
- * on-demand connection is always closed when the job ends.
+ * the registry and manifest before the tenant database is opened through an
+ * on-demand DB::build() connection, and that connection is always purged when
+ * the job ends.
  */
 final class RunTenantWork implements ShouldQueue
 {
@@ -31,9 +32,8 @@ final class RunTenantWork implements ShouldQueue
         TenantRegistry $registry,
         TenantDatabaseProvisioner $provisioner,
         TenantContext $context,
+        LedgerDatabase $ledger,
     ): void {
-        $connection = null;
-
         try {
             $tenant = $registry->find($this->tenantId);
             if (! $tenant || $registry->ownerOf($tenant->id) !== $this->ownerId) {
@@ -43,17 +43,11 @@ final class RunTenantWork implements ShouldQueue
             $verified = $provisioner->resolveFor($tenant, $this->ownerId);
             $context->set($verified);
 
-            $connection = 'tenant_'.$verified->id;
-            DB::purge($connection);
-            config(["database.connections.{$connection}" => [
-                'driver' => 'sqlite',
-                'database' => $verified->dbPath,
-                'prefix' => '',
-                'foreign_key_constraints' => true,
-                'busy_timeout' => 5000,
-            ]]);
+            if ($verified->dbPath === null) {
+                throw new InvalidTenantState('TENANT_DATABASE_MISSING');
+            }
 
-            $metaTenantId = DB::connection($connection)
+            $metaTenantId = $ledger->connection($verified->dbPath)
                 ->table('tenant_meta')
                 ->where('id', 1)
                 ->value('tenant_id');
@@ -62,10 +56,7 @@ final class RunTenantWork implements ShouldQueue
                 throw new InvalidTenantState('TENANT_METADATA_MISMATCH');
             }
         } finally {
-            if ($connection !== null) {
-                DB::purge($connection);
-                config()->offsetUnset("database.connections.{$connection}");
-            }
+            $ledger->purge();
             $context->clear();
         }
     }

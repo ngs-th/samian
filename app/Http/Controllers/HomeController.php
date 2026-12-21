@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
 use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Exceptions\InvalidTenantState;
@@ -11,7 +12,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class HomeController extends Controller
 {
-    public function __invoke(Request $request, TenantRegistry $registry, TenantDatabaseProvisioner $provisioner): RedirectResponse
+    public function __invoke(Request $request, TenantRegistry $registry, TenantDatabaseProvisioner $provisioner, TenantLedger $ledger): RedirectResponse
     {
         if (! auth()->check()) {
             return redirect()->route('login');
@@ -39,6 +40,6 @@ final class HomeController extends Controller
             throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
         }
 
-        return redirect()->route('tenant.overview', ['tenant' => $verified->id]);
+        return redirect()->route($ledger->isOnboarded($verified) ? 'tenant.overview' : 'tenant.onboarding', ['tenant' => $verified->id]);
     }
 }

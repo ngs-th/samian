@@ -16,6 +16,8 @@ interface TenantRegistry
 
     public function updatePath(string $tenantId, string $path): void;
 
+    public function rename(string $tenantId, string $name): void;
+
     public function delete(string $tenantId): void;
 
     /**

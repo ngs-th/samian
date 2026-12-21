@@ -195,6 +195,14 @@ body:has(> [data-flux-sidebar]) > [data-flux-main] {
     gap: 2px;
 }
 html { background-color: var(--color-muji-bg); color: var(--color-muji-text); }
+.money {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-variant-numeric: tabular-nums;
+}
+.money-hero {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-variant-numeric: tabular-nums;
+}
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after {
         animation-duration: 0.01ms !important;

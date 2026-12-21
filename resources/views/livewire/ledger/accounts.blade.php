@@ -1,0 +1,173 @@
+<div>
+    <div class="mb-4 flex justify-end">
+        <flux:button variant="primary" icon="plus" wire:click="openCreate">{{ $accounts === [] ? 'เพิ่มบัญชีแรก' : 'เพิ่มบัญชี' }}</flux:button>
+    </div>
+
+    @if ($accounts === [])
+        <flux:card>
+            <flux:text>ยังไม่มีบัญชีเงินจริง</flux:text>
+        </flux:card>
+    @else
+        <flux:card class="mb-5">
+            <flux:text size="sm">ยอดเงินจริงรวม (ไม่รวมกระเป๋าจัดสรร)</flux:text>
+            <div data-testid="money-hero" class="money-hero mt-1 text-3xl font-semibold tracking-tight sm:text-4xl" aria-label="ยอดเงินจริงรวม {{ \App\Domain\Ledger\Satang::hero($totalSatang) }}">{{ \App\Domain\Ledger\Satang::hero($totalSatang) }}</div>
+        </flux:card>
+
+        {{-- Desktop table (md and up) --}}
+        <flux:card class="hidden md:block">
+            <flux:table>
+                <flux:table.columns>
+                    <flux:table.column>บัญชี</flux:table.column>
+                    <flux:table.column>ชนิด</flux:table.column>
+                    <flux:table.column align="end">ยอดคงเหลือ</flux:table.column>
+                    <flux:table.column align="end"><span class="sr-only">จัดการ</span></flux:table.column>
+                </flux:table.columns>
+                <flux:table.rows>
+                    @foreach ($accounts as $item)
+                        <flux:table.row wire:key="account-row-{{ $item->id }}">
+                            <flux:table.cell variant="strong">
+                                <span class="{{ $item->isClosed() ? 'font-normal text-[#6b7280] dark:text-[#888888]' : '' }}">{{ $item->name }}@if ($item->isClosed()) <span class="font-normal">(ปิดแล้ว)</span>@endif</span>
+                            </flux:table.cell>
+                            <flux:table.cell>{{ $item->typeLabel() }}</flux:table.cell>
+                            <flux:table.cell align="end">
+                                <span class="money {{ $item->isClosed() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ \App\Domain\Ledger\Satang::hero($item->balanceSatang) }}</span>
+                            </flux:table.cell>
+                            <flux:table.cell align="end">
+                                @if (! $item->isClosed())
+                                    <flux:dropdown position="bottom" align="end">
+                                        <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
+                                        <flux:menu>
+                                            <flux:menu.item icon="pencil" wire:click="openEdit({{ $item->id }})">เปลี่ยนชื่อ</flux:menu.item>
+                                            <flux:menu.item icon="lock-closed" wire:click="openClose({{ $item->id }})">ปิดบัญชี</flux:menu.item>
+                                        </flux:menu>
+                                    </flux:dropdown>
+                                @endif
+                            </flux:table.cell>
+                        </flux:table.row>
+                    @endforeach
+                </flux:table.rows>
+            </flux:table>
+        </flux:card>
+
+        {{-- Mobile 2-line list (< md) --}}
+        <div class="flex flex-col gap-3 md:hidden">
+            @foreach ($accounts as $item)
+                <flux:card wire:key="account-mobile-{{ $item->id }}" class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="truncate text-sm font-medium {{ $item->isClosed() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">
+                            {{ $item->name }}@if ($item->isClosed()) <span class="font-normal">(ปิดแล้ว)</span>@endif
+                        </div>
+                        <div class="mt-0.5 text-xs text-[#6b7280] dark:text-[#888888]">{{ $item->typeLabel() }}</div>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-1">
+                        <span class="money text-sm {{ $item->isClosed() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ \App\Domain\Ledger\Satang::hero($item->balanceSatang) }}</span>
+                        @if (! $item->isClosed())
+                            <flux:dropdown position="bottom" align="end">
+                                <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
+                                <flux:menu>
+                                    <flux:menu.item icon="pencil" wire:click="openEdit({{ $item->id }})">เปลี่ยนชื่อ</flux:menu.item>
+                                    <flux:menu.item icon="lock-closed" wire:click="openClose({{ $item->id }})">ปิดบัญชี</flux:menu.item>
+                                </flux:menu>
+                            </flux:dropdown>
+                        @endif
+                    </div>
+                </flux:card>
+            @endforeach
+        </div>
+    @endif
+
+    <flux:modal name="account-create" class="w-full max-w-lg border-t-4 border-t-[#7a6420] dark:border-t-[#aa9a6a]">
+        <form wire:submit="submitCreate" class="flex flex-col gap-4">
+            <div>
+                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
+                <flux:heading size="lg" level="3" class="mt-1">เพิ่มบัญชีเงินจริง</flux:heading>
+            </div>
+            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8">
+                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
+            </div>
+
+            <flux:input wire:model="name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น กสิร ออมทรัพย์" />
+            <flux:error name="name" />
+
+            <flux:radio.group wire:model.live="type" variant="segmented" label="ชนิด">
+                <flux:radio value="cash" label="เงินสด" />
+                <flux:radio value="bank" label="ธนาคาร" />
+                <flux:radio value="credit_card" label="บัตรเครดิต" />
+            </flux:radio.group>
+            <flux:error name="type" />
+
+            <flux:input wire:model="opening_balance" label="{{ $type === 'credit_card' ? 'ยอดหนี้ตั้งต้น (฿)' : 'ยอดตั้งต้น (฿)' }}" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" />
+            <flux:error name="opening_balance" />
+
+            @if ($type === 'credit_card')
+                <flux:input wire:model="credit_limit" label="วงเงินบัตร (฿) — ไม่บังคับ" type="text" inputmode="decimal" placeholder="เว้นว่างถ้าไม่กำหนด" />
+                <flux:error name="credit_limit" />
+            @endif
+
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+
+    <flux:modal name="account-rename" class="w-full max-w-lg border-t-4 border-t-[#7a6420] dark:border-t-[#aa9a6a]">
+        <form wire:submit="submitRename" class="flex flex-col gap-4">
+            <div>
+                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
+                <flux:heading size="lg" level="3" class="mt-1">เปลี่ยนชื่อบัญชี</flux:heading>
+            </div>
+            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8">
+                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
+            </div>
+
+            @if ($editing)
+                <div class="text-sm text-[#5c5c5c] dark:text-[#888888]">
+                    ชื่อเดิม: {{ $editing->name }} → ชื่อใหม่: {{ $editing_name !== '' ? $editing_name : '—' }}
+                </div>
+            @endif
+
+            <flux:input wire:model="editing_name" label="ชื่อใหม่" type="text" maxlength="80" />
+            <flux:error name="editing_name" />
+
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+
+    <flux:modal name="account-close" class="w-full max-w-lg border-t-4 border-t-[#7a6420] dark:border-t-[#aa9a6a]">
+        <form wire:submit="submitClose" class="flex flex-col gap-4">
+            <div>
+                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
+                <flux:heading size="lg" level="3" class="mt-1">ปิดบัญชี</flux:heading>
+            </div>
+            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8">
+                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
+            </div>
+
+            @if ($closing)
+                <div class="text-sm">
+                    <div class="font-medium">{{ $closing->name }}</div>
+                    <div class="mt-1 text-[#5c5c5c] dark:text-[#888888]">
+                        ยอดคงเหลือ <span class="money">{{ \App\Domain\Ledger\Satang::hero($closing->balanceSatang) }}</span> → ปิดบัญชี (รับรายการใหม่ไม่ได้)
+                    </div>
+                </div>
+            @endif
+
+            <flux:error name="close" />
+
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+</div>

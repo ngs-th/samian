@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Shell;
 
+use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\TenantContext;
 use App\Domain\Tenant\Tenant;
 use Illuminate\Contracts\View\View;
@@ -17,6 +18,14 @@ final class TenantPage extends Component
     {
         if (! Navigation::page($page)) {
             abort(404, 'ไม่พบหน้านี้ในบัญชีนี้');
+        }
+
+        $tenant = app(TenantContext::class)->current();
+
+        if ($tenant instanceof Tenant && ! app(TenantLedger::class)->isOnboarded()) {
+            $this->redirectRoute('tenant.onboarding', ['tenant' => $tenant->id]);
+
+            return;
         }
 
         $this->page = $page;

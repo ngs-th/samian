@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\HomeController;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
+use App\Livewire\Onboarding\Wizard;
 use App\Livewire\Shell\TenantPage;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,7 @@ Route::post('/logout', LogoutController::class)
     ->name('logout');
 
 Route::middleware('auth')->prefix('t/{tenant}')->group(function (): void {
+    Route::livewire('onboarding', Wizard::class)->name('tenant.onboarding');
     Route::livewire('overview', TenantPage::class)->defaults('page', 'overview')->name('tenant.overview');
     Route::livewire('inbox', TenantPage::class)->defaults('page', 'inbox')->name('tenant.inbox');
     Route::livewire('accounts', TenantPage::class)->defaults('page', 'accounts')->name('tenant.accounts');

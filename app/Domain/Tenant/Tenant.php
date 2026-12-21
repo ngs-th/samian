@@ -36,6 +36,11 @@ final readonly class Tenant
         return $this->type === 'personal';
     }
 
+    public function isCompany(): bool
+    {
+        return $this->type === 'company';
+    }
+
     public function isSuspended(): bool
     {
         return $this->status === 'suspended';

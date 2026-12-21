@@ -75,6 +75,13 @@ final class ElixirTenantRegistry implements TenantRegistry
             ->update(['db_path' => $path, 'updated_at' => now()]);
     }
 
+    public function rename(string $tenantId, string $name): void
+    {
+        DB::connection('central')->table('tenants')
+            ->where('id', $tenantId)
+            ->update(['name' => $name, 'updated_at' => now()]);
+    }
+
     public function delete(string $tenantId): void
     {
         DB::connection('central')->table('tenants')->where('id', $tenantId)->delete();

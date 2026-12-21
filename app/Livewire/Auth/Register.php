@@ -75,7 +75,7 @@ final class Register extends Component
         session()->put('tenant_id', $tenant->id);
         session()->put('tenant_owner_id', (int) $user->id);
 
-        $this->redirectRoute('tenant.overview', ['tenant' => $tenant->id]);
+        $this->redirectRoute('tenant.onboarding', ['tenant' => $tenant->id]);
     }
 
     public function render(): View

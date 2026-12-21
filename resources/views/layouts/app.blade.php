@@ -37,10 +37,10 @@
         </flux:dropdown>
 
         <div class="px-3 pb-1">
-            <flux:badge variant="outline" size="sm" icon="{{ $tenant->icon() }}" class="border-[#e5e2dd] dark:border-[#333333]">
-                <span class="inline-flex items-center gap-1.5" data-testid="tenant-badge" data-tenant-id="{{ $tenant->id }}">
-                    <span class="inline-block size-2 rounded-full" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></span>
-                    <span>{{ $tenant->badgeLabel() }}</span>
+            <flux:badge variant="outline" size="sm" icon="{{ $tenant->icon() }}" class="max-w-full border-[#e5e2dd] dark:border-[#333333]">
+                <span class="inline-flex min-w-0 items-center gap-1.5" data-testid="tenant-badge" data-tenant-id="{{ $tenant->id }}">
+                    <span class="inline-block size-2 shrink-0 rounded-full" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></span>
+                    <span class="truncate" data-testid="tenant-badge-label">{{ $tenant->badgeLabel() }}</span>
                 </span>
             </flux:badge>
         </div>
@@ -115,11 +115,12 @@
         <flux:navbar.item icon="inbox" :href="route('tenant.inbox', ['tenant' => $tenant->id])" :current="($currentPage ?? 'overview') === 'inbox'" :aria-current="($currentPage ?? 'overview') === 'inbox' ? 'page' : null" :class="$bottomTabClass">
             กล่องตรวจ
         </flux:navbar.item>
-        <flux:navbar.item icon="plus" :href="route('tenant.transactions', ['tenant' => $tenant->id])" :aria-current="($currentPage ?? 'overview') === 'transactions' ? 'page' : null" :class="$bottomTabClass">
+        <flux:navbar.item icon="plus" :href="route('tenant.transactions', ['tenant' => $tenant->id])" :class="$bottomTabClass">
             บันทึก
         </flux:navbar.item>
     </nav>
 
+    <flux:toast />
     @fluxScripts
 </body>
 </html>

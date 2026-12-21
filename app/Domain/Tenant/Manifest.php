@@ -6,7 +6,7 @@ final class Manifest
 {
     public const FORMAT_VERSION = '1.0';
 
-    public const SCHEMA_VERSION = '1';
+    public const SCHEMA_VERSION = '2';
 
     public const PROTECTION = 'plaintext';
 

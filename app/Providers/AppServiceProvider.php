@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Domain\Ledger\LedgerDatabase;
+use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
 use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Support\ElixirTenantRegistry;
@@ -20,6 +22,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(TenantRegistry::class, ElixirTenantRegistry::class);
         $this->app->bind(TenantDatabaseProvisioner::class, ManifestTenantDatabaseProvisioner::class);
         $this->app->bind(TenantProvisioning::class);
+        $this->app->bind(LedgerDatabase::class);
+        $this->app->bind(TenantLedger::class);
     }
 
     public function boot(): void

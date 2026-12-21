@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
 use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Exceptions\InvalidTenantState;
@@ -15,7 +16,7 @@ final class Login extends Component
 
     public string $password = '';
 
-    public function login(TenantRegistry $registry, TenantDatabaseProvisioner $provisioner): void
+    public function login(TenantRegistry $registry, TenantDatabaseProvisioner $provisioner, TenantLedger $ledger): void
     {
         if (Auth::check()) {
             $this->redirectRoute('home');
@@ -59,7 +60,7 @@ final class Login extends Component
         session()->put('tenant_id', $verified->id);
         session()->put('tenant_owner_id', (int) $user->id);
 
-        $this->redirectRoute('tenant.overview', ['tenant' => $verified->id]);
+        $this->redirectRoute($ledger->isOnboarded($verified) ? 'tenant.overview' : 'tenant.onboarding', ['tenant' => $verified->id]);
     }
 
     public function render(): View
