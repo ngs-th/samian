@@ -1,8 +1,8 @@
 <div class="mx-auto w-full max-w-2xl">
     <div class="mb-5 flex items-center justify-between gap-3">
-        <flux:heading size="xl" level="1">ตั้งต้นบัญชี</flux:heading>
-        <flux:badge variant="outline" size="sm" icon="{{ $tenant->icon() }}">
-            {{ $tenant->badgeLabel() }}
+        <flux:heading size="xl" level="1" class="shrink-0">ตั้งต้นบัญชี</flux:heading>
+        <flux:badge variant="outline" size="sm" icon="{{ $tenant->icon() }}" class="min-w-0 max-w-full">
+            <span class="truncate">{{ $tenant->badgeLabel() }}</span>
         </flux:badge>
     </div>
 

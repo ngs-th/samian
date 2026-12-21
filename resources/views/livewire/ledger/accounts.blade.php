@@ -17,7 +17,7 @@
 
         {{-- Desktop table (md and up) --}}
         <flux:card class="hidden md:block">
-            <flux:table class="w-full">
+            <flux:table class="w-full" style="table-layout: auto">
                 <flux:table.columns>
                     <flux:table.column>บัญชี</flux:table.column>
                     <flux:table.column>ชนิด</flux:table.column>
@@ -27,7 +27,7 @@
                 <flux:table.rows>
                     @foreach ($accounts as $item)
                         <flux:table.row wire:key="account-row-{{ $item->id }}">
-                            <flux:table.cell variant="strong">
+                            <flux:table.cell variant="strong" style="width: 100%; max-width: 0">
                                 <span class="flex min-w-0 max-w-full items-baseline gap-1">
                                     <span class="min-w-0 truncate {{ $item->isClosed() ? 'font-normal text-[#6b7280] dark:text-[#888888]' : '' }}">{{ $item->name }}</span>
                                     @if ($item->isClosed())
