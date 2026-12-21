@@ -32,7 +32,7 @@ Open-source users are not required to hold a paid subscription to use core finan
 - **Money as integer satang** everywhere; no floating-point arithmetic.
 - **Native MCP server** and mobile capture flow that can propose changes, but never commit financial mutations without explicit confirmation or a verified write gate.
 - **Data portability:** users can export their complete records in an open machine-readable format.
-- **Encryption-ready boundaries:** V1 encrypts data in transit and at rest and keeps tenant and key seams compatible with a future end-to-end encryption tier.
+- **Honest protection level in V1:** transport uses HTTPS, while each tenant SQLite file is stored **plaintext on disk** in S1 (`protection: "plaintext"` in the manifest, key fields `null`; no at-rest encryption claim). The manifest and key seams are E2EE-ready for the future encrypted-at-rest and end-to-end encryption tiers.
 
 ```mermaid
 flowchart LR

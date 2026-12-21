@@ -24,7 +24,7 @@ final class TenantProvisioning
         $existing = $this->registry->forOwner($ownerId);
 
         if ($existing !== []) {
-            return $this->provisioner->provision($existing[0]);
+            return $this->provisioner->resolveFor($existing[0], $ownerId);
         }
 
         $tenant = $this->registry->create($type, $name, $ownerId);

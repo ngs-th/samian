@@ -8,7 +8,17 @@ final class Manifest
 
     public const SCHEMA_VERSION = '1';
 
-    public const PROTECTION = 'at-rest';
+    public const PROTECTION = 'plaintext';
+
+    /**
+     * No real encryption key exists in S1; these stay null until the
+     * encrypted-at-rest tier ships.
+     */
+    public const KEY = [
+        'id' => null,
+        'version' => null,
+        'holder' => null,
+    ];
 
     /**
      * @return array<string, mixed>
@@ -22,14 +32,31 @@ final class Manifest
             'format_version' => self::FORMAT_VERSION,
             'schema_version' => self::SCHEMA_VERSION,
             'protection' => self::PROTECTION,
-            'key' => [
-                'id' => 'tenant-'.$tenant->id,
-                'version' => 1,
-                'holder' => 'tenant',
-            ],
+            'key' => self::KEY,
             'files' => ['tenant.sqlite'],
             'created_at' => now()->toIso8601String(),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $manifest
+     */
+    public static function verifyProtection(array $manifest): void
+    {
+        if (($manifest['protection'] ?? null) !== self::PROTECTION) {
+            throw new Exceptions\InvalidTenantState('MANIFEST_PROTECTION_UNSUPPORTED');
+        }
+
+        $key = $manifest['key'] ?? null;
+        if (! is_array($key) || count($key) !== count(self::KEY)) {
+            throw new Exceptions\InvalidTenantState('MANIFEST_KEY_UNSUPPORTED');
+        }
+
+        foreach (self::KEY as $field => $expected) {
+            if (! array_key_exists($field, $key) || $key[$field] !== $expected) {
+                throw new Exceptions\InvalidTenantState('MANIFEST_KEY_UNSUPPORTED');
+            }
+        }
     }
 
     /**
@@ -49,8 +76,6 @@ final class Manifest
             throw new Exceptions\InvalidTenantState('MANIFEST_SCHEMA_UNSUPPORTED');
         }
 
-        if (($manifest['protection'] ?? null) !== self::PROTECTION) {
-            throw new Exceptions\InvalidTenantState('MANIFEST_PROTECTION_UNSUPPORTED');
-        }
+        self::verifyProtection($manifest);
     }
 }

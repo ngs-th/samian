@@ -53,6 +53,12 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
             return $this->hydrate($tenant, $manifest, $meta, false);
         }
 
+        // A registry row that was already provisioned (db_path recorded) but
+        // whose files vanished must stay broken: never recreate empty files.
+        if ($tenant->dbPath !== null) {
+            throw new InvalidTenantState('TENANT_FILES_MISSING');
+        }
+
         if (! is_dir($dir) && ! @mkdir($dir, 0700, true) && ! is_dir($dir)) {
             throw new InvalidTenantState('TENANT_DIRECTORY_UNWRITABLE');
         }
@@ -143,9 +149,7 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
             throw new InvalidTenantState('MANIFEST_FORMAT_UNSUPPORTED');
         }
 
-        if (($manifest['protection'] ?? null) !== Manifest::PROTECTION) {
-            throw new InvalidTenantState('MANIFEST_PROTECTION_UNSUPPORTED');
-        }
+        Manifest::verifyProtection($manifest);
 
         $meta = $this->readMeta($expectedDb);
 

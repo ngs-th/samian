@@ -23,10 +23,32 @@ npm-debug.log*
 data/
 storage/tenants/
 storage/backups/
-storage/app/private/
-storage/framework/
-storage/logs/
-bootstrap/cache/
+storage/app/private/*
+!storage/app/private/.gitignore
+storage/framework/*
+!storage/framework/.gitignore
+!storage/framework/cache/
+!storage/framework/sessions/
+!storage/framework/testing/
+!storage/framework/views/
+storage/framework/cache/*
+!storage/framework/cache/.gitignore
+!storage/framework/cache/data/
+!storage/framework/cache/locks/
+storage/framework/cache/data/*
+!storage/framework/cache/data/.gitignore
+storage/framework/cache/locks/*
+!storage/framework/cache/locks/.gitignore
+storage/framework/sessions/*
+!storage/framework/sessions/.gitignore
+storage/framework/testing/*
+!storage/framework/testing/.gitignore
+storage/framework/views/*
+!storage/framework/views/.gitignore
+storage/logs/*
+!storage/logs/.gitignore
+bootstrap/cache/*
+!bootstrap/cache/.gitignore
 public/storage
 
 # Build and dependency output
