@@ -92,12 +92,18 @@
 
     <flux:main id="main-content" class="max-w-full pb-24 md:max-w-[1200px] md:pb-10">
         @if ($tenant->isSuspended())
-            <flux:callout variant="warning" icon="exclamation-triangle" heading="บัญชีนี้ถูกพักการใช้งานชั่วคราว" class="mb-6">
+            <flux:callout variant="warning" icon="exclamation-triangle" heading="บัญชีนี้ถูกพักการใช้งานชั่วคราว" class="mb-6 [--callout-heading:var(--color-amber-900)]! [--callout-text:var(--color-amber-900)]! dark:[--callout-heading:var(--color-amber-200)]! dark:[--callout-text:var(--color-amber-200)]!" data-testid="suspended-banner">
                 <flux:text>บัญชี {{ $tenant->badgeLabel() }} อยู่ระหว่างพักการใช้งาน แก้ไขรายการไม่ได้ แต่ส่งออกข้อมูลได้ตามปกติ</flux:text>
+                <div class="mt-2">
+                    <flux:button size="sm" variant="outline" icon="arrow-down-tray" :href="route('tenant.settings', ['tenant' => $tenant->id])" data-testid="banner-export-link">ส่งออกข้อมูล</flux:button>
+                </div>
             </flux:callout>
         @elseif ($tenant->readOnly())
-            <flux:callout variant="warning" icon="exclamation-triangle" heading="โหมดอ่านอย่างเดียว" class="mb-6">
+            <flux:callout variant="warning" icon="exclamation-triangle" heading="โหมดอ่านอย่างเดียว" class="mb-6 [--callout-heading:var(--color-amber-900)]! [--callout-text:var(--color-amber-900)]! dark:[--callout-heading:var(--color-amber-200)]! dark:[--callout-text:var(--color-amber-200)]!" data-testid="readonly-banner">
                 <flux:text>บัญชีนี้อยู่ในโหมดอ่านอย่างเดียวชั่วคราว ส่งออกข้อมูลได้ตามปกติ</flux:text>
+                <div class="mt-2">
+                    <flux:button size="sm" variant="outline" icon="arrow-down-tray" :href="route('tenant.settings', ['tenant' => $tenant->id])" data-testid="banner-export-link">ส่งออกข้อมูล</flux:button>
+                </div>
             </flux:callout>
         @endif
 

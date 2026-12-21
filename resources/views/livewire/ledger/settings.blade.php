@@ -1,6 +1,6 @@
 <div class="flex flex-col gap-5" data-testid="settings-surface">
-    @if ($buildingReference !== null)
-        <div x-data x-init="$nextTick(() => $wire.completeExport(@js($buildingReference)))" class="hidden" data-testid="export-build-trigger"></div>
+    @if ($resumeReference !== null)
+        <div wire:key="build-{{ $resumeReference }}" x-data x-init="$nextTick(() => $wire.completeExport(@js($resumeReference)))" class="hidden" data-testid="export-build-trigger"></div>
     @endif
 
     <flux:card class="dark:bg-[#141414]!">
@@ -21,7 +21,7 @@
             @if ($latestJob !== null && $latestJob['status'] === 'building')
                 <div class="flex flex-col gap-2 rounded-lg border border-[#e5e2dd] p-3 dark:border-[#262626] dark:bg-[#1c1c1c]" data-testid="export-building" role="status" aria-live="polite">
                     <div class="flex items-center gap-2 text-sm">
-                        <flux:badge size="sm" color="amber" variant="outline" data-testid="export-progress-badge">กำลังสร้าง</flux:badge>
+                        <flux:badge size="sm" color="amber" variant="outline" class="text-amber-950! dark:text-amber-200!" data-testid="export-progress-badge">กำลังสร้าง</flux:badge>
                         <span class="text-[#6b7280] dark:text-[#888888]">กำลังสร้างไฟล์ ZIP ของบัญชีนี้</span>
                     </div>
                     <flux:progress :value="60" color="amber" data-testid="export-building-progress" />
@@ -30,19 +30,22 @@
                 <div class="flex flex-wrap items-center gap-2 rounded-lg border border-[#e5e2dd] p-3 text-sm dark:border-[#262626] dark:bg-[#1c1c1c]" data-testid="export-ready-summary" role="status" aria-live="polite">
                     <flux:badge size="sm" color="green" variant="outline">พร้อมดาวน์โหลด</flux:badge>
                     <span class="text-[#6b7280] dark:text-[#888888]">{{ $latestJob['records_label'] }} รายการ · {{ $latestJob['size_label'] }} · <span class="money tabular-nums" title="SHA-256 {{ $latestJob['checksum_full'] }}">SHA-256 {{ $latestJob['checksum_short'] }}</span></span>
+                    @if ($latestJob['download_url'])
+                        <flux:button size="sm" variant="outline" icon="arrow-down-tray" :href="$latestJob['download_url']" class="ms-auto" data-testid="export-latest-download">ดาวน์โหลด</flux:button>
+                    @endif
                 </div>
             @endif
 
             @if ($exportError !== null)
-                <flux:callout variant="danger" icon="exclamation-triangle" heading="สร้างไฟล์ส่งออกไม่สำเร็จ" data-testid="export-error">
-                    <flux:text>{{ $exportError }}</flux:text>
+                <flux:callout variant="danger" icon="exclamation-triangle" heading="สร้างไฟล์ส่งออกไม่สำเร็จ" class="[--callout-heading:var(--color-red-800)]! [--callout-text:var(--color-red-900)]! dark:[--callout-heading:var(--color-red-200)]! dark:[--callout-text:var(--color-red-300)]!" data-testid="export-error">
+                    <flux:text class="text-red-900! dark:text-red-300!">{{ $exportError }}</flux:text>
                     <div class="mt-2">
                         <flux:button size="sm" variant="outline" icon="arrow-path" wire:click="createExport" data-testid="export-retry-btn">ลองอีกครั้ง</flux:button>
                     </div>
                 </flux:callout>
             @elseif ($failed !== null)
-                <flux:callout variant="danger" icon="exclamation-triangle" heading="สร้างไฟล์ส่งออกไม่สำเร็จ" data-testid="export-error">
-                    <flux:text>{{ $failed['error'] ?? 'สร้างไฟล์ส่งออกไม่สำเร็จ ข้อมูลของคุณไม่ได้รับผลกระทบ' }}</flux:text>
+                <flux:callout variant="danger" icon="exclamation-triangle" heading="สร้างไฟล์ส่งออกไม่สำเร็จ" class="[--callout-heading:var(--color-red-800)]! [--callout-text:var(--color-red-900)]! dark:[--callout-heading:var(--color-red-200)]! dark:[--callout-text:var(--color-red-300)]!" data-testid="export-error">
+                    <flux:text class="text-red-900! dark:text-red-300!">{{ $failed['error'] ?? 'สร้างไฟล์ส่งออกไม่สำเร็จ ข้อมูลของคุณไม่ได้รับผลกระทบ' }}</flux:text>
                     <div class="mt-2">
                         <flux:button size="sm" variant="outline" icon="arrow-path" wire:click="retryExport('{{ $failed['reference'] }}')" data-testid="export-retry-btn">ลองอีกครั้ง</flux:button>
                     </div>
@@ -54,7 +57,7 @@
     <div data-testid="export-history">
         <div class="mb-3 flex items-baseline justify-between gap-3">
             <flux:heading size="base" level="3">ประวัติการส่งออก</flux:heading>
-            <span class="text-xs text-[#6b7280] dark:text-[#888888]">เก็บไฟล์ล่าสุดไว้ในเครื่องนี้</span>
+            <span class="text-xs text-[#6b7280] dark:text-[#888888]">ไฟล์ที่เคยสร้างของบัญชีนี้</span>
         </div>
 
         @if ($jobs === [])
@@ -86,7 +89,7 @@
                                             @if ($job['status'] === 'ready')
                                                 <flux:badge size="sm" color="green" variant="outline" class="shrink-0" data-testid="export-status-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
                                             @elseif ($job['status'] === 'building')
-                                                <flux:badge size="sm" color="amber" variant="outline" class="shrink-0" data-testid="export-status-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
+                                                <flux:badge size="sm" color="amber" variant="outline" class="shrink-0 text-amber-800! dark:text-amber-200!" data-testid="export-status-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
                                             @else
                                                 <flux:badge size="sm" color="red" variant="outline" class="shrink-0" data-testid="export-status-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
                                             @endif
@@ -132,7 +135,7 @@
                             @if ($job['status'] === 'ready')
                                 <flux:badge size="sm" color="green" variant="outline" class="shrink-0" data-testid="export-status-mobile-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
                             @elseif ($job['status'] === 'building')
-                                <flux:badge size="sm" color="amber" variant="outline" class="shrink-0" data-testid="export-status-mobile-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
+                                <flux:badge size="sm" color="amber" variant="outline" class="shrink-0 text-amber-800! dark:text-amber-200!" data-testid="export-status-mobile-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
                             @else
                                 <flux:badge size="sm" color="red" variant="outline" class="shrink-0" data-testid="export-status-mobile-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
                             @endif

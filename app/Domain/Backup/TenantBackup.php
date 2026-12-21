@@ -28,6 +28,9 @@ final class TenantBackup
 {
     public const SQLITE_HDR = "SQLite format 3\0";
 
+    /** Domain-separated manifest HMAC label; never shared with write gates or exports. */
+    private const MANIFEST_KEY_LABEL = 'samian-backup-manifest|v1';
+
     private const COUNT_TABLES = [
         'financial_accounts',
         'allocation_buckets',
@@ -98,6 +101,7 @@ final class TenantBackup
             'db_sha256' => hash_file('sha256', $dbFile),
         ]);
         unset($meta['_path']);
+        $meta['manifest_signature'] = $this->signManifest($meta);
         file_put_contents($dir.'/'.$snapshotId.'.json', json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n", LOCK_EX);
 
         return $meta;
@@ -122,8 +126,13 @@ final class TenantBackup
             throw new RuntimeException('SNAPSHOT_NOT_FOUND');
         }
         $meta = json_decode((string) file_get_contents($manifestFile), true);
-        if (! is_array($meta)
-            || ($meta['tenant_id'] ?? null) !== $tenantId
+        if (! is_array($meta)) {
+            throw new RuntimeException('SNAPSHOT_INTEGRITY_FAILED');
+        }
+        if (! $this->verifyManifest($meta)) {
+            throw new RuntimeException('MANIFEST_SIGNATURE_INVALID');
+        }
+        if (($meta['tenant_id'] ?? null) !== $tenantId
             || basename($snapshotFile) !== ($meta['db_file'] ?? null)
             || ! hash_equals((string) ($meta['db_sha256'] ?? ''), (string) hash_file('sha256', $snapshotFile))) {
             throw new RuntimeException('SNAPSHOT_INTEGRITY_FAILED');
@@ -140,6 +149,12 @@ final class TenantBackup
             unset($stagedDigest['_path']);
 
             $this->assertStagedMatchesManifest($tenant, $meta, $stagedDigest);
+            // Recompute the snapshot's write marker from the staged SQLite file
+            // itself; the manifest sidecar is never the sole source of truth.
+            if (($stagedDigest['write_marker'] ?? null) !== ($meta['write_marker'] ?? null)) {
+                throw new RuntimeException('MANIFEST_TAMPERED');
+            }
+            $meta['write_marker'] = $stagedDigest['write_marker'];
 
             $live = $this->fingerprint($tenant);
             $postSnapshot = $this->diff($meta, $live);
@@ -422,7 +437,7 @@ final class TenantBackup
     }
 
     /**
-     * @return array{transactions: int, max_tx_id: int, gates: int, gates_consumed: int, idempotency: int, settings_updated_at: string}
+     * @return array<string, int|string>
      */
     private function writeMarker(string $dbPath): array
     {
@@ -430,7 +445,7 @@ final class TenantBackup
         try {
             $has = fn (string $table): bool => (bool) $pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '{$table}'")->fetchColumn();
 
-            return [
+            $marker = [
                 'transactions' => $has('ledger_transactions') ? (int) $pdo->query('SELECT COUNT(*) FROM ledger_transactions')->fetchColumn() : 0,
                 'max_tx_id' => $has('ledger_transactions') ? (int) $pdo->query('SELECT COALESCE(MAX(id), 0) FROM ledger_transactions')->fetchColumn() : 0,
                 'gates' => $has('ledger_write_gates') ? (int) $pdo->query('SELECT COUNT(*) FROM ledger_write_gates')->fetchColumn() : 0,
@@ -438,6 +453,17 @@ final class TenantBackup
                 'idempotency' => $has('ledger_idempotency') ? (int) $pdo->query('SELECT COUNT(*) FROM ledger_idempotency')->fetchColumn() : 0,
                 'settings_updated_at' => $has('tenant_settings') ? (string) $pdo->query("SELECT COALESCE(MAX(updated_at), '') FROM tenant_settings")->fetchColumn() : '',
             ];
+
+            // Hash every table touched by writable tenant data so any post-snapshot
+            // mutation (including settings updates within the same timestamp) is
+            // detected without trusting the sidecar manifest alone.
+            foreach (['financial_accounts', 'allocation_buckets', 'ledger_transactions', 'ledger_write_gates', 'ledger_idempotency', 'tenant_settings'] as $table) {
+                $marker['digest_'.$table] = $has($table)
+                    ? hash('sha256', json_encode($pdo->query('SELECT * FROM "'.$table.'" ORDER BY rowid')->fetchAll(PDO::FETCH_ASSOC), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR))
+                    : '';
+            }
+
+            return $marker;
         } finally {
             $pdo = null;
         }
@@ -540,6 +566,71 @@ final class TenantBackup
         } finally {
             $pdo = null;
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    private function signManifest(array $meta): string
+    {
+        return hash_hmac('sha256', $this->manifestCanonicalJson($meta), self::manifestKey());
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    private function verifyManifest(array $meta): bool
+    {
+        $given = $meta['manifest_signature'] ?? null;
+        if (! is_string($given) || preg_match('/^[a-f0-9]{64}$/', $given) !== 1) {
+            return false;
+        }
+        unset($meta['manifest_signature']);
+
+        return hash_equals($this->signManifest($meta), $given);
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    private function manifestCanonicalJson(array $meta): string
+    {
+        unset($meta['manifest_signature']);
+        $this->sortKeysRecursive($meta);
+
+        return json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param  array<mixed>  $value
+     */
+    private function sortKeysRecursive(array &$value): void
+    {
+        foreach ($value as &$item) {
+            if (is_array($item)) {
+                $this->sortKeysRecursive($item);
+            }
+        }
+        unset($item);
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+    }
+
+    private static function manifestKey(): string
+    {
+        $appKey = (string) config('app.key');
+        if ($appKey === '') {
+            throw new RuntimeException('MANIFEST_SECRET_MISSING');
+        }
+        if (str_starts_with($appKey, 'base64:')) {
+            $decoded = base64_decode(substr($appKey, 7), true);
+            if ($decoded !== false) {
+                $appKey = $decoded;
+            }
+        }
+
+        return hash_hmac('sha256', self::MANIFEST_KEY_LABEL, $appKey, true);
     }
 
     private function backupDatabase(string $source, string $destination): void

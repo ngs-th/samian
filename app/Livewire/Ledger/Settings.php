@@ -18,11 +18,15 @@ final class Settings extends Component
 {
     public ?string $exportError = null;
 
-    public ?string $buildingReference = null;
+    public ?string $pendingReference = null;
+
+    /** References whose build failed in this session; keep them from auto-resuming again. */
+    public array $failedReferences = [];
 
     public function createExport(): void
     {
         $this->exportError = null;
+        $this->failedReferences = [];
         $tenant = app(TenantContext::class)->current();
 
         if (! $tenant instanceof Tenant) {
@@ -31,7 +35,7 @@ final class Settings extends Component
 
         try {
             $job = app(TenantExport::class)->begin($tenant);
-            $this->buildingReference = (string) $job['reference_id'];
+            $this->pendingReference = (string) $job['reference_id'];
         } catch (Throwable) {
             $this->exportError = 'สร้างไฟล์ส่งออกไม่สำเร็จ ข้อมูลของคุณไม่ได้รับผลกระทบ';
         }
@@ -50,20 +54,25 @@ final class Settings extends Component
 
         try {
             $job = app(TenantExport::class)->complete($tenant, $reference);
-            if ($this->buildingReference === $reference) {
-                $this->buildingReference = null;
+            if ($this->pendingReference === $reference) {
+                $this->pendingReference = null;
             }
             Flux::toast('สร้างไฟล์ส่งออก '.number_format((int) $job['total_records']).' รายการ พร้อมดาวน์โหลดแล้ว', 'ส่งออกข้อมูล '.$tenant->badgeLabel(), 4000, 'success');
         } catch (Throwable) {
-            if ($this->buildingReference === $reference) {
-                $this->buildingReference = null;
+            if ($this->pendingReference === $reference) {
+                $this->pendingReference = null;
             }
+            if (! in_array($reference, $this->failedReferences, true)) {
+                $this->failedReferences[] = $reference;
+            }
+            $this->exportError = 'สร้างไฟล์ส่งออกไม่สำเร็จ ข้อมูลของคุณไม่ได้รับผลกระทบ';
         }
     }
 
     public function retryExport(string $reference): void
     {
         $this->exportError = null;
+        $this->failedReferences = array_values(array_diff($this->failedReferences, [$reference]));
         $tenant = app(TenantContext::class)->current();
 
         if (! $tenant instanceof Tenant) {
@@ -88,7 +97,7 @@ final class Settings extends Component
         $failed = ($latest['status'] ?? null) === 'failed' ? $latest : null;
         $interrupted = null;
         foreach ($rawJobs as $raw) {
-            if (($raw['status'] ?? null) === 'building') {
+            if (($raw['status'] ?? null) === 'building' && ! in_array((string) $raw['reference_id'], $this->failedReferences, true)) {
                 $interrupted = (string) $raw['reference_id'];
                 break;
             }
@@ -99,7 +108,7 @@ final class Settings extends Component
             'jobs' => $jobs,
             'failed' => $failed,
             'exportError' => $this->exportError,
-            'buildingReference' => $this->buildingReference ?? $interrupted,
+            'resumeReference' => $this->pendingReference ?? $interrupted,
         ]);
     }
 
@@ -111,6 +120,9 @@ final class Settings extends Component
     {
         $reference = (string) $job['reference_id'];
         $status = (string) $job['status'];
+        if ($status === 'building' && in_array($reference, $this->failedReferences, true)) {
+            $status = 'failed';
+        }
         $checksum = is_string($job['zip_sha256'] ?? null) ? $job['zip_sha256'] : '';
 
         return [
@@ -123,12 +135,12 @@ final class Settings extends Component
             },
             'created_label' => TenantExport::presentCreatedAt((string) ($job['created_at'] ?? '')),
             'total_records' => (int) ($job['total_records'] ?? 0),
-            'records_label' => number_format((int) ($job['total_records'] ?? 0)),
+            'records_label' => $status === 'building' ? '—' : ($status === 'ready' ? number_format((int) ($job['total_records'] ?? 0)) : '—'),
             'checksum_short' => $checksum !== '' ? substr($checksum, 0, 12).'…' : '—',
             'checksum_full' => $checksum !== '' ? $checksum : '—',
             'size_label' => isset($job['size_bytes']) && (int) $job['size_bytes'] > 0 ? number_format((int) $job['size_bytes'] / 1024, 1).' KB' : '—',
             'download_url' => $status === 'ready' ? route('tenant.exports.download', ['tenant' => $tenant->id, 'reference' => $reference]) : null,
-            'error' => is_string($job['error'] ?? null) ? $job['error'] : null,
+            'error' => is_string($job['error'] ?? null) ? $job['error'] : ($status === 'failed' ? 'สร้างไฟล์ส่งออกไม่สำเร็จ ข้อมูลของคุณไม่ได้รับผลกระทบ' : null),
         ];
     }
 }
