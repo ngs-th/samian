@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Providers;
+
+use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
+use App\Domain\Tenant\Contracts\TenantRegistry;
+use App\Domain\Tenant\Support\ElixirTenantRegistry;
+use App\Domain\Tenant\Support\ManifestTenantDatabaseProvisioner;
+use App\Domain\Tenant\Support\TenantContext;
+use App\Domain\Tenant\Support\TenantProvisioning;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(TenantContext::class);
+        $this->app->bind(TenantRegistry::class, ElixirTenantRegistry::class);
+        $this->app->bind(TenantDatabaseProvisioner::class, ManifestTenantDatabaseProvisioner::class);
+        $this->app->bind(TenantProvisioning::class);
+    }
+
+    public function boot(): void
+    {
+        RedirectIfAuthenticated::redirectUsing(function (): string {
+            $sessionTenant = session('tenant_id');
+            $ownerId = (int) auth()->id();
+
+            return is_string($sessionTenant) && Str::isUuid($sessionTenant) && $ownerId > 0
+                ? route('tenant.overview', ['tenant' => $sessionTenant])
+                : route('login');
+        });
+    }
+}

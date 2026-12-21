@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Domain\Tenant\Support;
+
+use App\Domain\Tenant\Contracts\TenantRegistry;
+use App\Domain\Tenant\Exceptions\InvalidTenantState;
+use App\Domain\Tenant\Tenant;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class ElixirTenantRegistry implements TenantRegistry
+{
+    public function find(string $tenantId): ?Tenant
+    {
+        if (! Str::isUuid($tenantId)) {
+            return null;
+        }
+
+        $row = DB::connection('central')->table('tenants')->where('id', $tenantId)->first();
+
+        return $row ? $this->hydrate($row) : null;
+    }
+
+    public function ownerOf(string $tenantId): ?int
+    {
+        if (! Str::isUuid($tenantId)) {
+            return null;
+        }
+
+        $owner = DB::connection('central')->table('tenants')
+            ->where('id', $tenantId)
+            ->value('owner_id');
+
+        return $owner !== null ? (int) $owner : null;
+    }
+
+    public function findForUser(int $userId, string $slug): ?Tenant
+    {
+        $row = DB::connection('central')->table('tenants')
+            ->where('owner_id', $userId)
+            ->where('slug', $slug)
+            ->first();
+
+        return $row ? $this->hydrate($row) : null;
+    }
+
+    public function create(string $type, string $name, int $ownerId): Tenant
+    {
+        $id = (string) Str::uuid();
+        $slug = Str::slug($name) ?: $type;
+
+        DB::connection('central')->table('tenants')->insert([
+            'id' => $id,
+            'owner_id' => $ownerId,
+            'type' => $type,
+            'name' => $name,
+            'slug' => $slug,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $tenant = $this->find($id);
+        if (! $tenant) {
+            throw new InvalidTenantState('TENANT_CREATE_FAILED');
+        }
+
+        return $tenant;
+    }
+
+    public function updatePath(string $tenantId, string $path): void
+    {
+        DB::connection('central')->table('tenants')
+            ->where('id', $tenantId)
+            ->update(['db_path' => $path, 'updated_at' => now()]);
+    }
+
+    public function delete(string $tenantId): void
+    {
+        DB::connection('central')->table('tenants')->where('id', $tenantId)->delete();
+    }
+
+    public function forOwner(int $ownerId): array
+    {
+        return DB::connection('central')->table('tenants')
+            ->where('owner_id', $ownerId)
+            ->orderBy('created_at')
+            ->get()
+            ->map(fn (object $row): Tenant => $this->hydrate($row))
+            ->all();
+    }
+
+    private function hydrate(object $row): Tenant
+    {
+        return new Tenant(
+            id: (string) $row->id,
+            type: (string) $row->type,
+            name: (string) $row->name,
+            status: (string) $row->status,
+            dbPath: $row->db_path !== null ? (string) $row->db_path : null,
+        );
+    }
+}

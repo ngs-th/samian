@@ -1,0 +1,24 @@
+<div>
+    <flux:card>
+        <form wire:submit="register" class="flex flex-col gap-4">
+            <flux:heading size="lg" level="1">สมัครใช้งาน</flux:heading>
+            <flux:text size="sm">หนึ่งอีเมลใช้ได้กับหนึ่งบัญชี เลือกประเภทบัญชีแล้วเปลี่ยนภายหลังไม่ได้</flux:text>
+
+            <flux:radio.group wire:model="tenant_type" variant="segmented" label="บัญชีนี้ใช้สำหรับ">
+                <flux:radio value="personal" label="ส่วนตัว (บุคคล)" icon="user" />
+                <flux:radio value="company" label="บริษัท / ฟรีแลนซ์" icon="building-office" />
+            </flux:radio.group>
+
+            <flux:input wire:model="tenant_name" label="ชื่อบัญชี" type="text" placeholder="เช่น บัญชีของฉัน" autocomplete="organization" />
+            <flux:input wire:model="email" label="อีเมล" type="email" autocomplete="email" placeholder="you@example.com" />
+            <flux:input wire:model="password" label="รหัสผ่าน" type="password" autocomplete="new-password" viewable />
+            <flux:input wire:model="password_confirmation" label="ยืนยันรหัสผ่าน" type="password" autocomplete="new-password" />
+
+            <flux:button type="submit" variant="primary" class="w-full">สมัครและสร้างบัญชี</flux:button>
+
+            <flux:text size="sm" class="text-center">
+                มีบัญชีแล้ว? <flux:link href="{{ route('login') }}">เข้าสู่ระบบ</flux:link>
+            </flux:text>
+        </form>
+    </flux:card>
+</div>

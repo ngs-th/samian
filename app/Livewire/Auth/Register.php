@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Livewire\Auth;
+
+use App\Domain\Tenant\Support\TenantProvisioning;
+use App\Models\User;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Livewire\Component;
+use Throwable;
+
+final class Register extends Component
+{
+    public string $tenant_name = '';
+
+    public string $tenant_type = 'personal';
+
+    public string $email = '';
+
+    public string $password = '';
+
+    public string $password_confirmation = '';
+
+    public function register(TenantProvisioning $provisioning): void
+    {
+        if (Auth::check()) {
+            $this->redirectRoute('home');
+
+            return;
+        }
+
+        $this->validate([
+            'tenant_name' => ['required', 'string', 'max:80'],
+            'tenant_type' => ['required', Rule::in(['personal', 'company'])],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'tenant_name.required' => 'กรุณากรอกชื่อบัญชี',
+            'tenant_name.max' => 'ชื่อบัญชีต้องไม่เกิน 80 ตัวอักษร',
+            'tenant_type.required' => 'กรุณาเลือกประเภทบัญชี',
+            'tenant_type.in' => 'ประเภทบัญชีไม่ถูกต้อง',
+            'email.required' => 'กรุณากรอกอีเมล',
+            'email.email' => 'รูปแบบอีเมลไม่ถูกต้อง',
+            'email.unique' => 'อีเมลนี้ถูกใช้งานแล้ว',
+            'password.required' => 'กรุณากรอกรหัสผ่าน',
+            'password.min' => 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร',
+            'password.confirmed' => 'รหัสผ่านยืนยันไม่ตรงกัน',
+        ]);
+
+        $name = trim($this->tenant_name);
+
+        try {
+            $user = User::create([
+                'name' => $name,
+                'email' => $this->email,
+                'password' => $this->password,
+            ]);
+        } catch (Throwable) {
+            $this->addError('email', 'อีเมลนี้ถูกใช้งานแล้ว');
+
+            return;
+        }
+
+        try {
+            $tenant = $provisioning->provisionOwner($this->tenant_type, $name, (int) $user->id);
+        } catch (Throwable) {
+            $user->delete();
+            $this->addError('tenant_name', 'สร้างบัญชีไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+
+            return;
+        }
+
+        Auth::login($user);
+        session()->put('tenant_id', $tenant->id);
+        session()->put('tenant_owner_id', (int) $user->id);
+
+        $this->redirectRoute('tenant.overview', ['tenant' => $tenant->id]);
+    }
+
+    public function render(): View
+    {
+        return view('livewire.auth.register')
+            ->layout('layouts.auth', ['title' => 'สมัครใช้งาน · เสมียน']);
+    }
+}

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" x-data x-bind:class="$flux.dark ? 'dark' : ''">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{{ $title ?? 'เสมียน' }}</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @fluxAppearance
+</head>
+<body class="min-h-screen bg-[#f9fafb] font-sans text-[15px] leading-[1.65] text-[#1f2937] antialiased dark:bg-[#0f0f0f] dark:text-[#cccccc]">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-50 focus:rounded focus:bg-[#141414] focus:px-4 focus:py-2 focus:text-[#cccccc]">
+        ข้ามไปเนื้อหาหลัก
+    </a>
+
+    <div class="fixed inset-x-0 top-0 z-50 h-[3px]" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></div>
+
+    <flux:sidebar sticky collapsible="mobile" breakpoint="768px" class="pt-[3px] border-e border-[#e5e2dd] bg-white dark:border-[#262626] dark:bg-[#141414]">
+        <flux:sidebar.header class="pt-1">
+            <flux:sidebar.brand href="{{ route('tenant.'.($currentPage ?? 'overview'), ['tenant' => $tenant->id]) }}" name="เสมียน" class="font-semibold" />
+            <flux:sidebar.collapse class="lg:hidden" />
+        </flux:sidebar.header>
+
+        <flux:dropdown position="bottom" align="start" class="w-full">
+            <flux:sidebar.profile :name="auth()->user()->name ?? ''" :initials="mb_strtoupper(mb_substr(auth()->user()->name ?? 'ผ', 0, 1))" :chevron="true" />
+            <flux:menu>
+                <flux:menu.heading>คุณอยู่ในบัญชี {{ $tenant->badgeLabel() }}</flux:menu.heading>
+                <flux:menu.separator />
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <flux:menu.item as="button" type="submit" icon="arrow-right-start-on-rectangle" class="w-full">
+                        ออกจากระบบเพื่อเข้าอีกบัญชี
+                    </flux:menu.item>
+                </form>
+            </flux:menu>
+        </flux:dropdown>
+
+        <div class="px-3 pb-1">
+            <flux:badge variant="outline" size="sm" icon="{{ $tenant->icon() }}" class="border-[#e5e2dd] dark:border-[#333333]">
+                <span class="inline-flex items-center gap-1.5" data-testid="tenant-badge" data-tenant-id="{{ $tenant->id }}">
+                    <span class="inline-block size-2 rounded-full" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></span>
+                    <span>{{ $tenant->badgeLabel() }}</span>
+                </span>
+            </flux:badge>
+        </div>
+
+        <flux:sidebar.nav aria-label="เมนูหลัก">
+            @foreach (\App\Livewire\Shell\Navigation::GROUPS as $group)
+                <flux:sidebar.group :heading="$group['heading']">
+                    @foreach ($group['items'] as $itemKey)
+                        @php $item = \App\Livewire\Shell\Navigation::page($itemKey); @endphp
+                        <flux:sidebar.item
+                            :icon="$item['icon']"
+                            :href="route('tenant.'.$itemKey, ['tenant' => $tenant->id])"
+                            :current="($currentPage ?? 'overview') === $itemKey"
+                        >
+                            {{ $item['label'] }}
+                        </flux:sidebar.item>
+                    @endforeach
+                </flux:sidebar.group>
+            @endforeach
+        </flux:sidebar.nav>
+
+        <flux:sidebar.spacer />
+
+        <flux:sidebar.nav aria-label="บัญชีและธีม">
+            <flux:sidebar.item icon="moon" x-data="" x-on:click="$flux.dark = ! $flux.dark" class="cursor-pointer" role="button" x-bind:aria-pressed="$flux.dark ? 'true' : 'false'">
+                <span x-text="$flux.dark ? 'โหมดสว่าง' : 'โหมดมืด'">โหมดมืด</span>
+            </flux:sidebar.item>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <flux:sidebar.item icon="arrow-right-start-on-rectangle" as="button" type="submit" class="w-full text-start">
+                    ออกจากระบบ
+                </flux:sidebar.item>
+            </form>
+        </flux:sidebar.nav>
+    </flux:sidebar>
+
+    <flux:header class="sticky top-[3px] z-20 gap-2 border-b border-[#e5e2dd] bg-white px-4 lg:hidden dark:border-[#262626] dark:bg-[#141414]">
+        <flux:sidebar.toggle icon="bars-3" class="lg:hidden" />
+        <flux:brand href="{{ route('tenant.'.($currentPage ?? 'overview'), ['tenant' => $tenant->id]) }}" name="เสมียน" class="me-0 font-semibold" />
+        <flux:spacer />
+        <flux:badge variant="outline" size="sm" icon="{{ $tenant->icon() }}" class="border-[#e5e2dd] dark:border-[#333333]">
+            <span class="inline-flex items-center gap-1.5" data-testid="tenant-badge-mobile">
+                <span class="inline-block size-2 rounded-full" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></span>
+                <span>{{ $tenant->typeLabel() }}</span>
+            </span>
+        </flux:badge>
+    </flux:header>
+
+    <flux:main id="main-content" class="max-w-full pb-24 lg:max-w-[1200px] lg:pb-10">
+        @if ($tenant->isSuspended())
+            <flux:callout variant="warning" icon="exclamation-triangle" heading="บัญชีนี้ถูกพักการใช้งานชั่วคราว" class="mb-6">
+                <flux:text>บัญชี {{ $tenant->badgeLabel() }} อยู่ระหว่างพักการใช้งาน แก้ไขรายการไม่ได้ แต่ส่งออกข้อมูลได้ตามปกติ</flux:text>
+            </flux:callout>
+        @elseif ($tenant->readOnly())
+            <flux:callout variant="warning" icon="exclamation-triangle" heading="โหมดอ่านอย่างเดียว" class="mb-6">
+                <flux:text>บัญชีนี้อยู่ในโหมดอ่านอย่างเดียวชั่วคราว ส่งออกข้อมูลได้ตามปกติ</flux:text>
+            </flux:callout>
+        @endif
+
+        {{ $slot }}
+    </flux:main>
+
+    <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[#e5e2dd] bg-white lg:hidden dark:border-[#262626] dark:bg-[#141414]" aria-label="เมนูด้านล่าง">
+        <flux:navbar.item icon="home" :href="route('tenant.overview', ['tenant' => $tenant->id])" :current="($currentPage ?? 'overview') === 'overview'" class="flex-col justify-center gap-0.5 py-2 text-xs">
+            ภาพรวม
+        </flux:navbar.item>
+        <flux:navbar.item icon="list-bullet" :href="route('tenant.transactions', ['tenant' => $tenant->id])" :current="($currentPage ?? 'overview') === 'transactions'" class="flex-col justify-center gap-0.5 py-2 text-xs">
+            รายการ
+        </flux:navbar.item>
+        <flux:navbar.item icon="inbox" :href="route('tenant.inbox', ['tenant' => $tenant->id])" :current="($currentPage ?? 'overview') === 'inbox'" class="flex-col justify-center gap-0.5 py-2 text-xs">
+            กล่องตรวจ
+        </flux:navbar.item>
+        <flux:navbar.item icon="plus" :href="route('tenant.transactions', ['tenant' => $tenant->id])" class="flex-col justify-center gap-0.5 py-2 text-xs">
+            บันทึก
+        </flux:navbar.item>
+    </nav>
+
+    @fluxScripts
+</body>
+</html>

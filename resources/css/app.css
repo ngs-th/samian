@@ -1,0 +1,204 @@
+@import 'tailwindcss';
+@import '../../vendor/livewire/flux/dist/flux.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../../vendor/livewire/flux/stubs/resources/views/flux/**/*.blade.php';
+
+@theme {
+    --font-sans: 'Sarabun', ui-sans-serif, system-ui, sans-serif;
+
+    --color-muji-bg: #f9fafb;
+    --color-muji-card: #ffffff;
+    --color-muji-border: #e5e2dd;
+    --color-muji-text: #1f2937;
+    --color-muji-muted: #5c5c5c;
+    --color-muji-dim: #6b7280;
+
+    --color-positive: #3f7a3f;
+    --color-negative: #a33a3a;
+    --color-negative-text: #8f3434;
+    --color-caution: #7a6420;
+    --color-info: #2f5f8a;
+    --color-tenant-personal: #6a8aaa;
+    --color-tenant-company: #aa9a6a;
+}
+
+.dark {
+    --color-muji-bg: #0f0f0f;
+    --color-muji-card: #141414;
+    --color-muji-border: #262626;
+    --color-muji-text: #cccccc;
+    --color-muji-muted: #888888;
+    --color-muji-dim: #8a8a8a;
+
+    --color-positive: #6aaa6a;
+    --color-negative: #aa6a6a;
+    --color-negative-text: #b07878;
+    --color-caution: #aa9a6a;
+    --color-info: #6a8aaa;
+    --color-tenant-personal: #6a8aaa;
+    --color-tenant-company: #aa9a6a;
+}
+
+/*
+ * Flux Free 2 sidebar state classes (data-flux-sidebar-on-mobile /
+ * -collapsed-mobile / -on-desktop / -collapsed-desktop) are plain hooks
+ * without matching utilities, so define their layout behaviour here.
+ */
+[data-flux-sidebar] {
+    background-color: var(--color-muji-card);
+    border-inline-end: 1px solid var(--color-muji-border);
+}
+@media (min-width: 768px) {
+    [data-flux-sidebar] {
+        position: sticky;
+        top: 0;
+        max-height: 100dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+[data-flux-sidebar][data-flux-sidebar-on-mobile] {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 40;
+    width: 16rem;
+    max-height: 100dvh;
+    overflow-y: auto;
+    transition: transform 0.2s ease;
+}
+[data-flux-sidebar][data-flux-sidebar-on-mobile][data-flux-sidebar-collapsed-mobile] {
+    transform: translateX(-100%);
+    pointer-events: none;
+}
+[data-flux-sidebar][data-flux-sidebar-on-desktop] {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    flex-shrink: 0;
+}
+[data-flux-sidebar] [data-flux-sidebar-cloak] {
+    display: none;
+}
+[data-flux-header] {
+    display: none;
+}
+@media (max-width: 767px) {
+    [data-flux-header] {
+        display: flex;
+    }
+}
+[data-flux-main] {
+    flex: 1;
+    min-width: 0;
+    max-width: 1200px;
+    padding: 1.5rem 1rem 6rem;
+}
+@media (min-width: 768px) {
+    [data-flux-main] {
+        padding: 2rem 2rem 2.5rem;
+    }
+}
+body:has(> [data-flux-sidebar]) {
+    display: flex;
+    align-items: flex-start;
+}
+body:has(> [data-flux-sidebar]) > [data-flux-main] {
+    margin-inline: auto;
+}
+@media (max-width: 767px) {
+    body:has(> [data-flux-sidebar]) {
+        display: block;
+    }
+    [data-flux-main] {
+        max-width: 100%;
+    }
+}
+[data-flux-sidebar-backdrop] {
+    display: none;
+}
+[data-flux-sidebar-backdrop][data-flux-sidebar-on-mobile]:not([data-flux-sidebar-collapsed-mobile]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background-color: rgb(0 0 0 / 0.35);
+}
+[data-flux-sidebar-brand] {
+    font-weight: 600;
+    font-size: 1.05rem;
+}
+[data-flux-sidebar-item], [data-flux-navlist-item] {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 2.25rem;
+    width: 100%;
+    border-radius: 0.5rem;
+    padding: 0.375rem 0.65rem;
+    font-size: 0.875rem;
+    color: var(--color-muji-muted);
+}
+[data-flux-sidebar-item]:hover, [data-flux-navlist-item]:hover {
+    background-color: rgb(0 0 0 / 0.05);
+    color: var(--color-muji-text);
+}
+.dark [data-flux-sidebar-item]:hover, .dark [data-flux-navlist-item]:hover {
+    background-color: rgb(255 255 255 / 0.07);
+    color: #fff;
+}
+[data-flux-sidebar-item][data-current], [data-flux-navlist-item][data-current] {
+    background-color: rgb(0 0 0 / 0.06);
+    color: var(--color-muji-text);
+    font-weight: 600;
+}
+.dark [data-flux-sidebar-item][data-current], .dark [data-flux-navlist-item][data-current] {
+    background-color: rgb(255 255 255 / 0.1);
+    color: #fff;
+}
+[data-flux-sidebar-item] [data-content], [data-flux-navlist-item] [data-content] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1;
+    text-align: start;
+}
+[data-flux-sidebar-item] svg, [data-flux-navlist-item] svg {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    color: var(--color-muji-dim);
+}
+[data-flux-sidebar-group] {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+[data-flux-sidebar-group] > .px-3, [data-flux-sidebar-group] > [class*="px-3"] {
+    padding: 0.5rem 0.65rem 0.25rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+    color: var(--color-muji-dim);
+}
+[data-flux-sidebar-nav] {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+html { background-color: var(--color-muji-bg); color: var(--color-muji-text); }
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

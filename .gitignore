@@ -54,3 +54,20 @@ _bmad-output/
 .agents/
 .claude/
 opencode.json
+
+# Laravel / Vite scaffold artifacts
+.phpunit.result.cache
+.phpunit.cache
+_ide_helper.php
+Homestead.json
+Homestead.yaml
+.phpactor.json
+node_modules/
+vendor/
+public/build
+public/hot
+public/storage
+storage/pail
+.env.backup
+.env.production
+/auth.json

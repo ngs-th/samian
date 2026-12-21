@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Livewire\Shell;
+
+use App\Domain\Tenant\Support\TenantContext;
+use App\Domain\Tenant\Tenant;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+final class TenantPage extends Component
+{
+    #[Locked]
+    public string $page = 'overview';
+
+    public function mount(string $page = 'overview'): void
+    {
+        if (! Navigation::page($page)) {
+            abort(404, 'ไม่พบหน้านี้ในบัญชีนี้');
+        }
+
+        $this->page = $page;
+    }
+
+    public function render(): View
+    {
+        $tenant = app(TenantContext::class)->current();
+        $meta = Navigation::page($this->page);
+
+        if (! $tenant instanceof Tenant || $tenant->id === '' || ! $meta) {
+            abort(404, 'ไม่พบหน้านี้ในบัญชีนี้');
+        }
+
+        return view('livewire.shell.page', [
+            'tenant' => $tenant,
+            'pageKey' => $this->page,
+            'meta' => $meta,
+        ])->layout('layouts.app', [
+            'title' => $tenant->titlePrefix().' '.$meta['title'].' · เสมียน',
+            'tenant' => $tenant,
+            'currentPage' => $this->page,
+            'meta' => $meta,
+        ]);
+    }
+}

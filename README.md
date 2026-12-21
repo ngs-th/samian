@@ -28,7 +28,7 @@ Open-source users are not required to hold a paid subscription to use core finan
 
 - **One Laravel 13 application** organized into clear domain modules.
 - **SQLite-per-tenant:** each `TenantAccount` owns a separate database file. Personal and Company workspaces are completely isolated.
-- **Livewire 4 + Flux UI Pro 2** with a quiet, dark-first Muji-inspired interface and Sarabun typography.
+- **Livewire 4 + Flux UI 2 (Flux Free)** with a quiet, dark-first Muji-inspired interface and Sarabun typography.
 - **Money as integer satang** everywhere; no floating-point arithmetic.
 - **Native MCP server** and mobile capture flow that can propose changes, but never commit financial mutations without explicit confirmation or a verified write gate.
 - **Data portability:** users can export their complete records in an open machine-readable format.

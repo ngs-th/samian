@@ -12,7 +12,7 @@ Public repository instructions for contributors and AI coding agents. Keep this 
 
 ## Stack & Conventions
 
-- **Backend:** PHP `^8.3` with `ext-sodium`, Laravel 13, Livewire 4, Flux UI Pro 2, Tailwind CSS 4, Vite 7.
+- **Backend:** PHP `^8.3` with `ext-sodium`, Laravel 13, Livewire 4, Flux UI 2 (Flux Free), Tailwind CSS 4, Vite 7+.
 - **Data:** SQLite, one database file per `TenantAccount` for both self-hosted and SaaS deployments.
 - **Mobile:** Android (Kotlin / Jetpack Compose) capture companion app, planned.
 - **AI integration:** native MCP server and MCP clients, with explicit confirmation before any financial write.

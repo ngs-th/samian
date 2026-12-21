@@ -1,0 +1,9 @@
+<div>
+    <flux:card>
+        <div class="flex flex-col gap-3">
+            <flux:heading size="lg" level="2">{{ $meta['title'] }}</flux:heading>
+            <flux:text>{{ $meta['description'] }}</flux:text>
+            <flux:subheading size="sm">โครงหน้านี้จะเชื่อมข้อมูลจริงในรอบถัดไป</flux:subheading>
+        </div>
+    </flux:card>
+</div>
