@@ -253,14 +253,34 @@ final class Allocations extends Component
         $summary = $ledger->summary();
         $active = array_values(array_filter($buckets, fn (AllocationBucket $b): bool => ! $b->isArchived()));
 
+        $usage = [];
+        try {
+            $usage = $ledger->usage();
+        } catch (\Throwable) {
+            $usage = [];
+        }
+
+        $used = [];
+        $remaining = [];
+        $allocatedTotal = [];
+        foreach ($buckets as $bucket) {
+            $spent = max(0, (int) ($usage[$bucket->id] ?? 0));
+            $used[$bucket->id] = $spent;
+            $remaining[$bucket->id] = $bucket->balanceSatang;
+            $allocatedTotal[$bucket->id] = $bucket->balanceSatang + $spent;
+        }
+
+        $overAllocated = $summary['allocated'] > $summary['real'] ? $summary['allocated'] - $summary['real'] : 0;
+
         $fundingBucket = $this->fundingId !== null ? $this->find($buckets, $this->fundingId) : null;
         $echo = $this->fundingEcho($fundingBucket, $summary);
         $moveEcho = $this->moveEcho($buckets, $summary);
 
         $progress = [];
         foreach ($buckets as $bucket) {
-            $progress[$bucket->id] = $bucket->balanceSatang > 0 && $summary['allocated'] > 0
-                ? min(100, (int) round($bucket->balanceSatang / $summary['allocated'] * 100))
+            $total = $allocatedTotal[$bucket->id];
+            $progress[$bucket->id] = $total > 0
+                ? max(0, min(100, (int) round($bucket->balanceSatang / $total * 100)))
                 : 0;
         }
 
@@ -271,6 +291,10 @@ final class Allocations extends Component
             'activeBuckets' => $active,
             'summary' => $summary,
             'progress' => $progress,
+            'used' => $used,
+            'remaining' => $remaining,
+            'allocatedTotal' => $allocatedTotal,
+            'overAllocated' => $overAllocated,
             'allocatedPercent' => $summary['real'] > 0 ? min(100, (int) round($summary['allocated'] / $summary['real'] * 100)) : 0,
             'editing' => $this->editingId !== null ? $this->find($buckets, $this->editingId) : null,
             'archiving' => $this->archivingId !== null ? $this->find($buckets, $this->archivingId) : null,

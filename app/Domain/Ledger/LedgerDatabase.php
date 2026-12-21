@@ -37,6 +37,11 @@ final class LedgerDatabase
         $pdo->exec('PRAGMA foreign_keys = ON');
         $pdo->exec('PRAGMA busy_timeout = 5000');
 
+        // PDO-bound writer guard: only the connection currently inside a
+        // LedgerWriter transaction reports 1; every other connection (including
+        // a second connection opened while a writer is active) reports 0.
+        $pdo->sqliteCreateFunction('ledger_writer_guard', static fn (): int => LedgerWriter::isPdoActive($pdo) ? 1 : 0, 0);
+
         $this->connection = new SQLiteConnection($pdo, $config['database'], $config['prefix'], $config);
         $this->configSignature = $signature;
 

@@ -44,7 +44,8 @@
                                     <flux:dropdown position="bottom" align="end">
                                         <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
                                         <flux:menu>
-                                            <flux:menu.item icon="pencil" wire:click="openEdit({{ $item->id }})">เปลี่ยนชื่อ</flux:menu.item>
+                                            <flux:menu.item icon="list-bullet" href="{{ route('tenant.transactions', ['tenant' => $tenant->id, 'account_id' => $item->id]) }}">ดูรายการ</flux:menu.item>
+                                    <flux:menu.item icon="pencil" wire:click="openEdit({{ $item->id }})">เปลี่ยนชื่อ</flux:menu.item>
                                             <flux:menu.item icon="lock-closed" wire:click="openClose({{ $item->id }})">ปิดบัญชี</flux:menu.item>
                                         </flux:menu>
                                     </flux:dropdown>
@@ -75,6 +76,7 @@
                             <flux:dropdown position="bottom" align="end">
                                 <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
                                 <flux:menu>
+                                    <flux:menu.item icon="list-bullet" href="{{ route('tenant.transactions', ['tenant' => $tenant->id, 'account_id' => $item->id]) }}">ดูรายการ</flux:menu.item>
                                     <flux:menu.item icon="pencil" wire:click="openEdit({{ $item->id }})">เปลี่ยนชื่อ</flux:menu.item>
                                     <flux:menu.item icon="lock-closed" wire:click="openClose({{ $item->id }})">ปิดบัญชี</flux:menu.item>
                                 </flux:menu>
@@ -106,13 +108,15 @@
 
             <flux:input wire:model.live.debounce.300ms="opening_balance" label="{{ $type === 'credit_card' ? 'ยอดหนี้ตั้งต้น (฿)' : 'ยอดตั้งต้น (฿)' }}" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" />
 
+            <flux:input wire:model.live="opening_date" label="วันที่ยอดตั้งต้น" type="date" />
+
             @if ($type === 'credit_card')
                 <flux:input wire:model="credit_limit" label="วงเงินบัตร (฿) — ไม่บังคับ" type="text" inputmode="decimal" placeholder="เว้นว่างถ้าไม่กำหนด" />
             @endif
 
             <div class="flex flex-col gap-1 rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8" data-testid="create-echo">
                 <div>ชื่อบัญชี: <strong>{{ $createEcho['name'] }}</strong></div>
-                <div>ยอดที่จะบันทึก: <span class="money">{{ $createEcho['stored'] }}</span></div>
+                <div>ยอดที่จะบันทึก: <span class="money">{{ $createEcho['stored'] }}</span> · ณ วันที่ <span class="money">{{ $createEcho['opening_date'] }}</span></div>
                 <div>ยอดเงินจริงรวม: <span class="money">{{ $createEcho['before'] }}</span> → <span class="money">{{ $createEcho['after'] }}</span></div>
             </div>
 

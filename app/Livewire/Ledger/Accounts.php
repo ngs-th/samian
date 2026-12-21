@@ -25,6 +25,8 @@ final class Accounts extends Component
 
     public string $opening_balance = '';
 
+    public string $opening_date = '';
+
     public string $credit_limit = '';
 
     public ?int $editingId = null;
@@ -41,6 +43,7 @@ final class Accounts extends Component
         $this->type = 'bank';
         $this->opening_balance = '';
         $this->credit_limit = '';
+        $this->opening_date = now()->toDateString();
         $this->dispatch('modal-show', name: 'account-create');
     }
 
@@ -55,6 +58,7 @@ final class Accounts extends Component
                 $this->type,
                 $this->opening_balance,
                 $this->type === 'credit_card' ? $this->credit_limit : null,
+                $this->opening_date !== '' ? $this->opening_date : null,
             );
         } catch (LedgerRejectedException $e) {
             $this->addError($this->createErrorField($e->reason), $e->getMessage());
@@ -66,6 +70,7 @@ final class Accounts extends Component
         $this->name = '';
         $this->opening_balance = '';
         $this->credit_limit = '';
+        $this->opening_date = '';
         $this->toast('เพิ่มบัญชี '.$account->name.' แล้ว', 'บันทึกเข้าบัญชี '.$ledger->tenant()->badgeLabel());
     }
 
@@ -143,6 +148,7 @@ final class Accounts extends Component
             'ACCOUNT_NAME_REQUIRED', 'ACCOUNT_NAME_TOO_LONG', 'ACCOUNT_NAME_DUPLICATE' => 'name',
             'CARD_LIMIT_INVALID', 'CARD_LIMIT_EXCEEDED' => 'credit_limit',
             'ACCOUNT_TYPE_INVALID' => 'type',
+            'OPENING_DATE_INVALID' => 'opening_date',
             default => 'opening_balance',
         };
     }
@@ -221,6 +227,7 @@ final class Accounts extends Component
             'before' => $before,
             'after' => $after,
             'valid' => $valid,
+            'opening_date' => $this->opening_date !== '' ? $this->opening_date : now()->toDateString(),
         ];
     }
 }

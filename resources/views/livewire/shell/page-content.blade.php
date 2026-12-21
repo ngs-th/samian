@@ -5,6 +5,8 @@
         <livewire:ledger.allocations />
     @elseif ($pageKey === 'overview')
         <livewire:ledger.overview />
+    @elseif ($pageKey === 'transactions')
+        <livewire:ledger.transactions />
     @else
         <flux:card>
             <div class="flex flex-col gap-3">

@@ -33,6 +33,8 @@ final readonly class FinancialAccount
         public int $balanceSatang,
         public ?int $creditLimitSatang,
         public string $status,
+        public int $openingBalanceSatang = 0,
+        public ?string $openingDate = null,
     ) {}
 
     public function isClosed(): bool

@@ -39,6 +39,12 @@
         </div>
     </div>
 
+    @if ($overAllocated > 0)
+        <flux:callout variant="warning" icon="exclamation-triangle" data-testid="over-allocated-warning">
+            <flux:text size="sm">จัดสรรเกินเงินจริง <span class="money font-medium">{{ \App\Domain\Ledger\Satang::hero($overAllocated) }}</span> · ยอดกระเป๋ารวมมากกว่ายอดเงินจริงในบัญชี ควรดึงคืนก่อนบันทึกรายจ่ายใหม่</flux:text>
+        </flux:callout>
+    @endif
+
     @if ($buckets === [])
         <div class="rounded-lg border border-dashed border-[#e5e2dd] px-4 py-8 text-center dark:border-[#333333]" data-testid="buckets-empty">
             <flux:text>ยังไม่มีกระเป๋าจัดสรร</flux:text>
@@ -55,7 +61,8 @@
                 <flux:table.columns>
                     <flux:table.column>กระเป๋า</flux:table.column>
                     <flux:table.column align="end">จัดสรร</flux:table.column>
-                    <flux:table.column>สัดส่วน</flux:table.column>
+                    <flux:table.column align="end">ใช้แล้ว</flux:table.column>
+                    <flux:table.column>คงเหลือ</flux:table.column>
                     <flux:table.column align="end"><span class="sr-only">จัดการ</span></flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>
@@ -70,10 +77,13 @@
                                 </span>
                             </flux:table.cell>
                             <flux:table.cell align="end">
-                                <span class="money {{ $item->isArchived() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ \App\Domain\Ledger\Satang::hero($item->balanceSatang) }}</span>
+                                <span class="money whitespace-nowrap {{ $item->isArchived() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}" data-testid="bucket-allocated-{{ $item->id }}">{{ \App\Domain\Ledger\Satang::hero($allocatedTotal[$item->id]) }}</span>
+                            </flux:table.cell>
+                            <flux:table.cell align="end">
+                                <span class="money whitespace-nowrap {{ $item->isArchived() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}" data-testid="bucket-used-{{ $item->id }}">{{ \App\Domain\Ledger\Satang::hero($used[$item->id]) }}</span>
                             </flux:table.cell>
                             <flux:table.cell>
-                                <div class="flex min-w-[7rem] items-center gap-2">
+                                <div class="flex min-w-[5.5rem] items-center gap-2">
                                     <div class="w-full" data-testid="bucket-progress-{{ $item->id }}" data-percent="{{ $progress[$item->id] }}">
                                         <flux:progress :value="$progress[$item->id]" />
                                     </div>
@@ -111,10 +121,13 @@
                                     <span class="shrink-0 whitespace-nowrap text-xs font-normal text-[#6b7280] dark:text-[#888888]">(เก็บถาวร)</span>
                                 @endif
                             </div>
-                            <div class="mt-0.5 text-xs text-[#6b7280] dark:text-[#888888]">จัดสรร</div>
+                            <div class="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-[#6b7280] dark:text-[#888888]">
+                                <span>จัดสรร <span class="money whitespace-nowrap text-[#1f2937] dark:text-[#cccccc]">{{ \App\Domain\Ledger\Satang::hero($allocatedTotal[$item->id]) }}</span></span>
+                                <span>ใช้แล้ว <span class="money whitespace-nowrap text-[#1f2937] dark:text-[#cccccc]" data-testid="bucket-used-mobile-{{ $item->id }}">{{ \App\Domain\Ledger\Satang::hero($used[$item->id]) }}</span></span>
+                            </div>
                         </div>
                         <div class="flex shrink-0 items-center gap-1">
-                            <span class="money text-sm {{ $item->isArchived() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ \App\Domain\Ledger\Satang::hero($item->balanceSatang) }}</span>
+                            <span class="money text-sm {{ $item->isArchived() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ \App\Domain\Ledger\Satang::hero($remaining[$item->id]) }}</span>
                             @if (! $item->isArchived() && ! $readOnly)
                                 <flux:dropdown position="bottom" align="end">
                                     <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />

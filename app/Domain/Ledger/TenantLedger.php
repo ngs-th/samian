@@ -113,14 +113,14 @@ final class TenantLedger
      * Create the first real account and mark onboarding complete in one
      * IMMEDIATE transaction (E01-REQ-06).
      */
-    public function completeOnboarding(string $name, string $type, string $openingAmount, ?string $creditLimit = null): FinancialAccount
+    public function completeOnboarding(string $name, string $type, string $openingAmount, ?string $creditLimit = null, ?string $openingDate = null): FinancialAccount
     {
         $tenant = $this->tenant();
 
-        return $this->runInTransaction(function (Connection $connection) use ($tenant, $name, $type, $openingAmount, $creditLimit): FinancialAccount {
+        return $this->runInTransaction(function (Connection $connection) use ($tenant, $name, $type, $openingAmount, $creditLimit, $openingDate): FinancialAccount {
             $this->ensureOnboardingOpen($connection, $tenant->id);
 
-            $account = $this->insertAccount($connection, $tenant->id, $name, $type, $openingAmount, $creditLimit);
+            $account = $this->insertAccount($connection, $tenant->id, $name, $type, $openingAmount, $creditLimit, $openingDate);
 
             $connection->table('tenant_settings')->insert([
                 'tenant_id' => $tenant->id,
@@ -133,14 +133,14 @@ final class TenantLedger
         });
     }
 
-    public function createAccount(string $name, string $type, string $openingAmount, ?string $creditLimit = null): FinancialAccount
+    public function createAccount(string $name, string $type, string $openingAmount, ?string $creditLimit = null, ?string $openingDate = null): FinancialAccount
     {
         $tenant = $this->tenant();
 
-        return $this->runInTransaction(function (Connection $connection) use ($tenant, $name, $type, $openingAmount, $creditLimit): FinancialAccount {
+        return $this->runInTransaction(function (Connection $connection) use ($tenant, $name, $type, $openingAmount, $creditLimit, $openingDate): FinancialAccount {
             $this->ensureOnboarded($connection, $tenant->id);
 
-            return $this->insertAccount($connection, $tenant->id, $name, $type, $openingAmount, $creditLimit);
+            return $this->insertAccount($connection, $tenant->id, $name, $type, $openingAmount, $creditLimit, $openingDate);
         });
     }
 
@@ -255,7 +255,7 @@ final class TenantLedger
         }
     }
 
-    private function insertAccount(Connection $connection, string $tenantId, string $name, string $type, string $openingAmount, ?string $creditLimit): FinancialAccount
+    private function insertAccount(Connection $connection, string $tenantId, string $name, string $type, string $openingAmount, ?string $creditLimit, ?string $openingDate = null): FinancialAccount
     {
         if (! in_array($type, BalancePolicy::TYPES, true)) {
             throw new LedgerRejectedException('ACCOUNT_TYPE_INVALID', 'ชนิดบัญชีไม่ถูกต้อง');
@@ -302,6 +302,7 @@ final class TenantLedger
         BalancePolicy::assert($type, $balance, $creditLimitSatang);
 
         $now = now()->toIso8601String();
+        $openingDateNormalized = $this->normalizeOpeningDate($openingDate);
 
         try {
             $id = $connection->table('financial_accounts')->insertGetId([
@@ -310,6 +311,8 @@ final class TenantLedger
                 'name_key' => $this->nameKey($clean),
                 'type' => $type,
                 'balance_satang' => $balance,
+                'opening_balance_satang' => $balance,
+                'opening_date' => $openingDateNormalized,
                 'credit_limit_satang' => $creditLimitSatang,
                 'status' => 'active',
                 'created_at' => $now,
@@ -390,6 +393,23 @@ final class TenantLedger
             ->all();
     }
 
+    private function normalizeOpeningDate(?string $date): string
+    {
+        $date = trim((string) $date);
+
+        if ($date === '') {
+            return now()->toDateString();
+        }
+
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
+        if (! $parsed || $parsed->format('Y-m-d') !== $date) {
+            throw new LedgerRejectedException('OPENING_DATE_INVALID', 'วันที่ยอดตั้งต้นไม่ถูกต้อง');
+        }
+
+        return $date;
+    }
+
     private function hydrate(object $row): FinancialAccount
     {
         return new FinancialAccount(
@@ -400,6 +420,8 @@ final class TenantLedger
             balanceSatang: (int) $row->balance_satang,
             creditLimitSatang: $row->credit_limit_satang !== null ? (int) $row->credit_limit_satang : null,
             status: (string) $row->status,
+            openingBalanceSatang: property_exists($row, 'opening_balance_satang') && $row->opening_balance_satang !== null ? (int) $row->opening_balance_satang : (int) $row->balance_satang,
+            openingDate: property_exists($row, 'opening_date') && $row->opening_date !== null ? (string) $row->opening_date : null,
         );
     }
 }

@@ -86,4 +86,88 @@ final class Satang
 
         return '฿ '.self::toDisplay($satang);
     }
+
+    /**
+     * Signed ledger amount: "+ ฿ 10,400.00" for inflows, "− ฿ 590.00" for
+     * outflows, "฿ 0.00" for zero. Sign is always explicit (DESIGN §2).
+     */
+    public static function signed(int $satang): string
+    {
+        if ($satang < 0) {
+            return '− ฿ '.self::toDisplay(-$satang);
+        }
+
+        if ($satang === 0) {
+            return '฿ 0.00';
+        }
+
+        return '+ ฿ '.self::toDisplay($satang);
+    }
+
+    /**
+     * Thai spoken amount for aria-label, e.g. "จ่ายออก หนึ่งร้อยยี่สิบบาท".
+     */
+    public static function aria(int $satang): string
+    {
+        $baht = intdiv(abs($satang), 100);
+        $st = abs($satang) % 100;
+        $words = $satang < 0 ? 'จ่ายออก' : ($satang === 0 ? 'ยอดศูนย์' : 'รับเข้า');
+        $bahtText = self::thaiNumber($baht).'บาท';
+        $stText = $st === 0 ? 'ถ้วน' : self::thaiNumber($st).'สตางค์';
+
+        return $words.' '.$bahtText.$stText;
+    }
+
+    /**
+     * Thai Buddhist-era short date, e.g. "20 ธ.ค. 2569".
+     */
+    public static function thaiDate(string $isoDate): string
+    {
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $isoDate);
+        if (! $parsed) {
+            return $isoDate;
+        }
+
+        $months = [1 => 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+        return $parsed->format('j').' '.$months[(int) $parsed->format('n')].' '.((int) $parsed->format('Y') + 543);
+    }
+
+    private static function thaiNumber(int $number): string
+    {
+        if ($number === 0) {
+            return 'ศูนย์';
+        }
+
+        $digits = ['', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];
+        $positions = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน'];
+        $text = '';
+        $million = intdiv($number, 1_000_000);
+        $rest = $number % 1_000_000;
+
+        if ($million > 0) {
+            $text .= self::thaiNumber($million).'ล้าน';
+        }
+
+        $s = (string) $rest;
+        $len = strlen($s);
+        for ($i = 0; $i < $len; $i++) {
+            $d = (int) $s[$i];
+            $pos = $len - $i - 1;
+            if ($d === 0) {
+                continue;
+            }
+            if ($pos === 1 && $d === 1) {
+                $text .= 'สิบ';
+            } elseif ($pos === 1 && $d === 2) {
+                $text .= 'ยี่สิบ';
+            } elseif ($pos === 0 && $d === 1 && $len > 1) {
+                $text .= 'เอ็ด';
+            } else {
+                $text .= $digits[$d].($positions[$pos] ?? '');
+            }
+        }
+
+        return $text;
+    }
 }

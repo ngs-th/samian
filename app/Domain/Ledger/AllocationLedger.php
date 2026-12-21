@@ -281,6 +281,59 @@ final class AllocationLedger
     }
 
     /**
+     * Per-bucket used amount (`ใช้แล้ว`) from confirmed expense entries tagged
+     * with the bucket; reversals of those expenses add back. Keys are ids.
+     *
+     * @return array<int, int>
+     */
+    public function usage(?Tenant $tenant = null): array
+    {
+        $tenant = $this->tenant($tenant);
+
+        try {
+            $connection = $this->database->connection($tenant->dbPath);
+
+            return $this->usageFrom($connection, $tenant->id);
+        } finally {
+            $this->database->purge();
+        }
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function usageFrom(Connection $connection, string $tenantId): array
+    {
+        if (! $connection->getSchemaBuilder()->hasTable('ledger_transactions')) {
+            return [];
+        }
+
+        $rows = $connection->table('ledger_transactions')
+            ->where('tenant_id', $tenantId)
+            ->whereNotNull('bucket_id')
+            ->where(function ($w): void {
+                $w->where('kind', LedgerTransaction::KIND_EXPENSE)
+                    ->orWhere('kind', LedgerTransaction::KIND_REVERSAL);
+            })
+            ->get(['bucket_id', 'kind', 'amount_satang']);
+
+        $used = [];
+        foreach ($rows as $row) {
+            $bucketId = (int) $row->bucket_id;
+            $delta = (string) $row->kind === LedgerTransaction::KIND_EXPENSE
+                ? (int) $row->amount_satang
+                : -(int) $row->amount_satang;
+            $used[$bucketId] = ($used[$bucketId] ?? 0) + $delta;
+        }
+
+        return $used;
+    }
+
+    /**
+     * allocated = every active bucket's original plan (remaining + used), so
+     * spending from a bucket does not silently free up plan money; unallocated
+     * stays real - allocated.
+     *
      * @return array{real: int, allocated: int, unallocated: int}
      */
     private function summaryFrom(Connection $connection, string $tenantId): array
@@ -295,10 +348,13 @@ final class AllocationLedger
 
         $allocated = 0;
         if ($connection->getSchemaBuilder()->hasTable('allocation_buckets')) {
-            $allocated = (int) $connection->table('allocation_buckets')
+            $used = $this->usageFrom($connection, $tenantId);
+            foreach ($connection->table('allocation_buckets')
                 ->where('tenant_id', $tenantId)
                 ->where('status', '!=', 'archived')
-                ->sum('balance_satang');
+                ->get(['id', 'balance_satang']) as $bucket) {
+                $allocated += (int) $bucket->balance_satang + max(0, (int) ($used[(int) $bucket->id] ?? 0));
+            }
         }
 
         return [
