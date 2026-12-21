@@ -1,6 +1,8 @@
 <div>
     @if ($pageKey === 'accounts')
         <livewire:ledger.accounts />
+    @elseif ($pageKey === 'allocations')
+        <livewire:ledger.allocations />
     @elseif ($pageKey === 'overview')
         <livewire:ledger.overview />
     @else

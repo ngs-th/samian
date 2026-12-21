@@ -1,0 +1,290 @@
+<div data-testid="allocations-surface" class="flex flex-col gap-5 rounded-xl border border-[#e5e2dd] bg-white p-4 sm:p-5 dark:border-[#262626] dark:bg-[#141414]">
+    <div class="flex flex-col gap-3">
+        @if (! $readOnly)
+            <div class="flex justify-end">
+                <flux:button variant="primary" icon="plus" wire:click="openCreate" data-testid="create-bucket-btn">เพิ่มกระเป๋า</flux:button>
+            </div>
+        @endif
+        <flux:callout icon="information-circle" variant="secondary">
+            <flux:text size="sm">กระเป๋าคือ "แผนการใช้เงิน" ไม่ใช่เงินอีกก้อน ยอดเงินจริงไม่เปลี่ยนเมื่อแบ่งเงิน</flux:text>
+        </flux:callout>
+    </div>
+
+    {{-- Three totals + progress --}}
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="allocation-summary">
+        <div class="rounded-lg border border-[#e5e2dd] p-3 dark:border-[#262626]">
+            <flux:text size="sm">ยอดเงินจริง (อ้างอิง)</flux:text>
+            <div class="money mt-1 text-lg font-medium" data-testid="summary-real">{{ \App\Domain\Ledger\Satang::hero($summary['real']) }}</div>
+            <flux:text size="sm" class="mt-1 text-[#6b7280] dark:text-[#888888]">ไม่เปลี่ยนแปลงเมื่อจัดสรร</flux:text>
+        </div>
+        <div class="rounded-lg border border-[#e5e2dd] p-3 dark:border-[#262626]">
+            <flux:text size="sm">จัดสรรแล้ว</flux:text>
+            <div class="money mt-1 text-lg font-medium" data-testid="summary-allocated">{{ \App\Domain\Ledger\Satang::hero($summary['allocated']) }}</div>
+            <div class="mt-2 flex items-center gap-2">
+                <div class="w-full" data-testid="progress-allocated" data-percent="{{ $allocatedPercent }}">
+                    <flux:progress :value="$allocatedPercent" />
+                </div>
+                <span class="money shrink-0 text-xs text-[#6b7280] dark:text-[#888888]">{{ $allocatedPercent }}%</span>
+            </div>
+        </div>
+        <div class="rounded-lg border border-[#e5e2dd] p-3 dark:border-[#262626]">
+            <flux:text size="sm">ยังไม่จัดสรร</flux:text>
+            <div class="money mt-1 text-lg font-medium" data-testid="summary-unallocated">{{ \App\Domain\Ledger\Satang::hero($summary['unallocated']) }}</div>
+            <div class="mt-2 flex items-center gap-2">
+                <div class="w-full" data-testid="progress-unallocated" data-percent="{{ max(0, 100 - $allocatedPercent) }}">
+                    <flux:progress :value="max(0, 100 - $allocatedPercent)" />
+                </div>
+                <span class="money shrink-0 text-xs text-[#6b7280] dark:text-[#888888]">{{ max(0, 100 - $allocatedPercent) }}%</span>
+            </div>
+        </div>
+    </div>
+
+    @if ($buckets === [])
+        <div class="rounded-lg border border-dashed border-[#e5e2dd] px-4 py-8 text-center dark:border-[#333333]" data-testid="buckets-empty">
+            <flux:text>ยังไม่มีกระเป๋าจัดสรร</flux:text>
+            @if (! $readOnly)
+                <div class="mt-3">
+                    <flux:button variant="primary" icon="plus" wire:click="openCreate">เพิ่มกระเป๋าแรก</flux:button>
+                </div>
+            @endif
+        </div>
+    @else
+        {{-- Desktop table (md and up) --}}
+        <div class="hidden md:block">
+            <flux:table class="w-full" style="table-layout: auto">
+                <flux:table.columns>
+                    <flux:table.column>กระเป๋า</flux:table.column>
+                    <flux:table.column align="end">จัดสรร</flux:table.column>
+                    <flux:table.column>สัดส่วน</flux:table.column>
+                    <flux:table.column align="end"><span class="sr-only">จัดการ</span></flux:table.column>
+                </flux:table.columns>
+                <flux:table.rows>
+                    @foreach ($buckets as $item)
+                        <flux:table.row wire:key="bucket-row-{{ $item->id }}">
+                            <flux:table.cell variant="strong" style="width: 100%; max-width: 0">
+                                <span class="flex min-w-0 max-w-full items-baseline gap-1">
+                                    <span class="min-w-0 truncate {{ $item->isArchived() ? 'font-normal text-[#6b7280] dark:text-[#888888]' : '' }}">{{ $item->name }}</span>
+                                    @if ($item->isArchived())
+                                        <span class="shrink-0 whitespace-nowrap font-normal text-[#6b7280] dark:text-[#888888]">(เก็บถาวร)</span>
+                                    @endif
+                                </span>
+                            </flux:table.cell>
+                            <flux:table.cell align="end">
+                                <span class="money {{ $item->isArchived() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ \App\Domain\Ledger\Satang::hero($item->balanceSatang) }}</span>
+                            </flux:table.cell>
+                            <flux:table.cell>
+                                <div class="flex min-w-[7rem] items-center gap-2">
+                                    <div class="w-full" data-testid="bucket-progress-{{ $item->id }}" data-percent="{{ $progress[$item->id] }}">
+                                        <flux:progress :value="$progress[$item->id]" />
+                                    </div>
+                                    <span class="money shrink-0 text-xs text-[#6b7280] dark:text-[#888888]">{{ $progress[$item->id] }}%</span>
+                                </div>
+                            </flux:table.cell>
+                            <flux:table.cell align="end">
+                                @if (! $item->isArchived() && ! $readOnly)
+                                    <flux:dropdown position="bottom" align="end">
+                                        <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
+                                        <flux:menu>
+                                            <flux:menu.item icon="arrow-down-tray" wire:click="openFunding({{ $item->id }}, 'allocate')">จัดสรรเงินเข้า</flux:menu.item>
+                                            <flux:menu.item icon="arrow-up-tray" wire:click="openFunding({{ $item->id }}, 'withdraw')">ดึงคืน</flux:menu.item>
+                                            <flux:menu.item icon="pencil" wire:click="openEdit({{ $item->id }})">เปลี่ยนชื่อ</flux:menu.item>
+                                            <flux:menu.item icon="archive-box" wire:click="openArchive({{ $item->id }})">เก็บถาวร</flux:menu.item>
+                                        </flux:menu>
+                                    </flux:dropdown>
+                                @endif
+                            </flux:table.cell>
+                        </flux:table.row>
+                    @endforeach
+                </flux:table.rows>
+            </flux:table>
+        </div>
+
+        {{-- Mobile list (< md) --}}
+        <div class="flex flex-col gap-3 md:hidden">
+            @foreach ($buckets as $item)
+                <div wire:key="bucket-mobile-{{ $item->id }}" class="rounded-lg border border-[#e5e2dd] bg-[#f9fafb] p-3 dark:border-[#262626] dark:bg-[#1c1c1c]">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-baseline gap-1">
+                                <span class="truncate text-sm font-medium {{ $item->isArchived() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ $item->name }}</span>
+                                @if ($item->isArchived())
+                                    <span class="shrink-0 whitespace-nowrap text-xs font-normal text-[#6b7280] dark:text-[#888888]">(เก็บถาวร)</span>
+                                @endif
+                            </div>
+                            <div class="mt-0.5 text-xs text-[#6b7280] dark:text-[#888888]">จัดสรร</div>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-1">
+                            <span class="money text-sm {{ $item->isArchived() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}">{{ \App\Domain\Ledger\Satang::hero($item->balanceSatang) }}</span>
+                            @if (! $item->isArchived() && ! $readOnly)
+                                <flux:dropdown position="bottom" align="end">
+                                    <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
+                                    <flux:menu>
+                                        <flux:menu.item icon="arrow-down-tray" wire:click="openFunding({{ $item->id }}, 'allocate')">จัดสรรเงินเข้า</flux:menu.item>
+                                        <flux:menu.item icon="arrow-up-tray" wire:click="openFunding({{ $item->id }}, 'withdraw')">ดึงคืน</flux:menu.item>
+                                        <flux:menu.item icon="pencil" wire:click="openEdit({{ $item->id }})">เปลี่ยนชื่อ</flux:menu.item>
+                                        <flux:menu.item icon="archive-box" wire:click="openArchive({{ $item->id }})">เก็บถาวร</flux:menu.item>
+                                    </flux:menu>
+                                </flux:dropdown>
+                            @endif
+                        </div>
+                    </div>
+                    <div class="mt-2 flex items-center gap-2">
+                        <div class="w-full" data-testid="bucket-progress-mobile-{{ $item->id }}">
+                            <flux:progress :value="$progress[$item->id]" />
+                        </div>
+                        <span class="money shrink-0 text-xs text-[#6b7280] dark:text-[#888888]">{{ $progress[$item->id] }}%</span>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+
+        @if (! $readOnly && count($activeBuckets) >= 2)
+            <div class="flex justify-end">
+                <flux:button variant="filled" icon="arrows-right-left" wire:click="openMove" data-testid="move-money-btn">ย้ายเงินระหว่างกระเป๋า</flux:button>
+            </div>
+        @endif
+    @endif
+
+    {{-- Create modal --}}
+    <flux:modal name="bucket-create" class="w-full max-w-lg border-t-4 border-t-[#7a6420] dark:border-t-[#aa9a6a]">
+        <form wire:submit="submitCreate" class="flex flex-col gap-4">
+            <div>
+                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
+                <flux:heading size="lg" level="3" class="mt-1">เพิ่มกระเป๋าจัดสรร</flux:heading>
+            </div>
+            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8">
+                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
+            </div>
+            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8" data-testid="create-echo">
+                <div>กระเป๋าคือแผนการใช้เงิน ไม่ใช่เงินอีกก้อน · ยอดเงินจริงไม่เปลี่ยน</div>
+            </div>
+            <flux:input wire:model.live.debounce.300ms="name" label="ชื่อกระเป๋า" type="text" maxlength="80" placeholder="เช่น ภาษีสำรอง" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+
+    {{-- Rename modal --}}
+    <flux:modal name="bucket-rename" class="w-full max-w-lg border-t-4 border-t-[#7a6420] dark:border-t-[#aa9a6a]">
+        <form wire:submit="submitRename" class="flex flex-col gap-4">
+            <div>
+                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
+                <flux:heading size="lg" level="3" class="mt-1">เปลี่ยนชื่อกระเป๋า</flux:heading>
+            </div>
+            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8">
+                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
+            </div>
+            @if ($editing)
+                <div class="text-sm text-[#5c5c5c] dark:text-[#888888]">
+                    ชื่อเดิม: {{ $editing->name }} → ชื่อใหม่: {{ $editing !== null ? ($editing_name !== '' ? $editing_name : '—') : '—' }}
+                </div>
+            @endif
+            <flux:input wire:model.live.debounce.300ms="editing_name" label="ชื่อใหม่" type="text" maxlength="80" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+
+    {{-- Archive modal --}}
+    <flux:modal name="bucket-archive" class="w-full max-w-lg border-t-4 border-t-[#7a6420] dark:border-t-[#aa9a6a]">
+        <form wire:submit="submitArchive" class="flex flex-col gap-4">
+            <div>
+                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
+                <flux:heading size="lg" level="3" class="mt-1">เก็บถาวรกระเป๋า</flux:heading>
+            </div>
+            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8">
+                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
+            </div>
+            @if ($archiving)
+                <div class="text-sm">
+                    <div class="font-medium">{{ $archiving->name }}</div>
+                    <div class="mt-1 text-[#5c5c5c] dark:text-[#888888]">
+                        ยอดในกระเป๋า <span class="money">{{ \App\Domain\Ledger\Satang::hero($archiving->balanceSatang) }}</span> → เก็บถาวร (ยอดต้องเป็น ฿ 0.00)
+                    </div>
+                </div>
+            @endif
+            <flux:error name="archive" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+
+    {{-- Funding modal (allocate / withdraw) --}}
+    <flux:modal name="bucket-funding" class="w-full max-w-lg border-t-4 border-t-[#7a6420] dark:border-t-[#aa9a6a]">
+        <form wire:submit="submitFunding" class="flex flex-col gap-4">
+            <div>
+                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
+                <flux:heading size="lg" level="3" class="mt-1">{{ $funding_direction === 'withdraw' ? 'ดึงคืนจากกระเป๋า' : 'จัดสรรเงินเข้ากระเป๋า' }}</flux:heading>
+            </div>
+            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8">
+                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
+            </div>
+            @if ($fundingBucket)
+                <div class="text-sm text-[#5c5c5c] dark:text-[#888888]">
+                    กระเป๋า: <strong class="text-[#1f2937] dark:text-[#cccccc]">{{ $fundingBucket->name }}</strong>
+                </div>
+                <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8" data-testid="funding-echo">
+                    <div>กระเป๋า: <span class="money">{{ $fundingEcho['bucketBefore'] }}</span> → <span class="money">{{ $fundingEcho['bucketAfter'] }}</span></div>
+                    <div>ยังไม่จัดสรร: <span class="money">{{ $fundingEcho['unallocatedBefore'] }}</span> → <span class="money">{{ $fundingEcho['unallocatedAfter'] }}</span></div>
+                    <div class="mt-1 text-xs text-[#6b7280] dark:text-[#888888]">ยอดเงินจริงไม่เปลี่ยน</div>
+                </div>
+            @endif
+            <flux:input wire:model.live.debounce.300ms="funding_amount" label="จำนวนเงิน (฿)" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+
+    {{-- Move modal --}}
+    <flux:modal name="bucket-move" class="w-full max-w-lg border-t-4 border-t-[#7a6420] dark:border-t-[#aa9a6a]">
+        <form wire:submit="submitMove" class="flex flex-col gap-4">
+            <div>
+                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
+                <flux:heading size="lg" level="3" class="mt-1">ย้ายเงินระหว่างกระเป๋า</flux:heading>
+            </div>
+            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8">
+                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
+            </div>
+            <flux:select wire:model.live="move_from" label="จากกระเป๋า">
+                <option value="">เลือกกระเป๋าต้นทาง</option>
+                @foreach ($activeBuckets as $b)
+                    <option value="{{ $b->id }}">{{ $b->name }} ({{ \App\Domain\Ledger\Satang::hero($b->balanceSatang) }})</option>
+                @endforeach
+            </flux:select>
+            <flux:select wire:model.live="move_to" label="ไปกระเป๋า">
+                <option value="">เลือกกระเป๋าปลายทาง</option>
+                @foreach ($activeBuckets as $b)
+                    <option value="{{ $b->id }}">{{ $b->name }} ({{ \App\Domain\Ledger\Satang::hero($b->balanceSatang) }})</option>
+                @endforeach
+            </flux:select>
+            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8" data-testid="move-echo">
+                <div>{{ $moveEcho['from'] }}: <span class="money">{{ $moveEcho['fromBefore'] }}</span> → <span class="money">{{ $moveEcho['fromAfter'] }}</span></div>
+                <div>{{ $moveEcho['to'] }}: <span class="money">{{ $moveEcho['toBefore'] }}</span> → <span class="money">{{ $moveEcho['toAfter'] }}</span></div>
+                <div class="mt-1 text-xs text-[#6b7280] dark:text-[#888888]">จัดสรรรวม: <span class="money">{{ $moveEcho['allocated'] }}</span> (ไม่เปลี่ยน) · ยอดเงินจริงไม่เปลี่ยน</div>
+            </div>
+            <flux:input wire:model.live.debounce.300ms="moving_amount" label="จำนวนเงิน (฿)" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost" type="button">ปฏิเสธ</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+</div>

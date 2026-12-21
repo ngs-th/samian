@@ -36,5 +36,20 @@ final class LedgerSchema
         )');
 
         $pdo->exec('CREATE INDEX IF NOT EXISTS financial_accounts_tenant_status ON financial_accounts (tenant_id, status)');
+
+        $pdo->exec('CREATE TABLE IF NOT EXISTS allocation_buckets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tenant_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            name_key TEXT NOT NULL,
+            balance_satang INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT \'active\' CHECK (status IN (\'active\', \'archived\')),
+            archived_at TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (tenant_id, name_key)
+        )');
+
+        $pdo->exec('CREATE INDEX IF NOT EXISTS allocation_buckets_tenant_status ON allocation_buckets (tenant_id, status)');
     }
 }

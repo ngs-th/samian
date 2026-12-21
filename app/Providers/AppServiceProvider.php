@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domain\Ledger\AllocationLedger;
 use App\Domain\Ledger\LedgerDatabase;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
@@ -24,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(TenantProvisioning::class);
         $this->app->bind(LedgerDatabase::class);
         $this->app->bind(TenantLedger::class);
+        $this->app->bind(AllocationLedger::class);
     }
 
     public function boot(): void
