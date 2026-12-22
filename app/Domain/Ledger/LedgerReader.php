@@ -59,12 +59,15 @@ final class LedgerReader
 
             if ($applied['q'] !== '') {
                 $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $applied['q']).'%';
-                $query->where(function ($w) use ($like): void {
+                $hasCounterpartyName = $connection->getSchemaBuilder()->hasColumn('ledger_transactions', 'counterparty_name');
+                $query->where(function ($w) use ($like, $hasCounterpartyName): void {
                     $w->whereRaw("description LIKE ? ESCAPE '\\'", [$like])
                         ->orWhereRaw("account_name LIKE ? ESCAPE '\\'", [$like])
                         ->orWhereRaw("counterpart_account_name LIKE ? ESCAPE '\\'", [$like])
-                        ->orWhereRaw("bucket_name LIKE ? ESCAPE '\\'", [$like])
-                        ->orWhereRaw("counterparty_name LIKE ? ESCAPE '\\'", [$like]);
+                        ->orWhereRaw("bucket_name LIKE ? ESCAPE '\\'", [$like]);
+                    if ($hasCounterpartyName) {
+                        $w->orWhereRaw("counterparty_name LIKE ? ESCAPE '\\'", [$like]);
+                    }
                 });
             }
 
@@ -266,8 +269,8 @@ final class LedgerReader
             source: (string) $row->source,
             actorScope: (string) $row->actor_scope,
             confirmedAt: (string) $row->confirmed_at,
-            counterpartyId: isset($row->counterparty_id) ? (int) $row->counterparty_id : null,
-            counterpartyName: isset($row->counterparty_name) ? (string) $row->counterparty_name : null,
+            counterpartyId: isset($row->counterparty_id) && $row->counterparty_id !== null ? (int) $row->counterparty_id : null,
+            counterpartyName: isset($row->counterparty_name) && $row->counterparty_name !== null ? (string) $row->counterparty_name : null,
         );
     }
 }

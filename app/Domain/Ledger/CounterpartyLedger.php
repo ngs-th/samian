@@ -100,7 +100,8 @@ final class CounterpartyLedger
 
         try {
             $connection = $this->database->connection((string) $tenant->dbPath);
-            if (! $connection->getSchemaBuilder()->hasTable('ledger_transactions')) {
+            if (! $connection->getSchemaBuilder()->hasTable('ledger_transactions')
+                || ! $connection->getSchemaBuilder()->hasColumn('ledger_transactions', 'counterparty_id')) {
                 return [];
             }
 
@@ -294,15 +295,27 @@ final class CounterpartyLedger
         if ($exceptId !== null) {
             $query->where('id', '!=', $exceptId);
         }
-        if ($query->exists()) {
-            throw new LedgerRejectedException('COUNTERPARTY_NAME_DUPLICATE', 'มีชื่อคู่ค้านี้อยู่แล้วในบัญชีนี้');
+        $existing = $query->first();
+        if ($existing !== null) {
+            throw $this->duplicateException((string) $existing->status === Counterparty::STATUS_ARCHIVED);
         }
+    }
+
+    private function duplicateException(bool $archived): LedgerRejectedException
+    {
+        return $archived
+            ? new LedgerRejectedException('COUNTERPARTY_NAME_DUPLICATE_ARCHIVED', 'ชื่อนี้ตรงกับคู่ค้าที่เก็บถาวรไว้ กู้คืนคู่ค้าเดิมเพื่อใช้งานต่อ')
+            : new LedgerRejectedException('COUNTERPARTY_NAME_DUPLICATE', 'มีชื่อคู่ค้านี้อยู่แล้วในบัญชีนี้');
     }
 
     private function uniqueOrRethrow(Connection $connection, QueryException $e): \Throwable
     {
         if ($connection->getDriverName() === 'sqlite' && str_contains($e->getMessage(), 'UNIQUE constraint failed')) {
-            return new LedgerRejectedException('COUNTERPARTY_NAME_DUPLICATE', 'มีชื่อคู่ค้านี้อยู่แล้วในบัญชีนี้');
+            $row = $connection->table('counterparties')
+                ->where('status', Counterparty::STATUS_ARCHIVED)
+                ->first();
+
+            return $this->duplicateException($row !== null);
         }
 
         return $e;

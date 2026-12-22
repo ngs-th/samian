@@ -195,6 +195,12 @@ body:has(> [data-flux-sidebar]) > [data-flux-main] {
     gap: 2px;
 }
 html { background-color: var(--color-muji-bg); color: var(--color-muji-text); }
+[data-flux-error] {
+    color: var(--color-red-700);
+}
+.dark [data-flux-error] {
+    color: var(--color-red-400);
+}
 .money {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
     font-variant-numeric: tabular-nums;

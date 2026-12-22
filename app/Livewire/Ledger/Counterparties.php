@@ -217,7 +217,7 @@ final class Counterparties extends Component
     private function errorField(string $reason): string
     {
         return match ($reason) {
-            'COUNTERPARTY_NAME_REQUIRED', 'COUNTERPARTY_NAME_TOO_LONG', 'COUNTERPARTY_NAME_DUPLICATE' => 'name',
+            'COUNTERPARTY_NAME_REQUIRED', 'COUNTERPARTY_NAME_TOO_LONG', 'COUNTERPARTY_NAME_DUPLICATE', 'COUNTERPARTY_NAME_DUPLICATE_ARCHIVED' => 'name',
             'COUNTERPARTY_ROLE_INVALID' => 'role_hint',
             'COUNTERPARTY_TAX_ID_TOO_LONG' => 'tax_id',
             'COUNTERPARTY_EMAIL_INVALID', 'COUNTERPARTY_EMAIL_TOO_LONG' => 'email',

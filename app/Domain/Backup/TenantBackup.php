@@ -543,7 +543,13 @@ final class TenantBackup
             $reversalLinks = [];
             $taxSums = ['vat_satang' => 0, 'wht_satang' => 0, 'vat_count' => 0, 'wht_count' => 0];
             if (isset($tables['ledger_transactions'])) {
-                foreach ($pdo->query('SELECT id, kind, status, account_id, counterpart_account_id, counterparty_id, amount_satang, signed_satang, bucket_id, vat_satang, wht_satang, reverses_id FROM ledger_transactions ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                // Suspended v4 tenants have no counterparty columns yet (B1).
+                $txColumns = [];
+                foreach ($pdo->query('PRAGMA table_info(ledger_transactions)')->fetchAll(PDO::FETCH_ASSOC) as $col) {
+                    $txColumns[(string) $col['name']] = true;
+                }
+                $counterpartyIdExpr = isset($txColumns['counterparty_id']) ? 'counterparty_id' : 'NULL AS counterparty_id';
+                foreach ($pdo->query("SELECT id, kind, status, account_id, counterpart_account_id, {$counterpartyIdExpr}, amount_satang, signed_satang, bucket_id, vat_satang, wht_satang, reverses_id FROM ledger_transactions ORDER BY id")->fetchAll(PDO::FETCH_ASSOC) as $row) {
                     $transactions[] = [
                         'id' => (int) $row['id'],
                         'kind' => (string) $row['kind'],

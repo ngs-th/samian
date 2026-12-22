@@ -237,6 +237,11 @@ final class Transactions extends Component
         $this->dispatch('modal-show', name: 'record-entry');
     }
 
+    public function updatedCounterpartyId(): void
+    {
+        $this->resetValidation('counterparty_id');
+    }
+
     public function updatedAmount(): void
     {
         $this->autofillFromRate('vat');
