@@ -30,7 +30,7 @@
 
     <div class="fixed inset-x-0 top-0 z-50 h-[3px]" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></div>
 
-    <flux:sidebar sticky collapsible="mobile" breakpoint="768px" class="z-40! pt-[3px] border-e border-[#e5e2dd] bg-white dark:border-[#262626] dark:bg-[#141414]">
+    <flux:sidebar sticky collapsible="mobile" breakpoint="768px" class="pt-[3px] border-e border-[#e5e2dd] bg-white dark:border-[#262626] dark:bg-[#141414]">
         <flux:sidebar.header class="pt-1">
             <flux:sidebar.brand href="{{ route('tenant.'.($currentPage ?? 'overview'), ['tenant' => $tenant->id]) }}" name="เสมียน" class="font-semibold" />
             <flux:sidebar.collapse class="md:hidden" />
@@ -74,13 +74,13 @@
         </flux:sidebar.nav>
     </flux:sidebar>
 
-    <flux:header class="sticky top-[3px] z-20 min-w-0 gap-2 overflow-hidden border-b border-[#e5e2dd] bg-white px-2 md:hidden dark:border-[#262626] dark:bg-[#141414]">
-        <flux:sidebar.toggle icon="bars-3" class="shrink-0 md:hidden" />
-        <flux:brand href="{{ route('tenant.'.($currentPage ?? 'overview'), ['tenant' => $tenant->id]) }}" name="เสมียน" class="me-0 min-w-0 font-semibold" />
+    <flux:header class="sticky top-[3px] min-w-0 gap-1 overflow-hidden border-b border-[#e5e2dd] bg-white md:hidden dark:border-[#262626] dark:bg-[#141414]">
+        <flux:sidebar.toggle icon="bars-3" class="shrink-0" />
+        <flux:brand href="{{ route('tenant.'.($currentPage ?? 'overview'), ['tenant' => $tenant->id]) }}" name="เสมียน" class="me-0 min-w-0 shrink overflow-hidden font-semibold" />
         <flux:spacer class="min-w-0" />
         <flux:button
             variant="outline"
-            class="h-auto min-h-11 min-w-0 w-auto max-w-[60vw] shrink-1 border-[#e5e2dd] bg-white px-2 py-1 text-sm dark:border-[#333333] dark:bg-[#141414] sm:max-w-xs"
+            class="h-auto min-h-11 w-auto min-w-0 shrink-0 border-[#e5e2dd] bg-white text-sm dark:border-[#333333] dark:bg-[#141414]"
             aria-label="บัญชีที่ใช้อยู่ {{ $tenant->badgeLabel() }} เปิดเมนูสลับบัญชี"
             x-data
             x-on:click="$flux.modal('ws-mobile').show()"
@@ -145,7 +145,7 @@
         </div>
     </flux:modal>
 
-    <flux:main id="main-content" class="max-w-full pb-24 md:max-w-[1200px] md:pb-10">
+    <flux:main container id="main-content" class="max-w-[1200px]! px-4! pt-6! pb-24! md:px-8! md:pt-8! md:pb-10!">
         @if ($workspaceSwitchError !== null)
             <div data-testid="workspace-switch-error">
                 <flux:callout variant="danger" icon="exclamation-triangle" class="mb-6 [--callout-heading:var(--color-red-700)]! [--callout-text:var(--color-red-700)]! dark:[--callout-heading:var(--color-red-300)]! dark:[--callout-text:var(--color-red-300)]!" heading="{{ $workspaceSwitchError }}">
@@ -176,7 +176,7 @@
     </flux:main>
 
     @php $bottomTabClass = 'flex-col justify-center gap-0.5 h-14! min-w-0 px-1! py-1.5 text-xs [&>[data-content]]:ms-0! [&>[data-content]]:flex-none! [&>[data-content]]:text-xs! [&>[data-content]]:leading-normal! [&>[data-content]]:whitespace-normal! [&>[data-content]]:break-words'; @endphp
-    <nav class="fixed inset-x-0 bottom-0 z-30 grid {{ $tenant->readOnly() ? 'grid-cols-3' : 'grid-cols-4' }} border-t border-[#e5e2dd] bg-white md:hidden dark:border-[#262626] dark:bg-[#141414]" aria-label="เมนูด้านล่าง">
+    <flux:navbar class="fixed inset-x-0 bottom-0 z-30 grid {{ $tenant->readOnly() ? 'grid-cols-3' : 'grid-cols-4' }} items-stretch gap-0 border-t border-[#e5e2dd] bg-white py-0! md:hidden dark:border-[#262626] dark:bg-[#141414]" aria-label="เมนูด้านล่าง">
         <flux:navbar.item icon="home" :href="route('tenant.overview', ['tenant' => $tenant->id])" :current="($currentPage ?? 'overview') === 'overview'" :aria-current="($currentPage ?? 'overview') === 'overview' ? 'page' : null" :class="$bottomTabClass">
             ภาพรวม
         </flux:navbar.item>
@@ -191,7 +191,7 @@
                 บันทึก
             </flux:navbar.item>
         @endif
-    </nav>
+    </flux:navbar>
 
     <flux:toast />
     @fluxScripts

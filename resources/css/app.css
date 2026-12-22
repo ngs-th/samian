@@ -44,159 +44,27 @@
 }
 
 /*
- * Flux Free 2 sidebar state classes (data-flux-sidebar-on-mobile /
- * -collapsed-mobile / -on-desktop / -collapsed-desktop) are plain hooks
- * without matching utilities, so define their layout behaviour here.
+ * Mobile-First shell: layout, drawer, backdrop, sticky sidebar and responsive
+ * main padding come from Flux Free 2.22 itself (ui-sidebar breakpoint,
+ * data-flux-sidebar-on-mobile / -on-desktop, *:has(>[data-flux-main]) grid,
+ * flux:header / flux:main). Only Muji surface colours are overridden here.
  */
 [data-flux-sidebar] {
     background-color: var(--color-muji-card);
     border-inline-end: 1px solid var(--color-muji-border);
 }
-@media (min-width: 768px) {
-    [data-flux-sidebar] {
-        position: sticky;
-        top: 0;
-        max-height: 100dvh;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-    }
-}
-[data-flux-sidebar][data-flux-sidebar-on-mobile] {
-    position: fixed;
-    inset-block: 0;
-    inset-inline-start: 0;
-    z-index: 40;
-    width: 16rem;
-    max-height: 100dvh;
-    overflow-y: auto;
-    transition: transform 0.2s ease;
-}
-[data-flux-sidebar][data-flux-sidebar-on-mobile][data-flux-sidebar-collapsed-mobile] {
-    transform: translateX(-100%);
-    pointer-events: none;
-}
-[data-flux-sidebar][data-flux-sidebar-on-desktop] {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    height: 100dvh;
-    max-height: 100dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    flex-shrink: 0;
-}
-[data-flux-sidebar] [data-flux-sidebar-cloak] {
-    display: none;
-}
-[data-flux-header] {
-    display: none;
-}
-@media (max-width: 767px) {
-    [data-flux-header] {
-        display: flex;
-    }
-}
-[data-flux-main] {
-    flex: 1;
-    min-width: 0;
-    max-width: 1200px;
-    padding: 1.5rem 1rem 6rem;
-}
-@media (min-width: 768px) {
-    [data-flux-main] {
-        padding: 2rem 2rem 2.5rem;
-    }
-}
-body:has(> [data-flux-sidebar]) {
-    display: flex;
-    align-items: flex-start;
-}
-body:has(> [data-flux-sidebar]) > [data-flux-main] {
-    margin-inline: auto;
-}
-@media (max-width: 767px) {
-    body:has(> [data-flux-sidebar]) {
-        display: block;
-    }
-    [data-flux-main] {
-        max-width: 100%;
-    }
-}
-[data-flux-sidebar-backdrop] {
-    display: none;
-}
-[data-flux-sidebar-backdrop][data-flux-sidebar-on-mobile]:not([data-flux-sidebar-collapsed-mobile]) {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 35;
-    background-color: rgb(0 0 0 / 0.35);
-}
 [data-flux-sidebar-brand] {
     font-weight: 600;
-    font-size: 1.05rem;
 }
-[data-flux-sidebar-item], [data-flux-navlist-item] {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    min-height: 2.25rem;
-    width: 100%;
-    border-radius: 0.5rem;
-    padding: 0.375rem 0.65rem;
-    font-size: 0.875rem;
-    color: var(--color-muji-muted);
+/* 44px touch targets on the Flux mobile drawer. */
+[data-flux-sidebar][data-flux-sidebar-on-mobile] [data-flux-sidebar-item] {
+    min-height: 44px;
 }
-[data-flux-sidebar-item]:hover, [data-flux-navlist-item]:hover {
-    background-color: rgb(0 0 0 / 0.05);
-    color: var(--color-muji-text);
-}
-.dark [data-flux-sidebar-item]:hover, .dark [data-flux-navlist-item]:hover {
-    background-color: rgb(255 255 255 / 0.07);
-    color: #fff;
-}
-[data-flux-sidebar-item][data-current], [data-flux-navlist-item][data-current] {
-    background-color: rgb(0 0 0 / 0.06);
-    color: var(--color-muji-text);
-    font-weight: 600;
-}
-.dark [data-flux-sidebar-item][data-current], .dark [data-flux-navlist-item][data-current] {
-    background-color: rgb(255 255 255 / 0.1);
-    color: #fff;
-}
-[data-flux-sidebar-item] [data-content], [data-flux-navlist-item] [data-content] {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-    flex: 1;
-    text-align: start;
-}
-[data-flux-sidebar-item] svg, [data-flux-navlist-item] svg {
-    width: 1rem;
-    height: 1rem;
-    flex-shrink: 0;
-    color: var(--color-muji-dim);
-}
-[data-flux-sidebar-group] {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-[data-flux-sidebar-group] > .px-3, [data-flux-sidebar-group] > [class*="px-3"] {
-    padding: 0.5rem 0.65rem 0.25rem;
-    font-size: 0.72rem;
-    letter-spacing: 0.02em;
-    color: var(--color-muji-dim);
-}
-[data-flux-sidebar-nav] {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-/* 360px + 200% text zoom (ux-spec-workspace-switcher §11–§12):
-   fixed-px mobile top bar gutters keep the workspace badge, type label and
-   chevron inside the badge border; the brand truncates before the badge. */
+
+/* 360px + 200% text zoom clamp (ux-spec-workspace-switcher §11–§12):
+   Flux spacing utilities are rem-based and grow with text zoom, which can
+   push the mobile header badge past the 360px viewport. Keep the top bar
+   gutters, 44px toggle, truncating brand and badge cap in fixed px. */
 [data-flux-header] {
     gap: 4px;
     padding-inline: 8px;
