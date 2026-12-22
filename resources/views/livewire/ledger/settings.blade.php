@@ -10,7 +10,7 @@
                     <flux:heading size="lg" level="2">ส่งออกข้อมูล</flux:heading>
                     <flux:text size="sm" class="mt-1 text-[#6b7280] dark:text-[#888888]">ข้อมูลทั้งหมดของบัญชี {{ $tenant->badgeLabel() }} ในรูปแบบเปิด (ZIP: JSONL + manifest)</flux:text>
                 </div>
-                <flux:button variant="primary" icon="arrow-down-tray" wire:click="createExport" wire:loading.attr="disabled" class="shrink-0 self-start" data-testid="export-create-btn">สร้างไฟล์ส่งออก</flux:button>
+                <flux:button variant="primary" icon="arrow-down-tray" wire:click="createExport" wire:loading.attr="disabled" class="h-auto! max-w-full! shrink-0 self-start whitespace-normal! py-2!" data-testid="export-create-btn">สร้างไฟล์ส่งออก</flux:button>
             </div>
 
             <flux:callout icon="information-circle" variant="secondary" data-testid="export-availability-note">

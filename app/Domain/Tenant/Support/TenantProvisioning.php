@@ -49,7 +49,7 @@ final class TenantProvisioning
         $existing = $this->registry->findByOwnerAndType($ownerId, $type);
 
         if ($existing !== null) {
-            return $this->recover($existing, $ownerId);
+            return $this->recoverLocked($existing, $ownerId);
         }
 
         try {
@@ -60,7 +60,7 @@ final class TenantProvisioning
                 throw new InvalidTenantState('TENANT_CREATE_FAILED');
             }
 
-            return $this->recover($winner, $ownerId);
+            return $this->recoverLocked($winner, $ownerId);
         }
 
         try {
@@ -77,20 +77,41 @@ final class TenantProvisioning
      * a crashed or interrupted create; finish the single workspace behind the
      * same (owner_id, type) lock. A row that was already provisioned stays
      * fail-closed when its files are missing — never recreate them.
+     *
+     * Every caller (provisionOwner, recover, switch) runs behind the same
+     * per-(owner_id, type) cache lock and re-reads the registry row inside
+     * the lock so provisioning and switching are strictly serialized.
      */
     public function recover(Tenant $existing, int $ownerId): Tenant
     {
-        if ($existing->dbPath === null) {
+        $lock = Cache::lock('tenant-provision:'.$ownerId.':'.$existing->type, self::LOCK_SECONDS);
+
+        try {
+            return $lock->block(self::LOCK_WAIT_SECONDS, fn (): Tenant => $this->recoverLocked($existing, $ownerId));
+        } catch (LockTimeoutException) {
+            throw new InvalidTenantState('TENANT_PROVISION_BUSY');
+        }
+    }
+
+    private function recoverLocked(Tenant $existing, int $ownerId): Tenant
+    {
+        $fresh = $this->registry->find($existing->id);
+
+        if ($fresh === null) {
+            throw new InvalidTenantState('TENANT_NOT_FOUND');
+        }
+
+        if ($fresh->dbPath === null) {
             try {
-                return $this->provisioner->provision($existing);
+                return $this->provisioner->provision($fresh);
             } catch (Throwable $e) {
-                $this->cleanup($existing);
+                $this->cleanup($fresh);
 
                 throw $e;
             }
         }
 
-        return $this->provisioner->resolveFor($existing, $ownerId);
+        return $this->provisioner->resolveFor($fresh, $ownerId);
     }
 
     private function cleanup(Tenant $tenant): void

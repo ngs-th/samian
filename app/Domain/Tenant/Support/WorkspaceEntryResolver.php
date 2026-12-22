@@ -26,16 +26,31 @@ final class WorkspaceEntryResolver
     /**
      * @return array{tenant: ?Tenant, ambiguous: bool}
      */
-    public function resolve(int $ownerId, ?string $sessionTenantId, ?string $lastTenantId): array
-    {
-        $hadSessionWorkspace = is_string($sessionTenantId) && $sessionTenantId !== '';
-
-        if ($hadSessionWorkspace) {
-            $verified = $this->verify($sessionTenantId, $ownerId);
-            if ($verified !== null) {
-                return ['tenant' => $verified, 'ambiguous' => false];
+    public function resolve(
+        int $ownerId,
+        ?string $sessionTenantId,
+        ?string $lastTenantId,
+        mixed $sessionOwnerId = null,
+        mixed $sessionEpoch = 0,
+    ): array {
+        if (is_string($sessionTenantId) && $sessionTenantId !== '') {
+            // Any non-empty active session workspace must be complete and
+            // valid (owned, epoch set, readable). A malformed or broken
+            // active session fails closed immediately and never falls back to
+            // last_tenant_id or to a single owned workspace.
+            if (! is_int($sessionOwnerId) || $sessionOwnerId !== $ownerId
+                || ! is_int($sessionEpoch) || $sessionEpoch < 0) {
+                return ['tenant' => null, 'ambiguous' => true];
             }
-        } elseif (is_string($lastTenantId) && $lastTenantId !== '') {
+
+            $verified = $this->verify($sessionTenantId, $ownerId);
+
+            return $verified !== null
+                ? ['tenant' => $verified, 'ambiguous' => false]
+                : ['tenant' => null, 'ambiguous' => true];
+        }
+
+        if (is_string($lastTenantId) && $lastTenantId !== '') {
             $verified = $this->verify($lastTenantId, $ownerId);
             if ($verified !== null) {
                 return ['tenant' => $verified, 'ambiguous' => false];

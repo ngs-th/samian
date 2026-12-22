@@ -21,25 +21,22 @@ final class HomeController extends Controller
         $sessionTenantId = $request->session()->get('tenant_id');
         $sessionOwnerId = $request->session()->get('tenant_owner_id');
         $sessionEpoch = $request->session()->get('tenant_switch_epoch');
-        $hasValidSession = is_string($sessionTenantId)
-            && $sessionTenantId !== ''
-            && $sessionOwnerId === $ownerId
-            && is_int($sessionEpoch)
-            && $sessionEpoch >= 0;
         $last = auth()->user()?->last_tenant_id;
 
-        // Honor the verified active session tenant_id; never silently fall
-        // back to an arbitrary workspace when last_tenant_id is unusable
-        // (ADR-0002 §3, E01-REQ-27).
+        // The resolver validates the active session itself (tenant, owner
+        // metadata and epoch). A malformed or broken session fails closed and
+        // never silently falls back to last_tenant_id (ADR-0002 §3).
         $resolved = $entry->resolve(
             $ownerId,
-            $hasValidSession ? $sessionTenantId : null,
+            is_string($sessionTenantId) ? $sessionTenantId : null,
             is_string($last) ? $last : null,
+            $sessionOwnerId,
+            $sessionEpoch,
         );
         $verified = $resolved['tenant'];
 
         if ($verified === null) {
-            if ($request->session()->has('tenant_id')) {
+            if ($request->session()->has('tenant_id') || $request->session()->has('tenant_owner_id') || $request->session()->has('tenant_switch_epoch')) {
                 $request->session()->forget(['tenant_id', 'tenant_owner_id', 'tenant_switch_epoch']);
             }
 
@@ -50,7 +47,13 @@ final class HomeController extends Controller
             throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
         }
 
-        if (! $hasValidSession || ! hash_equals($sessionTenantId, $verified->id)) {
+        $sessionValid = is_string($sessionTenantId)
+            && hash_equals($sessionTenantId, $verified->id)
+            && $sessionOwnerId === $ownerId
+            && is_int($sessionEpoch)
+            && $sessionEpoch >= 0;
+
+        if (! $sessionValid) {
             $request->session()->put('tenant_id', $verified->id);
             $request->session()->put('tenant_owner_id', $ownerId);
             $request->session()->put('tenant_switch_epoch', 0);

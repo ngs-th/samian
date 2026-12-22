@@ -46,7 +46,7 @@
 
                 <flux:input wire:model="account_name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น กสิกร ออมทรัพย์" />
 
-                <flux:radio.group wire:model.live="account_type_choice" variant="segmented" label="ชนิด">
+                <flux:radio.group wire:model.live="account_type_choice" variant="segmented" label="ชนิด" data-wizard-type-group>
                     <flux:radio value="cash" label="เงินสด" />
                     <flux:radio value="bank" label="ธนาคาร" />
                     <flux:radio value="credit_card" label="บัตรเครดิต" />
@@ -58,9 +58,9 @@
                     <flux:input wire:model="credit_limit" label="วงเงินบัตร (฿) — ไม่บังคับ" type="text" inputmode="decimal" placeholder="เว้นว่างถ้าไม่กำหนด" />
                 @endif
 
-                <div class="flex justify-between gap-3">
-                    <flux:button type="button" variant="ghost" wire:click="backToType">ย้อนกลับ</flux:button>
-                    <flux:button type="submit" variant="primary">ถัดไป</flux:button>
+                <div class="flex flex-wrap justify-between gap-3">
+                    <flux:button type="button" variant="ghost" wire:click="backToType" class="h-auto! min-h-10 whitespace-normal!">ย้อนกลับ</flux:button>
+                    <flux:button type="submit" variant="primary" class="h-auto! min-h-10 whitespace-normal!">ถัดไป</flux:button>
                 </div>
             </form>
         </flux:card>

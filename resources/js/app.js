@@ -290,8 +290,25 @@
     };
 
 
+    const focusInsideDialog = (name) => {
+        const dialog = $(`dialog[data-modal="${name}"]`);
+        if (!dialog || !dialog.open) {
+            return;
+        }
+        const target = $('input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])', dialog)
+            || $('[data-flux-heading], h1, h2, h3, h4', dialog)
+            || dialog;
+        if (target === dialog) {
+            dialog.setAttribute('tabindex', '-1');
+        } else if (target.matches('[data-flux-heading], h1, h2, h3, h4') && !target.hasAttribute('tabindex')) {
+            target.setAttribute('tabindex', '-1');
+        }
+        target.focus({ preventScroll: false });
+    };
+
     // "อยู่ต่อ": keep the tab, restore the draft exactly as it was, reopen the
-    // form modal that was open before switching was attempted.
+    // form modal that was open before switching was attempted, and return
+    // keyboard focus inside that form.
     const stayPending = () => {
         const pending = window.__samianPendingSwitch;
         window.__samianPendingSwitch = null;
@@ -306,7 +323,10 @@
             if (draftForm) {
                 draftForm.__wsSkipArmOnce = true;
             }
-            window.setTimeout(() => showModal(pending.dialogName), 60);
+            window.setTimeout(() => {
+                showModal(pending.dialogName);
+                window.setTimeout(() => focusInsideDialog(pending.dialogName), 80);
+            }, 60);
         }
     };
     window.samianStayOnWorkspace = stayPending;
@@ -498,20 +518,25 @@
     }
 
     // ----- accessible dialog names + stale URL cleanup -----
+    const labelDialog = (dialog) => {
+        if (!(dialog instanceof HTMLDialogElement) || !dialog.hasAttribute('data-modal')) {
+            return;
+        }
+        if (dialog.hasAttribute('aria-labelledby') || dialog.hasAttribute('aria-label')) {
+            return;
+        }
+        const heading = $('h1, h2, h3, h4, [data-flux-heading]', dialog);
+        if (!heading) {
+            return;
+        }
+        if (!heading.id) {
+            heading.id = `${dialog.dataset.modal}-title`;
+        }
+        dialog.setAttribute('aria-labelledby', heading.id);
+    };
+
     const labelDialogs = () => {
-        $$('dialog[data-modal]').forEach((dialog) => {
-            if (dialog.hasAttribute('aria-labelledby') || dialog.hasAttribute('aria-label')) {
-                return;
-            }
-            const heading = $('h1, h2, h3, h4, [data-flux-heading]', dialog);
-            if (!heading) {
-                return;
-            }
-            if (!heading.id) {
-                heading.id = `${dialog.dataset.modal}-title`;
-            }
-            dialog.setAttribute('aria-labelledby', heading.id);
-        });
+        $$('dialog[data-modal]').forEach((dialog) => labelDialog(dialog));
     };
 
     const clearStaleFlags = () => {
@@ -579,6 +604,53 @@
         document.body.appendChild(retryForm);
         retryForm.submit();
     });
+
+    // ----- successful save: clear dirty state and recapture every baseline -----
+    // A Livewire save dispatches modal-close on the component element after
+    // the DOM morph (record entry/reverse, account create/rename/close,
+    // bucket create/rename/archive/funding/move, counterparty form/archive).
+    // Reset all draft baselines so fields the server keeps or auto-fills after
+    // a save (e.g. selected money account, dated defaults) are not mistaken
+    // for unsaved edits. Our own switch-guard close dispatches on `document`
+    // instead, so it is skipped.
+    const resetDirtyAfterSave = () => {
+        window.__samianPendingSwitch = null;
+        $$('form').forEach((form) => {
+            if (!isDraftableForm(form)) {
+                return;
+            }
+            window.clearTimeout(form.__wsReadyTimer);
+            form.__wsReady = false;
+            form.__wsBaseline = null;
+            form.__wsSkipArmOnce = false;
+        });
+        // Let the morph settle before capturing fresh baselines.
+        window.setTimeout(() => {
+            $$('form').forEach((form) => {
+                if (!isDraftableForm(form)) {
+                    return;
+                }
+                const dialog = form.closest('dialog');
+                if (dialog && dialog.open && !form.closest(ownModalSelector)) {
+                    armForm(form, 60);
+                } else {
+                    snapshotForm(form);
+                }
+            });
+            $$('dialog[open]').forEach((dialog) => labelDialog(dialog));
+        }, 60);
+    };
+
+    document.addEventListener('modal-close', (event) => {
+        if (event.target === document) {
+            return;
+        }
+        const name = event?.detail?.name;
+        if (!name || name === 'ws-unsaved' || name === 'ws-stale' || name === 'ws-mobile' || name === 'ws-add') {
+            return;
+        }
+        resetDirtyAfterSave();
+    }, true);
 
     // Baseline page forms once hydration finished; re-arm forms when modal
     // dialogs open through Livewire responses (handled by modal-show above).

@@ -194,6 +194,57 @@ body:has(> [data-flux-sidebar]) > [data-flux-main] {
     flex-direction: column;
     gap: 2px;
 }
+/* 360px + 200% text zoom (ux-spec-workspace-switcher §11–§12):
+   fixed-px mobile top bar gutters keep the workspace badge, type label and
+   chevron inside the badge border; the brand truncates before the badge. */
+[data-flux-header] {
+    gap: 4px;
+    padding-inline: 8px;
+}
+[data-flux-header] [data-flux-sidebar-toggle] {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    flex-shrink: 0;
+}
+[data-flux-header] [data-flux-brand] {
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+}
+[data-flux-header] [data-flux-brand] > div {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+[data-flux-header] [data-testid="ws-mobile-trigger"] {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 0;
+    max-width: calc(100vw - 120px);
+    padding: 4px 8px;
+    gap: 4px;
+}
+[data-testid="ws-mobile-inner"] {
+    gap: 4px;
+}
+/* Onboarding step 2 account-type selector wraps cleanly at 150–200% zoom. */
+[data-wizard-type-group][data-flux-radio-group-segmented] {
+    height: auto;
+    min-height: 2.5rem;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+[data-wizard-type-group][data-flux-radio-group-segmented] > [data-flux-radio-segmented] {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-block: 6px;
+    padding-inline: 12px;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
 html { background-color: var(--color-muji-bg); color: var(--color-muji-text); }
 [data-flux-error] {
     color: var(--color-red-700);
