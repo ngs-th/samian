@@ -8,7 +8,12 @@ Public repository instructions for contributors and AI coding agents. Keep this 
 
 - **Open source, self-hosted:** full core workflows with Bring Your Own Key (BYOK) for AI providers.
 - **Managed SaaS:** hosting, backups, and bundled AI model quota (future).
-- V1 targets two fully isolated `TenantAccount` workspaces per user: **Personal** and **Company**.
+- One email identifies one Account. An Account may own unlimited isolated Subaccounts (TenantAccount workspaces), including multiple workspaces of the same type. Ownership and membership are distinct. See [ADR 0004](docs/adr/0004-subaccounts.md).
+
+## System design
+
+- Always use Domain-Driven Design (DDD). Define business terms, bounded contexts, data owners, invariants and how each operation enforces them.
+- After every design, submit the same sanitized revision independently to `codex-advisor[astra]`, `agy-advisor[carbon]` and `claude-advisor[fable]`. Record actual models, findings, disagreements and disposition. Report missing reviews as pending and never silently substitute a model.
 
 ## Stack & Conventions
 
