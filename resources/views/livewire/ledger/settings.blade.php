@@ -55,7 +55,7 @@
     </flux:card>
 
     <div data-testid="export-history">
-        <div class="mb-3 flex items-baseline justify-between gap-3">
+        <div class="mb-3 flex flex-wrap items-baseline justify-between gap-3">
             <flux:heading size="base" level="3">ประวัติการส่งออก</flux:heading>
             <span class="text-xs text-[#6b7280] dark:text-[#888888]">ไฟล์ที่เคยสร้างของบัญชีนี้</span>
         </div>

@@ -10,7 +10,7 @@
         </div>
 
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <flux:radio.group wire:model.live="tab" variant="segmented" label="ตัวกรองคู่ค้า" data-testid="counterparty-tabs">
+            <flux:radio.group wire:model.live="tab" variant="segmented" label="ตัวกรองคู่ค้า" data-testid="counterparty-tabs" data-wrap-group>
                 <flux:radio value="all" label="ทั้งหมด" data-testid="counterparty-tab-all" />
                 <flux:radio value="debtor" label="ลูกหนี้" data-testid="counterparty-tab-debtor" />
                 <flux:radio value="creditor" label="เจ้าหนี้" data-testid="counterparty-tab-creditor" />
@@ -21,7 +21,7 @@
         </div>
 
         @if ($filtersActive)
-            <div class="flex items-center justify-between gap-2 text-xs text-[#6b7280] dark:text-[#888888]">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6b7280] dark:text-[#888888]">
                 <span data-testid="counterparty-result-count">แสดง {{ count($items) }} จาก {{ $total }} รายการ</span>
                 <button type="button" wire:click="clearFilters" class="underline" data-testid="counterparty-clear-filters">ล้างตัวกรอง</button>
             </div>
@@ -251,7 +251,7 @@
             <flux:input wire:model.live.debounce.300ms="address" label="ที่อยู่ (ไม่บังคับ)" type="text" maxlength="300" data-testid="cp-address-input" />
             <flux:input wire:model.live.debounce.300ms="notes" label="บันทึก (ไม่บังคับ)" type="text" maxlength="500" data-testid="cp-notes-input" />
 
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
@@ -275,7 +275,7 @@
                 <div class="mt-1 text-[#5c5c5c] dark:text-[#9ca3af]">เก็บถาวรแล้วจะเลือกผูกกับรายการใหม่ไม่ได้ แต่รายการเก่ายังแสดงชื่อเดิมและกู้คืนได้</div>
             </div>
             <flux:error name="archive" />
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>

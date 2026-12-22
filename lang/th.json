@@ -1,4 +1,6 @@
 {
     "Close modal": "ปิด",
-    "Toggle sidebar": "เปิดหรือปิดแถบเมนู"
+    "Toggle sidebar": "เปิดหรือปิดแถบเมนู",
+    "Toggle password visibility": "แสดงหรือซ่อนรหัสผ่าน",
+    "Clear input": "ล้างข้อมูลในช่อง"
 }

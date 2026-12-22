@@ -104,7 +104,7 @@
 
             <flux:input wire:model.live.debounce.300ms="name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น กสิกร ออมทรัพย์" />
 
-            <flux:radio.group wire:model.live="type" variant="segmented" label="ชนิด">
+            <flux:radio.group wire:model.live="type" variant="segmented" label="ชนิด" data-wrap-group>
                 <flux:radio value="cash" label="เงินสด" />
                 <flux:radio value="bank" label="ธนาคาร" />
                 <flux:radio value="credit_card" label="บัตรเครดิต" />
@@ -124,7 +124,7 @@
                 <div>ยอดเงินจริงรวม: <span class="money">{{ $createEcho['before'] }}</span> → <span class="money">{{ $createEcho['after'] }}</span></div>
             </div>
 
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
@@ -151,7 +151,7 @@
 
             <flux:input wire:model.live.debounce.300ms="editing_name" label="ชื่อใหม่" type="text" maxlength="80" />
 
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
@@ -181,7 +181,7 @@
 
             <flux:error name="close" />
 
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>

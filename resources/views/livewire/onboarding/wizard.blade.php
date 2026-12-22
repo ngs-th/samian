@@ -1,5 +1,5 @@
 <div class="mx-auto w-full max-w-2xl">
-    <div class="mb-5 flex items-center justify-between gap-3">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <flux:heading size="xl" level="1" class="shrink-0">ตั้งต้นบัญชี</flux:heading>
         <flux:badge variant="outline" size="sm" icon="{{ $tenant->icon() }}" class="min-w-0 max-w-full">
             <span class="truncate">{{ $tenant->badgeLabel() }}</span>
@@ -46,7 +46,7 @@
 
                 <flux:input wire:model="account_name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น กสิกร ออมทรัพย์" />
 
-                <flux:radio.group wire:model.live="account_type_choice" variant="segmented" label="ชนิด" data-wizard-type-group>
+                <flux:radio.group wire:model.live="account_type_choice" variant="segmented" label="ชนิด" data-wizard-type-group data-wrap-group>
                     <flux:radio value="cash" label="เงินสด" />
                     <flux:radio value="bank" label="ธนาคาร" />
                     <flux:radio value="credit_card" label="บัตรเครดิต" />
@@ -78,20 +78,20 @@
                         <flux:heading>เชื่อม AI agent ผ่าน MCP</flux:heading>
                         <flux:subheading size="sm">จะเปิดใช้งานในรอบถัดไป</flux:subheading>
                     </div>
-                    <flux:button variant="outline" size="sm" disabled>ตั้งค่า</flux:button>
+                    <flux:button variant="outline" size="sm" disabled class="h-auto min-h-10 max-w-full min-w-0 whitespace-normal!">ตั้งค่า</flux:button>
                 </flux:card>
 
-                <flux:card class="flex items-center justify-between gap-3">
+                <flux:card class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <flux:heading>จับคู่แอปมือถือ</flux:heading>
                         <flux:subheading size="sm">จะเปิดใช้งานในรอบถัดไป</flux:subheading>
                     </div>
-                    <flux:button variant="outline" size="sm" disabled>ตั้งค่า</flux:button>
+                    <flux:button variant="outline" size="sm" disabled class="h-auto min-h-10 max-w-full min-w-0 whitespace-normal!">ตั้งค่า</flux:button>
                 </flux:card>
 
-                <div class="flex justify-between gap-3">
-                    <flux:button type="button" variant="ghost" wire:click="finish">ทำทีหลัง</flux:button>
-                    <flux:button type="button" variant="primary" wire:click="finish">เริ่มใช้งาน</flux:button>
+                <div class="flex flex-wrap justify-between gap-3">
+                    <flux:button type="button" variant="ghost" wire:click="finish" class="h-auto! min-h-10 min-w-0 whitespace-normal!">ทำทีหลัง</flux:button>
+                    <flux:button type="button" variant="primary" wire:click="finish" class="h-auto! min-h-10 min-w-0 whitespace-normal!">เริ่มใช้งาน</flux:button>
                 </div>
             </div>
         </flux:card>

@@ -24,7 +24,6 @@ use App\Domain\Tenant\Support\WorkspaceSwitchService;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
@@ -53,12 +52,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RedirectIfAuthenticated::redirectUsing(function (): string {
-            $sessionTenant = session('tenant_id');
-            $ownerId = (int) auth()->id();
-
-            return is_string($sessionTenant) && Str::isUuid($sessionTenant) && $ownerId > 0
-                ? route('tenant.overview', ['tenant' => $sessionTenant])
-                : route('login');
+            return route('home');
         });
 
         $this->stampSnapshotEpoch();

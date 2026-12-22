@@ -8,13 +8,17 @@ use App\Domain\Tenant\Tenant;
 use Throwable;
 
 /**
- * Fail-closed workspace entry for Login and Home (ADR-0002 §3):
+ * Fail-closed workspace entry for Login and Home (ADR-0002 §3, E01-REQ-28):
  * 1. a verified active session workspace wins;
  * 2. an invalid session workspace never silently falls back to last_tenant_id;
  * 3. otherwise a valid, owned, readable last_tenant_id wins;
  * 4. a single owned workspace is entered directly;
  * 5. with more than one workspace and no valid pointer it never guesses a
- *    workspace: ambiguous = true, no tenant activated (W-26 chooser is E01-S7).
+ *    workspace: ambiguous = true, no tenant activated, caller routes to W-26.
+ *
+ * `stale_pointer` is true whenever a non-empty last_tenant_id was present but
+ * could not be verified (nonexistent, foreign, exported or unreadable) so W-26
+ * can explain why the chooser was opened.
  */
 final class WorkspaceEntryResolver
 {
@@ -24,7 +28,7 @@ final class WorkspaceEntryResolver
     ) {}
 
     /**
-     * @return array{tenant: ?Tenant, ambiguous: bool}
+     * @return array{tenant: ?Tenant, ambiguous: bool, stale_pointer: bool}
      */
     public function resolve(
         int $ownerId,
@@ -40,30 +44,61 @@ final class WorkspaceEntryResolver
             // last_tenant_id or to a single owned workspace.
             if (! is_int($sessionOwnerId) || $sessionOwnerId !== $ownerId
                 || ! is_int($sessionEpoch) || $sessionEpoch < 0) {
-                return ['tenant' => null, 'ambiguous' => true];
+                return ['tenant' => null, 'ambiguous' => true, 'stale_pointer' => false];
             }
 
             $verified = $this->verify($sessionTenantId, $ownerId);
 
             return $verified !== null
-                ? ['tenant' => $verified, 'ambiguous' => false]
-                : ['tenant' => null, 'ambiguous' => true];
+                ? ['tenant' => $verified, 'ambiguous' => false, 'stale_pointer' => false]
+                : ['tenant' => null, 'ambiguous' => true, 'stale_pointer' => false];
         }
+
+        $stalePointer = false;
 
         if (is_string($lastTenantId) && $lastTenantId !== '') {
             $verified = $this->verify($lastTenantId, $ownerId);
             if ($verified !== null) {
-                return ['tenant' => $verified, 'ambiguous' => false];
+                return ['tenant' => $verified, 'ambiguous' => false, 'stale_pointer' => false];
             }
+
+            $stalePointer = true;
         }
 
         $owned = $this->registry->forOwner($ownerId);
 
         if (count($owned) === 1) {
-            return ['tenant' => $this->verify($owned[0]->id, $ownerId), 'ambiguous' => false];
+            return [
+                'tenant' => $this->verify($owned[0]->id, $ownerId),
+                'ambiguous' => false,
+                'stale_pointer' => $stalePointer,
+            ];
         }
 
-        return ['tenant' => null, 'ambiguous' => count($owned) > 1];
+        return [
+            'tenant' => null,
+            'ambiguous' => count($owned) > 1,
+            'stale_pointer' => $stalePointer,
+        ];
+    }
+
+    /**
+     * The verified active workspace bound to this session, or null when the
+     * session is missing, malformed, foreign or unreadable. Used by the
+     * unified 404 recovery page to name the workspace the user is actually in
+     * (E01-REQ-29) and never to fall back to last_tenant_id.
+     */
+    public function verifiedActiveSession(
+        int $ownerId,
+        mixed $sessionTenantId,
+        mixed $sessionOwnerId,
+        mixed $sessionEpoch,
+    ): ?Tenant {
+        if (! is_string($sessionTenantId) || $sessionTenantId === '') {
+            return null;
+        }
+
+        return $this->resolve($ownerId, $sessionTenantId, null, $sessionOwnerId, $sessionEpoch)['tenant'];
     }
 
     private function verify(string $tenantId, int $ownerId): ?Tenant

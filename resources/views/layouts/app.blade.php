@@ -121,7 +121,7 @@
         <div class="flex flex-col gap-4">
             <flux:heading size="lg" level="2" id="ws-unsaved-title" autofocus tabindex="-1" data-testid="ws-unsaved-title">มีข้อมูลที่ยังไม่บันทึก</flux:heading>
             <flux:text data-testid="ws-unsaved-body">ข้อมูลที่กรอกใน {{ $tenant->badgeLabel() }} จะหายไปเมื่อสลับไป <span data-testid="ws-unsaved-target"></span></flux:text>
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button type="button" variant="primary" data-testid="ws-unsaved-stay">อยู่ต่อ</flux:button>
                 </flux:modal.close>

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\TenantExportDownloadController;
+use App\Http\Controllers\WorkspaceChooserController;
 use App\Http\Controllers\WorkspaceSwitchController;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
@@ -20,6 +21,11 @@ Route::middleware('guest')->group(function (): void {
 Route::post('/logout', LogoutController::class)
     ->middleware('auth')
     ->name('logout');
+
+Route::middleware('auth')->group(function (): void {
+    Route::get('/choose-workspace', [WorkspaceChooserController::class, 'show'])->name('workspace.choose');
+    Route::post('/choose-workspace', [WorkspaceChooserController::class, 'select'])->name('workspace.choose.select');
+});
 
 Route::middleware('auth')->prefix('t/{tenant}')->group(function (): void {
     Route::post('switch', WorkspaceSwitchController::class)->name('tenant.switch');
@@ -39,4 +45,11 @@ Route::middleware('auth')->prefix('t/{tenant}')->group(function (): void {
     Route::get('exports/{reference}/download', TenantExportDownloadController::class)
         ->whereUuid('reference')
         ->name('tenant.exports.download');
+});
+
+// Unified anti-enumeration 404 for unknown paths inside the web session
+// (E01-REQ-29): rendered with the same view as tenant mismatches so wording
+// stays byte-identical and can name the verified active workspace.
+Route::fallback(function () {
+    return response()->view('errors.404', [], 404);
 });

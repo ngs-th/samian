@@ -46,16 +46,30 @@ final class Login extends Component
         $verified = $resolved['tenant'];
 
         if ($verified === null) {
+            if ($resolved['ambiguous']) {
+                // Two or more owned workspaces without a usable last pointer:
+                // keep the fresh login and let W-26 choose explicitly
+                // (E01-REQ-28). Never guess or bind a workspace here.
+                session()->forget(['tenant_id', 'tenant_owner_id', 'tenant_switch_epoch']);
+
+                if ($resolved['stale_pointer']) {
+                    session()->put('workspace_chooser_callout', 'เปิดบัญชีที่ใช้ล่าสุดไม่ได้ เลือกบัญชีเพื่อไปต่อ');
+                }
+
+                $this->redirectRoute('workspace.choose');
+
+                return;
+            }
+
             Auth::logout();
             session()->invalidate();
             session()->regenerateToken();
-            $this->addError('email', $resolved['ambiguous']
-                ? 'เปิดบัญชีที่ใช้ล่าสุดไม่ได้ ยังไม่สามารถเลือกบัญชีได้ในขณะนี้'
-                : 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง');
+            $this->addError('email', 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง');
 
             return;
         }
 
+        // A single owned workspace or a valid last_tenant_id enters directly.
         session()->put('tenant_id', $verified->id);
         session()->put('tenant_owner_id', $ownerId);
         session()->put('tenant_switch_epoch', 0);

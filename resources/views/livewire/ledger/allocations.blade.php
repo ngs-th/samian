@@ -50,7 +50,7 @@
             <flux:text>ยังไม่มีกระเป๋าจัดสรร</flux:text>
             @if (! $readOnly)
                 <div class="mt-3">
-                    <flux:button variant="primary" icon="plus" wire:click="openCreate">เพิ่มกระเป๋าแรก</flux:button>
+                    <flux:button variant="primary" icon="plus" wire:click="openCreate" class="h-auto! min-h-10 max-w-full whitespace-normal! py-2">เพิ่มกระเป๋าแรก</flux:button>
                 </div>
             @endif
         </div>
@@ -175,7 +175,7 @@
                 <div>กระเป๋าคือแผนการใช้เงิน ไม่ใช่เงินอีกก้อน · ยอดเงินจริงไม่เปลี่ยน</div>
             </div>
             <flux:input wire:model.live.debounce.300ms="name" label="ชื่อกระเป๋า" type="text" maxlength="80" placeholder="เช่น ภาษีสำรอง" />
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
@@ -200,7 +200,7 @@
                 </div>
             @endif
             <flux:input wire:model.live.debounce.300ms="editing_name" label="ชื่อใหม่" type="text" maxlength="80" />
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
@@ -228,7 +228,7 @@
                 </div>
             @endif
             <flux:error name="archive" />
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
@@ -258,7 +258,7 @@
                 </div>
             @endif
             <flux:input wire:model.live.debounce.300ms="funding_amount" label="จำนวนเงิน (฿)" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" />
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
@@ -295,7 +295,7 @@
                 <div class="mt-1 text-xs text-[#6b7280] dark:text-[#888888]">จัดสรรรวม: <span class="money">{{ $moveEcho['allocated'] }}</span> (ไม่เปลี่ยน) · ยอดเงินจริงไม่เปลี่ยน</div>
             </div>
             <flux:input wire:model.live.debounce.300ms="moving_amount" label="จำนวนเงิน (฿)" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" />
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>

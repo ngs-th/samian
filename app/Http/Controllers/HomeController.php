@@ -36,15 +36,28 @@ final class HomeController extends Controller
         $verified = $resolved['tenant'];
 
         if ($verified === null) {
-            if ($request->session()->has('tenant_id') || $request->session()->has('tenant_owner_id') || $request->session()->has('tenant_switch_epoch')) {
+            $hadSession = $request->session()->has('tenant_id')
+                || $request->session()->has('tenant_owner_id')
+                || $request->session()->has('tenant_switch_epoch');
+
+            if ($hadSession) {
                 $request->session()->forget(['tenant_id', 'tenant_owner_id', 'tenant_switch_epoch']);
             }
 
-            if ($resolved['ambiguous']) {
+            if (is_string($sessionTenantId) && $sessionTenantId !== '') {
+                // Malformed or unreadable active session: fail closed, never
+                // route on to another workspace or the chooser.
                 return response()->view('errors.workspace-fail-closed', [], 409);
             }
 
-            throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
+            // Authenticated with no active session and no directly usable
+            // workspace: W-26 chooses explicitly (E01-REQ-28), explaining when
+            // the last pointer could not be opened.
+            if ($resolved['stale_pointer']) {
+                $request->session()->put('workspace_chooser_callout', 'เปิดบัญชีที่ใช้ล่าสุดไม่ได้ เลือกบัญชีเพื่อไปต่อ');
+            }
+
+            return redirect()->route('workspace.choose');
         }
 
         $sessionValid = is_string($sessionTenantId)

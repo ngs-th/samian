@@ -229,14 +229,34 @@ body:has(> [data-flux-sidebar]) > [data-flux-main] {
 [data-testid="ws-mobile-inner"] {
     gap: 4px;
 }
-/* Onboarding step 2 account-type selector wraps cleanly at 150–200% zoom. */
-[data-wizard-type-group][data-flux-radio-group-segmented] {
+/* Flux Free 2 modals ship with [:where(&)]:min-w-xs (20rem) which becomes
+   480px/640px at 150%/200% text zoom and pushes the footer buttons off a
+   360px screen. Clamp every dialog to the viewport and let its inner content
+   wrap instead of overflowing (E01-REQ-30). */
+[data-flux-modal] > dialog {
+    min-width: 0 !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+}
+[data-flux-modal] > dialog[data-flux-flyout] {
+    min-width: 0 !important;
+    max-width: 100vw !important;
+}
+[data-flux-modal] > dialog > form,
+[data-flux-modal] > dialog > div {
+    min-width: 0;
+}
+
+/* Segmented radio groups in forms/modals wrap cleanly at 150–200% zoom
+   (onboarding step 2, transaction type, account type, counterparty tabs). */
+[data-wrap-group][data-flux-radio-group-segmented] {
     height: auto;
     min-height: 2.5rem;
     flex-wrap: wrap;
     gap: 4px;
 }
-[data-wizard-type-group][data-flux-radio-group-segmented] > [data-flux-radio-segmented] {
+[data-wrap-group][data-flux-radio-group-segmented] > [data-flux-radio-segmented] {
     flex: 1 1 auto;
     min-width: 0;
     padding-block: 6px;

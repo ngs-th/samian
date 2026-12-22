@@ -67,7 +67,7 @@
                 <flux:text>ยังไม่มีรายการ</flux:text>
                 @if ($writable)
                     <div class="mt-3">
-                        <flux:button variant="primary" icon="plus" wire:click="openRecord('income')">บันทึกรายการแรก</flux:button>
+                        <flux:button variant="primary" icon="plus" wire:click="openRecord('income')" class="h-auto! min-h-10 max-w-full whitespace-normal! py-2">บันทึกรายการแรก</flux:button>
                     </div>
                 @endif
             </flux:card>
@@ -153,7 +153,7 @@
             </div>
 
             @if ($result['lastPage'] > 1)
-                <div class="mt-4 flex items-center justify-between gap-3 text-sm">
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
                     <span class="text-[#6b7280] dark:text-[#888888]">หน้า {{ $result['page'] }} จาก {{ $result['lastPage'] }}</span>
                     <div class="flex gap-2">
                         <flux:button size="sm" variant="ghost" icon="chevron-left" :disabled="$result['page'] <= 1" wire:click="goToPage({{ $result['page'] - 1 }})">ก่อนหน้า</flux:button>
@@ -249,7 +249,7 @@
                 <flux:input wire:model="reversal_date" label="วันที่มีผลของรายการกลับ" type="date" />
             @endif
             <flux:error name="reversal" />
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
@@ -280,7 +280,7 @@
                 </flux:callout>
             @enderror
 
-            <flux:radio.group wire:model.live="entry_type" variant="segmented" label="ชนิดรายการ" data-testid="entry-type">
+            <flux:radio.group wire:model.live="entry_type" variant="segmented" label="ชนิดรายการ" data-testid="entry-type" data-wrap-group>
                 <flux:radio value="income" label="รับ" />
                 <flux:radio value="expense" label="จ่าย" />
                 <flux:radio value="transfer" label="โอน" />
@@ -401,7 +401,7 @@
                 @endif
             </div>
 
-            <div class="flex justify-end gap-2">
+            <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
