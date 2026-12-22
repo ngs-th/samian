@@ -10,7 +10,7 @@
     {{-- Filters (W-04) --}}
     <div class="mb-4 flex flex-col gap-3">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <flux:input wire:model.live.debounce.300ms="q" placeholder="ค้นหา รายการ บัญชี กระเป๋า คู่ค้า" icon="magnifying-glass" aria-label="ค้นหารายการ" data-testid="filter-q" />
+            <flux:input wire:model.live.debounce.300ms="q" placeholder="ค้นหารายการ คู่ค้า…" icon="magnifying-glass" aria-label="ค้นหารายการ" data-testid="filter-q" />
             <flux:input wire:model.live="from" type="date" aria-label="วันที่เริ่มต้น" data-testid="filter-from" />
             <flux:input wire:model.live="to" type="date" aria-label="วันที่สิ้นสุด" data-testid="filter-to" />
             <flux:select wire:model.live="account_id" aria-label="กรองตามบัญชี" data-testid="filter-account">

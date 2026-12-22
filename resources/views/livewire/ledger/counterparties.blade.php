@@ -101,7 +101,7 @@
                         </span>
                         <span class="shrink-0">
                             @if ($item->isArchived())
-                                <flux:badge size="sm" color="zinc" variant="outline" class="text-[#52525b]! dark:text-[#a1a1aa]!">เก็บถาวร</flux:badge>
+                                <flux:badge size="sm" color="zinc" variant="outline" class="text-[#52525b]! dark:text-[#d4d4d8]!">เก็บถาวร</flux:badge>
                             @else
                                 <flux:badge size="sm" color="{{ $item->roleHint === 'vendor' ? 'amber' : ($item->roleHint === 'customer' ? 'sky' : 'zinc') }}" variant="outline" class="text-[#374151]! dark:text-[#d4d4d8]!">{{ $item->roleLabel() }}</flux:badge>
                             @endif
@@ -127,7 +127,7 @@
                     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#6b7280] dark:text-[#888888]">
                         <span>{{ $detail->roleLabel() }}</span>
                         @if ($detail->isArchived())
-                            <flux:badge size="sm" color="zinc" variant="outline" class="text-[#52525b]! dark:text-[#9ca3af]!">เก็บถาวร</flux:badge>
+                            <flux:badge size="sm" color="zinc" variant="outline" class="text-[#52525b]! dark:text-[#d4d4d8]!">เก็บถาวร</flux:badge>
                         @endif
                     </div>
                 </div>
