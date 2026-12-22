@@ -14,7 +14,12 @@ use Throwable;
 
 final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvisioner
 {
-    public function __construct(private readonly TenantRegistry $registry) {}
+    private readonly TenantSchemaUpgrader $upgrader;
+
+    public function __construct(private readonly TenantRegistry $registry)
+    {
+        $this->upgrader = new TenantSchemaUpgrader;
+    }
 
     public function provision(Tenant $tenant): Tenant
     {
@@ -31,21 +36,10 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
             }
 
             $manifest = $this->readManifest($manifestPath);
-            Manifest::verify($manifest, $tenant->id);
-
+            Manifest::verifyVersion($manifest, $tenant->id);
             $meta = $this->readMeta($dbPath);
-
-            if (($meta['tenant_id'] ?? null) !== $tenant->id) {
-                throw new InvalidTenantState('TENANT_METADATA_MISMATCH');
-            }
-
-            if (($meta['schema_version'] ?? null) !== Manifest::SCHEMA_VERSION) {
-                throw new InvalidTenantState('TENANT_SCHEMA_UNSUPPORTED');
-            }
-
-            if (($meta['protection'] ?? null) !== Manifest::PROTECTION) {
-                throw new InvalidTenantState('TENANT_PROTECTION_UNSUPPORTED');
-            }
+            $this->assertMetaMatches($meta, $tenant->id);
+            $manifest = $this->upgradeIfNeeded($manifestPath, $dbPath, $manifest, $tenant->id);
 
             if ($tenant->dbPath !== $dbPath) {
                 $this->registry->updatePath($tenant->id, $dbPath);
@@ -111,6 +105,7 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
         }
 
         $this->registry->updatePath($tenant->id, $dbPath);
+        $this->registry->updateSchemaVersion($tenant->id, Manifest::SCHEMA_VERSION);
 
         return $this->hydrate($tenant, $manifest, [
             'tenant_id' => $tenant->id,
@@ -152,6 +147,7 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
             throw new InvalidTenantState('MANIFEST_FORMAT_UNSUPPORTED');
         }
 
+        Manifest::verifyVersion($manifest, $row->id);
         Manifest::verifyProtection($manifest);
 
         $meta = $this->readMeta($expectedDb);
@@ -164,8 +160,26 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
             throw new InvalidTenantState('TENANT_PROTECTION_UNSUPPORTED');
         }
 
+        $manifestVersion = (string) ($manifest['schema_version'] ?? '');
+        $dbVersion = (string) ($meta['schema_version'] ?? '');
+
+        // A suspended tenant stays frozen (never upgraded), while its status
+        // still resolves; a genuinely unknown/corrupt schema version below
+        // fails closed instead of silently degrading forever.
+        if ($row->status !== 'suspended'
+            && in_array($manifestVersion, ['4', Manifest::SCHEMA_VERSION], true)
+            && in_array($dbVersion, ['4', Manifest::SCHEMA_VERSION], true)
+            && ($manifestVersion === '4' || $dbVersion === '4')) {
+            $manifest = $this->upgradeIfNeeded($manifestPath, $expectedDb, $manifest, $row->id);
+            $meta = $this->readMeta($expectedDb);
+        }
+
         $degraded = ($meta['schema_version'] ?? null) !== Manifest::SCHEMA_VERSION
             || ($manifest['schema_version'] ?? null) !== Manifest::SCHEMA_VERSION;
+
+        if (! $degraded && $row->schemaVersion !== Manifest::SCHEMA_VERSION) {
+            $this->registry->updateSchemaVersion($row->id, Manifest::SCHEMA_VERSION);
+        }
 
         return new Tenant(
             id: $row->id,
@@ -179,6 +193,91 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
             protection: (string) $meta['protection'],
             degraded: $degraded,
         );
+    }
+
+    /**
+     * Upgrade a v4 tenant database + manifest + central registry marker to
+     * the current schema. Already-current files are untouched; any unknown
+     * schema version fails closed before a single byte is written.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array<string, mixed>
+     */
+    private function upgradeIfNeeded(string $manifestPath, string $dbPath, array $manifest, string $tenantId): array
+    {
+        $meta = $this->readMeta($dbPath);
+        $this->assertMetaMatches($meta, $tenantId);
+
+        $manifestVersion = (string) ($manifest['schema_version'] ?? '');
+        $dbVersion = (string) ($meta['schema_version'] ?? '');
+
+        if (! in_array($manifestVersion, Manifest::KNOWN_SCHEMAS, true)
+            || ! in_array($dbVersion, Manifest::KNOWN_SCHEMAS, true)) {
+            throw new InvalidTenantState('TENANT_SCHEMA_UNSUPPORTED');
+        }
+
+        if ($manifestVersion === Manifest::SCHEMA_VERSION && $dbVersion === Manifest::SCHEMA_VERSION) {
+            if ($this->registry->schemaVersionOf($tenantId) !== Manifest::SCHEMA_VERSION) {
+                $this->registry->updateSchemaVersion($tenantId, Manifest::SCHEMA_VERSION);
+            }
+
+            return $manifest;
+        }
+
+        if ($dbVersion === '4') {
+            $this->upgrader->upgrade($dbPath);
+        }
+
+        if ($manifestVersion !== Manifest::SCHEMA_VERSION) {
+            $updated = $manifest;
+            $updated['schema_version'] = Manifest::SCHEMA_VERSION;
+            $this->writeManifestAtomic($manifestPath, $updated);
+
+            try {
+                $this->registry->updateSchemaVersion($tenantId, Manifest::SCHEMA_VERSION);
+            } catch (Throwable $e) {
+                $this->writeManifestAtomic($manifestPath, $manifest);
+
+                throw $e;
+            }
+
+            $manifest = $updated;
+        } else {
+            $this->registry->updateSchemaVersion($tenantId, Manifest::SCHEMA_VERSION);
+        }
+
+        return $manifest;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    private function assertMetaMatches(array $meta, string $tenantId): void
+    {
+        if (($meta['tenant_id'] ?? null) !== $tenantId) {
+            throw new InvalidTenantState('TENANT_METADATA_MISMATCH');
+        }
+
+        if (($meta['protection'] ?? null) !== Manifest::PROTECTION) {
+            throw new InvalidTenantState('TENANT_PROTECTION_UNSUPPORTED');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $manifest
+     */
+    private function writeManifestAtomic(string $path, array $manifest): void
+    {
+        $json = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $tmp = $path.'.upgrade.tmp';
+        if ($json === false || @file_put_contents($tmp, $json.PHP_EOL, LOCK_EX) === false) {
+            @unlink($tmp);
+            throw new InvalidTenantState('MANIFEST_WRITE_FAILED');
+        }
+        if (! @rename($tmp, $path)) {
+            @unlink($tmp);
+            throw new InvalidTenantState('MANIFEST_WRITE_FAILED');
+        }
     }
 
     private function hydrate(Tenant $tenant, array $manifest, array $meta, bool $degraded): Tenant

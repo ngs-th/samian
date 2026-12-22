@@ -58,6 +58,8 @@ final readonly class LedgerTransaction
         public string $source,
         public string $actorScope,
         public string $confirmedAt,
+        public ?int $counterpartyId = null,
+        public ?string $counterpartyName = null,
     ) {}
 
     public function isReversed(): bool

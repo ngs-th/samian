@@ -5,8 +5,9 @@ namespace App\Domain\Ledger;
 use PDO;
 
 /**
- * S2 ledger schema installed into each tenant's SQLite database at provisioning
- * time. Every business row carries tenant_id so queries are scoped per tenant.
+ * v5 tenant ledger schema installed for new tenants and upgraded in place
+ * from v4 (E02-REQ-01). Every business row carries tenant_id so queries are
+ * scoped per tenant. Confirmed ledger entries stay immutable through triggers.
  */
 final class LedgerSchema
 {
@@ -54,6 +55,26 @@ final class LedgerSchema
 
         $pdo->exec('CREATE INDEX IF NOT EXISTS allocation_buckets_tenant_status ON allocation_buckets (tenant_id, status)');
 
+        $pdo->exec('CREATE TABLE IF NOT EXISTS counterparties (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tenant_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            name_key TEXT NOT NULL,
+            role_hint TEXT NOT NULL DEFAULT \'general\' CHECK (role_hint IN (\'general\', \'customer\', \'vendor\', \'both\')),
+            tax_id TEXT,
+            email TEXT,
+            phone TEXT,
+            address TEXT,
+            notes TEXT,
+            status TEXT NOT NULL DEFAULT \'active\' CHECK (status IN (\'active\', \'archived\')),
+            archived_at TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (tenant_id, name_key)
+        )');
+
+        $pdo->exec('CREATE INDEX IF NOT EXISTS counterparties_tenant_status ON counterparties (tenant_id, status)');
+
         $pdo->exec('CREATE TABLE IF NOT EXISTS ledger_transactions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             tenant_id TEXT NOT NULL,
@@ -65,6 +86,8 @@ final class LedgerSchema
             account_name TEXT NOT NULL,
             counterpart_account_id INTEGER,
             counterpart_account_name TEXT,
+            counterparty_id INTEGER,
+            counterparty_name TEXT,
             amount_satang INTEGER NOT NULL,
             signed_satang INTEGER NOT NULL,
             bucket_id INTEGER,
@@ -89,6 +112,7 @@ final class LedgerSchema
         $pdo->exec('CREATE INDEX IF NOT EXISTS ledger_transactions_tenant_account ON ledger_transactions (tenant_id, account_id)');
         $pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ledger_transactions_tenant_idem ON ledger_transactions (tenant_id, idempotency_key) WHERE idempotency_key IS NOT NULL');
         $pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ledger_transactions_tenant_reversal ON ledger_transactions (tenant_id, reverses_id) WHERE reverses_id IS NOT NULL');
+        $pdo->exec('CREATE INDEX IF NOT EXISTS ledger_transactions_tenant_counterparty ON ledger_transactions (tenant_id, counterparty_id)');
 
         $pdo->exec('CREATE TABLE IF NOT EXISTS ledger_idempotency (
             tenant_id TEXT NOT NULL,
@@ -115,18 +139,30 @@ final class LedgerSchema
 
         $pdo->exec('CREATE INDEX IF NOT EXISTS ledger_write_gates_tenant ON ledger_write_gates (tenant_id, consumed_at)');
 
-        // Confirmed ledger entries are immutable (AD-11): only LedgerWriter on
-        // its own guarded PDO may insert, and the only allowed update is the
-        // confirmed -> voided transition made by a linked reversal. Deletes are
-        // always rejected. Direct SQL outside LedgerWriter aborts.
-        $pdo->exec('CREATE TRIGGER IF NOT EXISTS ledger_transactions_guard_insert BEFORE INSERT ON ledger_transactions
+        self::replaceLedgerTransactionTriggers($pdo);
+    }
+
+    /**
+     * Confirmed ledger entries are immutable (AD-11): only LedgerWriter on
+     * its own guarded PDO may insert, and the only allowed update is the
+     * confirmed -> voided transition made by a linked reversal. Deletes are
+     * always rejected. Direct SQL outside LedgerWriter aborts. Re-installed
+     * idempotently by the v4 -> v5 upgrade after adding counterparty columns.
+     */
+    public static function replaceLedgerTransactionTriggers(PDO $pdo): void
+    {
+        $pdo->exec('DROP TRIGGER IF EXISTS ledger_transactions_guard_insert');
+        $pdo->exec('DROP TRIGGER IF EXISTS ledger_transactions_guard_update');
+        $pdo->exec('DROP TRIGGER IF EXISTS ledger_transactions_guard_delete');
+
+        $pdo->exec('CREATE TRIGGER ledger_transactions_guard_insert BEFORE INSERT ON ledger_transactions
             WHEN ledger_writer_guard() = 0
             BEGIN SELECT RAISE(ABORT, \'WRITER_GUARD_REQUIRED\'); END');
 
-        $pdo->exec('CREATE TRIGGER IF NOT EXISTS ledger_transactions_guard_delete BEFORE DELETE ON ledger_transactions
+        $pdo->exec('CREATE TRIGGER ledger_transactions_guard_delete BEFORE DELETE ON ledger_transactions
             BEGIN SELECT RAISE(ABORT, \'LEDGER_IMMUTABLE\'); END');
 
-        $pdo->exec('CREATE TRIGGER IF NOT EXISTS ledger_transactions_guard_update BEFORE UPDATE ON ledger_transactions
+        $pdo->exec('CREATE TRIGGER ledger_transactions_guard_update BEFORE UPDATE ON ledger_transactions
             WHEN ledger_writer_guard() = 0
               OR NEW.status <> \'voided\' OR OLD.status <> \'confirmed\'
               OR NEW.tenant_id IS NOT OLD.tenant_id
@@ -137,6 +173,8 @@ final class LedgerSchema
               OR NEW.account_name IS NOT OLD.account_name
               OR NEW.counterpart_account_id IS NOT OLD.counterpart_account_id
               OR NEW.counterpart_account_name IS NOT OLD.counterpart_account_name
+              OR NEW.counterparty_id IS NOT OLD.counterparty_id
+              OR NEW.counterparty_name IS NOT OLD.counterparty_name
               OR NEW.amount_satang IS NOT OLD.amount_satang
               OR NEW.signed_satang IS NOT OLD.signed_satang
               OR NEW.bucket_id IS NOT OLD.bucket_id

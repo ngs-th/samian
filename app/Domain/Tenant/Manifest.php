@@ -6,9 +6,18 @@ final class Manifest
 {
     public const FORMAT_VERSION = '1.0';
 
-    public const SCHEMA_VERSION = '4';
+    public const SCHEMA_VERSION = '5';
 
     public const PROTECTION = 'plaintext';
+
+    /**
+     * Every schema version this build recognises: 1..4 stay readable in
+     * degraded read-only mode (only v4 upgrades automatically); anything
+     * outside this list fails closed as MANIFEST_SCHEMA_UNSUPPORTED.
+     *
+     * @var list<string>
+     */
+    public const KNOWN_SCHEMAS = ['1', '2', '3', '4', self::SCHEMA_VERSION];
 
     /**
      * No real encryption key exists in S1; these stay null until the
@@ -64,6 +73,23 @@ final class Manifest
      */
     public static function verify(array $manifest, string $expectedTenantId): void
     {
+        self::verifyVersion($manifest, $expectedTenantId);
+
+        if (($manifest['schema_version'] ?? null) !== self::SCHEMA_VERSION) {
+            throw new Exceptions\InvalidTenantState('MANIFEST_SCHEMA_UNSUPPORTED');
+        }
+
+        self::verifyProtection($manifest);
+    }
+
+    /**
+     * Identity + format only; lets a known older schema (v4) upgrade while
+     * unknown or future versions still fail closed.
+     *
+     * @param  array<string, mixed>  $manifest
+     */
+    public static function verifyVersion(array $manifest, string $expectedTenantId): void
+    {
         if (($manifest['tenant_id'] ?? null) !== $expectedTenantId) {
             throw new Exceptions\InvalidTenantState('MANIFEST_TENANT_MISMATCH');
         }
@@ -72,10 +98,8 @@ final class Manifest
             throw new Exceptions\InvalidTenantState('MANIFEST_FORMAT_UNSUPPORTED');
         }
 
-        if (($manifest['schema_version'] ?? null) !== self::SCHEMA_VERSION) {
+        if (! in_array($manifest['schema_version'] ?? null, self::KNOWN_SCHEMAS, true)) {
             throw new Exceptions\InvalidTenantState('MANIFEST_SCHEMA_UNSUPPORTED');
         }
-
-        self::verifyProtection($manifest);
     }
 }

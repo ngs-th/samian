@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Domain\Backup\TenantBackup;
 use App\Domain\Export\TenantExport;
 use App\Domain\Ledger\AllocationLedger;
+use App\Domain\Ledger\CounterpartyLedger;
 use App\Domain\Ledger\LedgerDatabase;
 use App\Domain\Ledger\LedgerGate;
 use App\Domain\Ledger\LedgerReader;
@@ -31,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(LedgerDatabase::class);
         $this->app->bind(TenantLedger::class);
         $this->app->bind(AllocationLedger::class);
+        $this->app->bind(CounterpartyLedger::class);
         $this->app->bind(LedgerGate::class);
         $this->app->bind(LedgerReader::class);
         $this->app->bind(LedgerWriter::class);

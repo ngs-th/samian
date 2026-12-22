@@ -96,6 +96,9 @@
                                             @if ($tx->bucketName)
                                                 <span>· กระเป๋า {{ $tx->bucketName }}</span>
                                             @endif
+                                            @if ($tx->counterpartyName)
+                                                <span data-testid="tx-counterparty-{{ $tx->id }}">· {{ $tx->counterpartyName }}</span>
+                                            @endif
                                             @if ($tx->reversesId !== null)
                                                 <span>· กลับรายการ #{{ $tx->reversesId }}</span>
                                             @endif
@@ -133,7 +136,7 @@
                         class="flex w-full items-start justify-between gap-3 rounded-xl border border-[#e5e2dd] bg-white p-3 text-start dark:border-[#262626] dark:bg-[#141414]">
                         <div class="min-w-0 flex-1">
                             <div class="truncate text-sm font-medium {{ $isRev ? 'line-through text-[#6b7280] dark:text-[#888888]' : '' }}">{{ $tx->description !== '' ? $tx->description : $tx->kindLabel() }}</div>
-                            <div class="mt-0.5 text-xs text-[#6b7280] dark:text-[#888888]">{{ \App\Domain\Ledger\Satang::thaiDate($tx->effectiveDate) }} · {{ $tx->kindLabel() }} · {{ $tx->transferRoute() ?? $tx->accountName }}</div>
+                            <div class="mt-0.5 text-xs text-[#6b7280] dark:text-[#888888]">{{ \App\Domain\Ledger\Satang::thaiDate($tx->effectiveDate) }} · {{ $tx->kindLabel() }} · {{ $tx->transferRoute() ?? $tx->accountName }}@if ($tx->counterpartyName) · {{ $tx->counterpartyName }}@endif</div>
                             @if ($tx->isReversed())
                                 <div class="mt-1 text-xs text-[#6b7280] dark:text-[#888888]">กลับรายการแล้ว</div>
                             @endif
@@ -178,6 +181,9 @@
                 <dl class="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
                     <dt class="text-[#6b7280] dark:text-[#888888]">ชนิด</dt><dd>{{ $d->kindLabel() }}@if ($d->isReversed()) · <span class="text-[#6b7280] dark:text-[#888888]">กลับรายการแล้ว</span>@endif</dd>
                     <dt class="text-[#6b7280] dark:text-[#888888]">บัญชี</dt><dd>{{ $d->transferRoute() ?? $d->accountName }}</dd>
+                    @if ($d->counterpartyName)
+                        <dt class="text-[#6b7280] dark:text-[#888888]">คู่ค้า</dt><dd data-testid="tx-detail-counterparty">{{ $d->counterpartyName }}</dd>
+                    @endif
                     <dt class="text-[#6b7280] dark:text-[#888888]">ยอด</dt><dd><span class="money whitespace-nowrap {{ $d->signedSatang < 0 ? 'text-[#9a5252] dark:text-[#b07878]' : 'text-[#3f7a3f] dark:text-[#6aaa6a]' }}">{{ \App\Domain\Ledger\Satang::signed($d->signedSatang) }}</span></dd>
                     <dt class="text-[#6b7280] dark:text-[#888888]">วันที่มีผล</dt><dd>{{ \App\Domain\Ledger\Satang::thaiDate($d->effectiveDate) }}</dd>
                     @if ($d->bucketName)
@@ -322,6 +328,17 @@
                         <option value="">— ไม่ผูกกระเป๋า —</option>
                         @foreach ($buckets as $b)
                             <option value="{{ $b->id }}">{{ $b->name }} ({{ \App\Domain\Ledger\Satang::hero($b->balanceSatang) }})</option>
+                        @endforeach
+                    </flux:select>
+                </div>
+            @endif
+
+            @if ($entry_type !== 'transfer')
+                <div>
+                    <flux:select wire:model.live="counterparty_id" label="คู่ค้า (ไม่บังคับ)" data-testid="record-counterparty">
+                        <option value="">— ไม่ผูกคู่ค้า —</option>
+                        @foreach ($counterparties as $cp)
+                            <option value="{{ $cp->id }}">{{ $cp->name }}@if ($cp->isArchived()) (เก็บถาวร)@endif</option>
                         @endforeach
                     </flux:select>
                 </div>

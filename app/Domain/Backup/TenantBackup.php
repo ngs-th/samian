@@ -38,6 +38,7 @@ final class TenantBackup
         'ledger_write_gates',
         'ledger_idempotency',
         'tenant_settings',
+        'counterparties',
     ];
 
     public function __construct(
@@ -96,6 +97,7 @@ final class TenantBackup
             'tenant_name' => $tenant->name,
             'owner_id' => $this->registry->ownerOf($tenant->id),
             'schema_version' => $tenant->schemaVersion,
+            'registry_schema_version' => $this->registry->schemaVersionOf($tenant->id),
             'created_at' => now()->toISOString(),
             'db_file' => basename($dbFile),
             'db_sha256' => hash_file('sha256', $dbFile),
@@ -344,6 +346,10 @@ final class TenantBackup
             throw new RuntimeException('RESTORE_TRANSACTION_MISMATCH');
         }
 
+        if (($staged['counterparties'] ?? []) !== ($meta['counterparties'] ?? [])) {
+            throw new RuntimeException('RESTORE_COUNTERPARTY_MISMATCH');
+        }
+
         if ($staged['tax_sums'] !== $meta['tax_sums']) {
             throw new RuntimeException('RESTORE_TAX_MISMATCH');
         }
@@ -383,6 +389,9 @@ final class TenantBackup
         if (($meta['transactions'] ?? []) !== ($live['transactions'] ?? [])) {
             $details[] = 'รายการบัญชีเปลี่ยน';
         }
+        if (($meta['counterparties'] ?? []) !== ($live['counterparties'] ?? [])) {
+            $details[] = 'คู่ค้าเปลี่ยน';
+        }
         if (($meta['tax_sums'] ?? []) !== ($live['tax_sums'] ?? [])) {
             $details[] = 'ผลรวมภาษีเปลี่ยน';
         }
@@ -408,6 +417,7 @@ final class TenantBackup
             'counts' => $view['counts'],
             'accounts' => $view['accounts'],
             'buckets' => $view['buckets'],
+            'counterparties' => $view['counterparties'] ?? [],
             'tax_sums' => $view['tax_sums'],
             'total_real_satang' => $view['total_real_satang'],
             'write_marker' => $view['write_marker'],
@@ -457,7 +467,7 @@ final class TenantBackup
             // Hash every table touched by writable tenant data so any post-snapshot
             // mutation (including settings updates within the same timestamp) is
             // detected without trusting the sidecar manifest alone.
-            foreach (['financial_accounts', 'allocation_buckets', 'ledger_transactions', 'ledger_write_gates', 'ledger_idempotency', 'tenant_settings'] as $table) {
+            foreach (['financial_accounts', 'allocation_buckets', 'ledger_transactions', 'ledger_write_gates', 'ledger_idempotency', 'tenant_settings', 'counterparties'] as $table) {
                 $marker['digest_'.$table] = $has($table)
                     ? hash('sha256', json_encode($pdo->query('SELECT * FROM "'.$table.'" ORDER BY rowid')->fetchAll(PDO::FETCH_ASSOC), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR))
                     : '';
@@ -517,17 +527,30 @@ final class TenantBackup
                 }
             }
 
+            $counterparties = [];
+            if (isset($tables['counterparties'])) {
+                foreach ($pdo->query('SELECT id, name, status, role_hint FROM counterparties ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                    $counterparties[] = [
+                        'id' => (int) $row['id'],
+                        'name' => (string) $row['name'],
+                        'status' => (string) $row['status'],
+                        'role_hint' => (string) $row['role_hint'],
+                    ];
+                }
+            }
+
             $transactions = [];
             $reversalLinks = [];
             $taxSums = ['vat_satang' => 0, 'wht_satang' => 0, 'vat_count' => 0, 'wht_count' => 0];
             if (isset($tables['ledger_transactions'])) {
-                foreach ($pdo->query('SELECT id, kind, status, account_id, counterpart_account_id, amount_satang, signed_satang, bucket_id, vat_satang, wht_satang, reverses_id FROM ledger_transactions ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                foreach ($pdo->query('SELECT id, kind, status, account_id, counterpart_account_id, counterparty_id, amount_satang, signed_satang, bucket_id, vat_satang, wht_satang, reverses_id FROM ledger_transactions ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
                     $transactions[] = [
                         'id' => (int) $row['id'],
                         'kind' => (string) $row['kind'],
                         'status' => (string) $row['status'],
                         'account_id' => (int) $row['account_id'],
                         'counterpart_account_id' => $row['counterpart_account_id'] !== null ? (int) $row['counterpart_account_id'] : null,
+                        'counterparty_id' => $row['counterparty_id'] !== null ? (int) $row['counterparty_id'] : null,
                         'amount_satang' => (int) $row['amount_satang'],
                         'signed_satang' => (int) $row['signed_satang'],
                         'bucket_id' => $row['bucket_id'] !== null ? (int) $row['bucket_id'] : null,
@@ -558,6 +581,7 @@ final class TenantBackup
                 'accounts' => $accounts,
                 'buckets' => $buckets,
                 'transactions' => $transactions,
+                'counterparties' => $counterparties,
                 'tax_sums' => $taxSums,
                 'reversal_links' => $reversalLinks,
                 'total_real_satang' => array_sum(array_map(static fn (array $a): int => $a['status'] !== 'closed' ? $a['balance_satang'] : 0, $accounts)),

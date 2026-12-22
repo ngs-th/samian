@@ -16,6 +16,10 @@ interface TenantRegistry
 
     public function updatePath(string $tenantId, string $path): void;
 
+    public function updateSchemaVersion(string $tenantId, string $version): void;
+
+    public function schemaVersionOf(string $tenantId): ?string;
+
     public function rename(string $tenantId, string $name): void;
 
     public function delete(string $tenantId): void;

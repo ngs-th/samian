@@ -102,6 +102,7 @@ final class LedgerWriter
 
             $account = $this->requireActiveAccount($connection, $tenant->id, $prepared['account_id']);
             $bucket = $prepared['bucket_id'] !== null ? $this->requireActiveBucket($connection, $tenant->id, $prepared['bucket_id']) : null;
+            $counterparty = $prepared['counterparty_id'] !== null ? $this->requireActiveCounterparty($connection, $tenant->id, $prepared['counterparty_id']) : null;
 
             $signed = $prepared['kind'] === LedgerTransaction::KIND_INCOME ? $prepared['amount_satang'] : -$prepared['amount_satang'];
 
@@ -132,6 +133,8 @@ final class LedgerWriter
                 'account_name' => $account->name,
                 'counterpart_account_id' => null,
                 'counterpart_account_name' => null,
+                'counterparty_id' => $counterparty?->id,
+                'counterparty_name' => $counterparty?->name,
                 'amount_satang' => $prepared['amount_satang'],
                 'signed_satang' => $signed,
                 'bucket_id' => $bucket?->id,
@@ -204,6 +207,8 @@ final class LedgerWriter
                 'account_name' => $from->name,
                 'counterpart_account_id' => $to->id,
                 'counterpart_account_name' => $to->name,
+                'counterparty_id' => null,
+                'counterparty_name' => null,
                 'amount_satang' => $amount,
                 'signed_satang' => -$amount,
                 'bucket_id' => null,
@@ -239,6 +244,8 @@ final class LedgerWriter
                 'account_name' => $to->name,
                 'counterpart_account_id' => $from->id,
                 'counterpart_account_name' => $from->name,
+                'counterparty_id' => null,
+                'counterparty_name' => null,
                 'amount_satang' => $amount,
                 'signed_satang' => $amount,
                 'bucket_id' => null,
@@ -342,6 +349,8 @@ final class LedgerWriter
                     'account_name' => $account->name,
                     'counterpart_account_id' => $counterpartId,
                     'counterpart_account_name' => $counterpartName,
+                    'counterparty_id' => $leg->counterpartyId,
+                    'counterparty_name' => $leg->counterpartyName,
                     'amount_satang' => $leg->amountSatang,
                     'signed_satang' => -$leg->signedSatang,
                     'bucket_id' => $leg->bucketId,
@@ -455,6 +464,12 @@ final class LedgerWriter
             throw new LedgerRejectedException('BUCKET_TAG_EXPENSE_ONLY', 'ผูกกระเป๋าจัดสรรได้เฉพาะรายจ่าย');
         }
 
+        $rawCounterparty = $input['counterparty_id'] ?? null;
+        $counterpartyId = $rawCounterparty !== null && $rawCounterparty !== '' ? (int) $rawCounterparty : null;
+        if ($counterpartyId !== null) {
+            $this->assertCounterpartyUsable($counterpartyId);
+        }
+
         $this->assertAccountUsable($accountId);
 
         return self::bindPayload([
@@ -465,6 +480,7 @@ final class LedgerWriter
             'effective_date' => $date,
             'description' => $description,
             'bucket_id' => $bucketId,
+            'counterparty_id' => $counterpartyId,
             'vat_satang' => $this->parseOptionalTax($input['vat'] ?? null, 'VAT'),
             'wht_satang' => $this->parseOptionalTax($input['wht'] ?? null, 'WHT'),
         ], $actorId);
@@ -537,6 +553,38 @@ final class LedgerWriter
 
             if ((string) $row->status === 'closed') {
                 throw new LedgerRejectedException('ACCOUNT_CLOSED', 'บัญชีนี้ปิดแล้ว รับรายการใหม่ไม่ได้');
+            }
+        } finally {
+            $this->database->purge();
+        }
+    }
+
+    /**
+     * Counterparty links are tenant-scoped and fail closed: another tenant's
+     * id (COUNTERPARTY_NOT_FOUND), missing id, or archived row are rejected
+     * before any gate is bound or balance touched (E02-REQ-03).
+     */
+    private function assertCounterpartyUsable(int $counterpartyId): void
+    {
+        $tenant = $this->ledger->tenant();
+        $connection = $this->database->connection((string) $tenant->dbPath);
+
+        try {
+            if (! $connection->getSchemaBuilder()->hasTable('counterparties')) {
+                throw new LedgerRejectedException('COUNTERPARTY_NOT_FOUND', 'ไม่พบคู่ค้านี้ในบัญชีของคุณ');
+            }
+
+            $row = $connection->table('counterparties')
+                ->where('tenant_id', $tenant->id)
+                ->where('id', $counterpartyId)
+                ->first();
+
+            if ($row === null) {
+                throw new LedgerRejectedException('COUNTERPARTY_NOT_FOUND', 'ไม่พบคู่ค้านี้ในบัญชีของคุณ');
+            }
+
+            if ((string) $row->status === 'archived') {
+                throw new LedgerRejectedException('COUNTERPARTY_ARCHIVED', 'คู่ค้านี้เก็บถาวรแล้ว เลือกผูกกับรายการใหม่ไม่ได้');
             }
         } finally {
             $this->database->purge();
@@ -738,6 +786,40 @@ final class LedgerWriter
         );
     }
 
+    private function requireActiveCounterparty(Connection $connection, string $tenantId, int $counterpartyId): Counterparty
+    {
+        if (! $connection->getSchemaBuilder()->hasTable('counterparties')) {
+            throw new LedgerRejectedException('COUNTERPARTY_NOT_FOUND', 'ไม่พบคู่ค้านี้ในบัญชีของคุณ');
+        }
+
+        $row = $connection->table('counterparties')
+            ->where('tenant_id', $tenantId)
+            ->where('id', $counterpartyId)
+            ->first();
+
+        if ($row === null) {
+            throw new LedgerRejectedException('COUNTERPARTY_NOT_FOUND', 'ไม่พบคู่ค้านี้ในบัญชีของคุณ');
+        }
+
+        if ((string) $row->status === 'archived') {
+            throw new LedgerRejectedException('COUNTERPARTY_ARCHIVED', 'คู่ค้านี้เก็บถาวรแล้ว เลือกผูกกับรายการใหม่ไม่ได้');
+        }
+
+        return new Counterparty(
+            id: (int) $row->id,
+            tenantId: (string) $row->tenant_id,
+            name: (string) $row->name,
+            roleHint: (string) $row->role_hint,
+            taxId: null,
+            email: null,
+            phone: null,
+            address: null,
+            notes: null,
+            status: (string) $row->status,
+            archivedAt: null,
+        );
+    }
+
     private function findBucket(Connection $connection, string $tenantId, int $bucketId): ?object
     {
         return $connection->table('allocation_buckets')
@@ -787,6 +869,8 @@ final class LedgerWriter
             source: (string) $row->source,
             actorScope: (string) $row->actor_scope,
             confirmedAt: (string) $row->confirmed_at,
+            counterpartyId: isset($row->counterparty_id) ? (int) $row->counterparty_id : null,
+            counterpartyName: isset($row->counterparty_name) ? (string) $row->counterparty_name : null,
         );
     }
 

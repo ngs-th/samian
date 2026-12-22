@@ -4,6 +4,7 @@ namespace App\Domain\Tenant\Support;
 
 use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Exceptions\InvalidTenantState;
+use App\Domain\Tenant\Manifest;
 use App\Domain\Tenant\Tenant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -56,6 +57,7 @@ final class ElixirTenantRegistry implements TenantRegistry
             'name' => $name,
             'slug' => $slug,
             'status' => 'active',
+            'schema_version' => Manifest::SCHEMA_VERSION,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -73,6 +75,22 @@ final class ElixirTenantRegistry implements TenantRegistry
         DB::connection('central')->table('tenants')
             ->where('id', $tenantId)
             ->update(['db_path' => $path, 'updated_at' => now()]);
+    }
+
+    public function updateSchemaVersion(string $tenantId, string $version): void
+    {
+        DB::connection('central')->table('tenants')
+            ->where('id', $tenantId)
+            ->update(['schema_version' => $version, 'updated_at' => now()]);
+    }
+
+    public function schemaVersionOf(string $tenantId): ?string
+    {
+        $version = DB::connection('central')->table('tenants')
+            ->where('id', $tenantId)
+            ->value('schema_version');
+
+        return $version !== null ? (string) $version : null;
     }
 
     public function rename(string $tenantId, string $name): void

@@ -63,7 +63,8 @@ final class LedgerReader
                     $w->whereRaw("description LIKE ? ESCAPE '\\'", [$like])
                         ->orWhereRaw("account_name LIKE ? ESCAPE '\\'", [$like])
                         ->orWhereRaw("counterpart_account_name LIKE ? ESCAPE '\\'", [$like])
-                        ->orWhereRaw("bucket_name LIKE ? ESCAPE '\\'", [$like]);
+                        ->orWhereRaw("bucket_name LIKE ? ESCAPE '\\'", [$like])
+                        ->orWhereRaw("counterparty_name LIKE ? ESCAPE '\\'", [$like]);
                 });
             }
 
@@ -235,6 +236,11 @@ final class LedgerReader
 
     private function hydrate(object $row): LedgerTransaction
     {
+        return self::hydrateRow($row);
+    }
+
+    public static function hydrateRow(object $row): LedgerTransaction
+    {
         return new LedgerTransaction(
             id: (int) $row->id,
             tenantId: (string) $row->tenant_id,
@@ -260,6 +266,8 @@ final class LedgerReader
             source: (string) $row->source,
             actorScope: (string) $row->actor_scope,
             confirmedAt: (string) $row->confirmed_at,
+            counterpartyId: isset($row->counterparty_id) ? (int) $row->counterparty_id : null,
+            counterpartyName: isset($row->counterparty_name) ? (string) $row->counterparty_name : null,
         );
     }
 }

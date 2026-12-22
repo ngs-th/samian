@@ -4,6 +4,7 @@ namespace App\Livewire\Ledger;
 
 use App\Domain\Ledger\AllocationBucket;
 use App\Domain\Ledger\AllocationLedger;
+use App\Domain\Ledger\CounterpartyLedger;
 use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\FinancialAccount;
 use App\Domain\Ledger\LedgerReader;
@@ -65,6 +66,8 @@ final class Transactions extends Component
     public string $description = '';
 
     public string $bucket_id = '';
+
+    public string $counterparty_id = '';
 
     public string $vat = '';
 
@@ -153,6 +156,7 @@ final class Transactions extends Component
         $this->amount = '';
         $this->description = '';
         $this->bucket_id = '';
+        $this->counterparty_id = '';
         $this->vat = '';
         $this->wht = '';
         $this->tax_base = '';
@@ -215,6 +219,10 @@ final class Transactions extends Component
 
         if ($tx->kind === LedgerTransaction::KIND_EXPENSE && $tx->bucketId !== null) {
             $this->bucket_id = (string) $tx->bucketId;
+        }
+
+        if ($tx->counterpartyId !== null) {
+            $this->counterparty_id = (string) $tx->counterpartyId;
         }
 
         $this->vat = $tx->vatSatang !== null ? Satang::toDecimalString($tx->vatSatang) : '';
@@ -386,6 +394,7 @@ final class Transactions extends Component
         $this->amount = '';
         $this->description = '';
         $this->bucket_id = '';
+        $this->counterparty_id = '';
         $this->vat = '';
         $this->wht = '';
         $this->tax_base = '';
@@ -491,6 +500,7 @@ final class Transactions extends Component
             'effective_date' => $this->effective_date,
             'description' => $this->description,
             'bucket_id' => $this->entry_type === 'expense' && $this->bucket_id !== '' ? $this->bucket_id : null,
+            'counterparty_id' => $this->counterparty_id !== '' ? $this->counterparty_id : null,
             'vat' => $this->vat,
             'wht' => $this->wht,
         ];
@@ -505,6 +515,7 @@ final class Transactions extends Component
             'TRANSFER_FROM_REQUIRED' => 'transfer_from',
             'TRANSFER_TO_REQUIRED', 'TRANSFER_SAME_ACCOUNT' => 'transfer_to',
             'BUCKET_NOT_FOUND', 'BUCKET_ARCHIVED', 'BUCKET_TAG_EXPENSE_ONLY' => 'bucket_id',
+            'COUNTERPARTY_NOT_FOUND', 'COUNTERPARTY_ARCHIVED' => 'counterparty_id',
             'DESCRIPTION_TOO_LONG' => 'description',
             'DATE_INVALID' => 'effective_date',
             'TENANT_READ_ONLY', 'TENANT_SUSPENDED', 'ONBOARDING_REQUIRED' => 'record',
@@ -549,6 +560,13 @@ final class Transactions extends Component
         $writer = app(LedgerWriter::class);
         $accounts = app(TenantLedger::class)->accounts();
         $buckets = app(AllocationLedger::class)->activeBuckets();
+        $allCounterparties = app(CounterpartyLedger::class)->all();
+        $formCounterparties = app(CounterpartyLedger::class)->active();
+        foreach ($allCounterparties as $cp) {
+            if ($cp->isArchived() && (string) $cp->id === $this->counterparty_id) {
+                $formCounterparties[] = $cp;
+            }
+        }
 
         $readError = null;
         $result = ['items' => [], 'total' => 0, 'page' => 1, 'perPage' => 25, 'lastPage' => 1, 'applied' => ['q' => $this->q, 'from' => $this->from, 'to' => $this->to, 'account_id' => $this->account_id !== '' ? (int) $this->account_id : null, 'type' => $this->type]];
@@ -605,6 +623,7 @@ final class Transactions extends Component
             'accounts' => $formAccounts,
             'allAccounts' => $accounts,
             'buckets' => $buckets,
+            'counterparties' => $formCounterparties,
             'detail' => $detail,
             'reversing' => $reversing,
             'echo' => $echo,
