@@ -52,24 +52,49 @@ final class ResolveTenant
         if ($isLivewire && ! $this->epochMatchesSession($request)) {
             $this->context->clear();
 
-            return $this->staleResponse();
+            return $this->staleResponse($request);
         }
 
         try {
             $tenant = $this->resolve($request, $isLivewire);
-        } catch (InvalidTenantState) {
+        } catch (InvalidTenantState $e) {
             $this->context->clear();
 
-            if (! $isLivewire && $request->isMethod('POST') && $this->isStaleOwnerWrite($request)) {
-                $oldTenant = $this->registry->find((string) $request->route()?->originalParameter('tenant'));
-                $request->session()->flash('workspace_stale', true);
-                $request->session()->flash('workspace_stale_write', true);
-                $request->session()->flash('workspace_stale_old_label', $oldTenant?->badgeLabel() ?? '');
+            // Switch clicked from a stale tab: the tab's URL names an old
+            // workspace, but the session has already moved to another owned
+            // workspace. Run the switch against the active session workspace
+            // so the user lands on the destination without a stale-tab modal.
+            if (! $isLivewire && $request->isMethod('POST') && $this->isSwitchRoute($request) && $this->isStaleOwnerWrite($request)) {
+                $activeTenant = $this->registry->find((string) $request->session()->get('tenant_id'));
 
-                return redirect()->to(route('home'));
+                if ($activeTenant !== null) {
+                    try {
+                        $tenant = $this->provisioner->resolveFor($activeTenant, (int) auth()->id());
+                    } catch (InvalidTenantState) {
+                        throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
+                    }
+
+                    $this->context->set($tenant);
+                    $request->attributes->set('tenant', $tenant);
+                    $request->attributes->set('tenant_id', $tenant->id);
+
+                    try {
+                        return $next($request);
+                    } finally {
+                        $this->context->clear();
+                    }
+                }
             }
 
-            throw new NotFoundHttpException(message: 'ไม่พบหน้านี้ในบัญชีนี้');
+            // A read/prepare round-trip (search, filter, open modal) from an
+            // authenticated owner's stale tab is not a failed write: reject it
+            // as a stale-tab conflict without the "not saved yet" sentence,
+            // and never record a stale write.
+            if ($isLivewire && ! $this->isWriteRequest($request) && $this->isStaleOwnerContext($request)) {
+                return $this->staleResponse($request);
+            }
+
+            throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
         }
 
         $this->context->set($tenant);
@@ -83,10 +108,13 @@ final class ResolveTenant
         }
     }
 
-    private function staleResponse(): Response
+    private function staleResponse(Request $request): Response
     {
+        $isWrite = $this->isWriteRequest($request);
+
         return response()->json([
             'stale' => true,
+            'write' => $isWrite,
             'message' => 'แท็บนี้ใช้บันทึกต่อไม่ได้',
         ], 409, ['X-Workspace-Stale' => '1']);
     }
@@ -141,6 +169,11 @@ final class ResolveTenant
         return str_starts_with((string) $request->route()?->getName(), 'tenant.');
     }
 
+    private function isSwitchRoute(Request $request): bool
+    {
+        return $request->route()?->getName() === 'tenant.switch';
+    }
+
     private function isStaleOwnerWrite(Request $request): bool
     {
         $urlTenant = $request->route()?->originalParameter('tenant');
@@ -156,6 +189,69 @@ final class ResolveTenant
         }
 
         return $this->registry->ownerOf($urlTenant) === $ownerId;
+    }
+
+    /**
+     * True when the request comes from a tab whose signed snapshot still
+     * targets a workspace owned by the signed-in owner while the live session
+     * has moved to another workspace.
+     */
+    private function isStaleOwnerContext(Request $request): bool
+    {
+        $ownerId = $request->session()->get('tenant_owner_id');
+        $activeTenant = $request->session()->get('tenant_id');
+
+        if (! is_int($ownerId) || $ownerId !== (int) auth()->id()
+            || ! is_string($activeTenant) || $activeTenant === '') {
+            return false;
+        }
+
+        $snapshotTenant = $this->tenantIdFromSnapshot($request);
+        if (! is_string($snapshotTenant) || ! Str::isUuid($snapshotTenant)) {
+            return false;
+        }
+
+        return $this->registry->ownerOf($snapshotTenant) === $ownerId;
+    }
+
+    private function isWriteRequest(Request $request): bool
+    {
+        $components = $request->input('components');
+
+        if (! is_array($components)) {
+            return false;
+        }
+
+        foreach ($components as $component) {
+            $calls = is_array($component) ? ($component['calls'] ?? []) : [];
+            if (! is_array($calls)) {
+                continue;
+            }
+
+            foreach ($calls as $call) {
+                $method = is_array($call) ? (string) ($call['method'] ?? '') : '';
+                if (in_array($method, ['$set', '$commit', '$refresh', '$toggle', '$dispatch'], true)) {
+                    continue;
+                }
+
+                if ($this->isReadAction($method)) {
+                    continue;
+                }
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isReadAction(string $method): bool
+    {
+        if (preg_match('/^(updated|clearFilters|goToPage|closeDetail|clear|open[A-Z])/', $method) === 1) {
+            return true;
+        }
+
+        return in_array($method, ['updatedQ', 'updatedFrom', 'updatedTo', 'updatedAccountId', 'updatedType'], true);
     }
 
     private function resolve(Request $request, bool $isLivewire): Tenant

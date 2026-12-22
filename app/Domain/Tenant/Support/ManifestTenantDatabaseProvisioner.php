@@ -88,30 +88,37 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
 
             $manifest = Manifest::forTenant($tenant);
             $this->writeManifest($manifestPath, $manifest);
-        } catch (Throwable $e) {
-            foreach ([$dbPath, $dbPath.'-wal', $dbPath.'-shm', $manifestPath] as $file) {
-                if (is_file($file)) {
-                    @unlink($file);
-                }
-            }
 
-            if (is_dir($dir) && count((array) scandir($dir)) === 2) {
-                @rmdir($dir);
-            }
+            $this->registry->updatePath($tenant->id, $dbPath);
+            $this->registry->updateSchemaVersion($tenant->id, Manifest::SCHEMA_VERSION);
+        } catch (Throwable $e) {
+            $this->removeUnfinished($tenant->id);
 
             throw $e instanceof InvalidTenantState
                 ? $e
                 : new InvalidTenantState('TENANT_PROVISION_FAILED');
         }
 
-        $this->registry->updatePath($tenant->id, $dbPath);
-        $this->registry->updateSchemaVersion($tenant->id, Manifest::SCHEMA_VERSION);
-
         return $this->hydrate($tenant, $manifest, [
             'tenant_id' => $tenant->id,
             'schema_version' => Manifest::SCHEMA_VERSION,
             'protection' => Manifest::PROTECTION,
         ], false);
+    }
+
+    public function removeUnfinished(string $tenantId): void
+    {
+        $dir = $this->tenantDirectory($tenantId);
+
+        foreach ([$dir.'/tenant.sqlite', $dir.'/tenant.sqlite-wal', $dir.'/tenant.sqlite-shm', $dir.'/manifest.json'] as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+
+        if (is_dir($dir) && count((array) scandir($dir)) === 2) {
+            @rmdir($dir);
+        }
     }
 
     public function resolveFor(Tenant $tenant, int $expectedOwnerId): Tenant

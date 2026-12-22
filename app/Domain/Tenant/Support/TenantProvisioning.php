@@ -6,7 +6,9 @@ use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
 use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Exceptions\InvalidTenantState;
 use App\Domain\Tenant\Tenant;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
@@ -18,6 +20,10 @@ use Throwable;
  */
 final class TenantProvisioning
 {
+    private const LOCK_SECONDS = 15;
+
+    private const LOCK_WAIT_SECONDS = 12;
+
     public function __construct(
         private readonly TenantRegistry $registry,
         private readonly TenantDatabaseProvisioner $provisioner,
@@ -29,9 +35,21 @@ final class TenantProvisioning
             throw new InvalidTenantState('INVALID_TENANT_TYPE');
         }
 
+        $lock = Cache::lock('tenant-provision:'.$ownerId.':'.$type, self::LOCK_SECONDS);
+
+        try {
+            return $lock->block(self::LOCK_WAIT_SECONDS, fn (): Tenant => $this->provisionLocked($type, $name, $ownerId));
+        } catch (LockTimeoutException) {
+            throw new InvalidTenantState('TENANT_PROVISION_BUSY');
+        }
+    }
+
+    private function provisionLocked(string $type, string $name, int $ownerId): Tenant
+    {
         $existing = $this->registry->findByOwnerAndType($ownerId, $type);
+
         if ($existing !== null) {
-            return $this->provisioner->resolveFor($existing, $ownerId);
+            return $this->recover($existing, $ownerId);
         }
 
         try {
@@ -42,15 +60,45 @@ final class TenantProvisioning
                 throw new InvalidTenantState('TENANT_CREATE_FAILED');
             }
 
-            return $this->provisioner->resolveFor($winner, $ownerId);
+            return $this->recover($winner, $ownerId);
         }
 
         try {
             return $this->provisioner->provision($tenant);
         } catch (Throwable $e) {
-            $this->registry->delete($tenant->id);
+            $this->cleanup($tenant);
 
             throw $e;
+        }
+    }
+
+    /**
+     * A row that was never fully provisioned (db_path null) is left over from
+     * a crashed or interrupted create; finish the single workspace behind the
+     * same (owner_id, type) lock. A row that was already provisioned stays
+     * fail-closed when its files are missing — never recreate them.
+     */
+    public function recover(Tenant $existing, int $ownerId): Tenant
+    {
+        if ($existing->dbPath === null) {
+            try {
+                return $this->provisioner->provision($existing);
+            } catch (Throwable $e) {
+                $this->cleanup($existing);
+
+                throw $e;
+            }
+        }
+
+        return $this->provisioner->resolveFor($existing, $ownerId);
+    }
+
+    private function cleanup(Tenant $tenant): void
+    {
+        try {
+            $this->provisioner->removeUnfinished($tenant->id);
+        } finally {
+            $this->registry->delete($tenant->id);
         }
     }
 }

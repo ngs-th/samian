@@ -1,8 +1,8 @@
 <div>
-    <flux:modal name="ws-add" class="w-full max-w-md" data-testid="ws-add-modal">
+    <flux:modal name="ws-add" :closable="false" class="w-full max-w-md" data-testid="ws-add-modal">
         @if ($type)
             <form wire:submit="create" class="flex flex-col gap-4" data-testid="ws-add-form" data-ws-add-form>
-                <flux:heading size="lg" level="2" autofocus tabindex="-1" data-testid="ws-add-title">{{ $typeTitle }}</flux:heading>
+                <flux:heading size="lg" level="2" id="ws-add-title" autofocus tabindex="-1" data-testid="ws-add-title">{{ $typeTitle }}</flux:heading>
 
                 <flux:input wire:model="name" label="ชื่อบัญชี" type="text" maxlength="80" autocomplete="off" data-testid="ws-add-name" />
 
@@ -13,7 +13,7 @@
                 @endif
 
                 <flux:callout icon="information-circle" variant="secondary" data-testid="ws-add-notice">
-                    <flux:text>ข้อมูลแยกจากบัญชี {{ $sourceBadge }} สร้างแล้วเปลี่ยนเป็นบัญชี{{ $type === 'company' ? 'บริษัท' : 'ส่วนตัว' }}ไม่ได้</flux:text>
+                    <flux:text>ข้อมูลแยกจากบัญชี {{ $sourceBadge }} สร้างแล้วเปลี่ยนเป็นบัญชี{{ $type === 'company' ? 'ส่วนตัว' : 'บริษัท' }}ไม่ได้</flux:text>
                 </flux:callout>
 
                 <div class="flex justify-end gap-2">

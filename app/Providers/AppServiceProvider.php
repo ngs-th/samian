@@ -18,6 +18,7 @@ use App\Domain\Tenant\Support\ManifestTenantDatabaseProvisioner;
 use App\Domain\Tenant\Support\TenantContext;
 use App\Domain\Tenant\Support\TenantProvisioning;
 use App\Domain\Tenant\Support\WorkspaceActivator;
+use App\Domain\Tenant\Support\WorkspaceEntryResolver;
 use App\Domain\Tenant\Support\WorkspaceMenu;
 use App\Domain\Tenant\Support\WorkspaceSwitchService;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
@@ -35,6 +36,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(TenantDatabaseProvisioner::class, ManifestTenantDatabaseProvisioner::class);
         $this->app->bind(TenantProvisioning::class);
         $this->app->bind(WorkspaceActivator::class);
+        $this->app->bind(WorkspaceEntryResolver::class);
         $this->app->bind(WorkspaceMenu::class);
         $this->app->bind(WorkspaceSwitchService::class);
         $this->app->bind(LedgerDatabase::class);

@@ -2,7 +2,7 @@
     <flux:card>
         <form wire:submit="register" class="flex flex-col gap-4">
             <flux:heading size="lg" level="1">สมัครใช้งาน</flux:heading>
-            <flux:text size="sm">หนึ่งอีเมลใช้ได้กับหนึ่งบัญชี เลือกประเภทบัญชีแล้วเปลี่ยนภายหลังไม่ได้</flux:text>
+            <flux:text size="sm">หนึ่งอีเมลใช้ได้ทั้งบัญชีส่วนตัวและบริษัท สลับได้ภายหลัง สร้างแล้วเปลี่ยนประเภทของบัญชีนั้นไม่ได้</flux:text>
 
             <flux:radio.group wire:model="tenant_type" variant="segmented" label="บัญชีนี้ใช้สำหรับ">
                 <flux:radio value="personal" label="ส่วนตัว (บุคคล)" icon="user" />

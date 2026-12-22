@@ -78,6 +78,7 @@ final class WorkspacePanel extends Component
 
         $target = $result['tenant'];
         $this->name = '';
+        // last_tenant_id already persisted by WorkspaceActivator inside switchTo().
 
         if (! $result['onboarded']) {
             $this->redirectRoute('tenant.onboarding', ['tenant' => $target->id, 'step' => 2]);

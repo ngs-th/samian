@@ -4,16 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\TenantLedger;
-use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
-use App\Domain\Tenant\Contracts\TenantRegistry;
-use App\Domain\Tenant\Exceptions\InvalidTenantState;
-use Illuminate\Http\RedirectResponse;
+use App\Domain\Tenant\Support\WorkspaceEntryResolver;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class HomeController extends Controller
 {
-    public function __invoke(Request $request, TenantRegistry $registry, TenantDatabaseProvisioner $provisioner, TenantLedger $ledger): RedirectResponse
+    public function __invoke(Request $request, WorkspaceEntryResolver $entry, TenantLedger $ledger): Response
     {
         if (! auth()->check()) {
             return redirect()->route('login');
@@ -21,39 +19,41 @@ final class HomeController extends Controller
 
         $ownerId = (int) auth()->id();
         $sessionTenantId = $request->session()->get('tenant_id');
-        $tenant = null;
+        $sessionOwnerId = $request->session()->get('tenant_owner_id');
+        $sessionEpoch = $request->session()->get('tenant_switch_epoch');
+        $hasValidSession = is_string($sessionTenantId)
+            && $sessionTenantId !== ''
+            && $sessionOwnerId === $ownerId
+            && is_int($sessionEpoch)
+            && $sessionEpoch >= 0;
+        $last = auth()->user()?->last_tenant_id;
 
-        // Honor the verified active session tenant_id instead of blindly
-        // picking the owner's first tenant row (ADR-0002, E01-REQ-27).
-        if (is_string($sessionTenantId) && $sessionTenantId !== '') {
-            $tenant = $registry->find($sessionTenantId);
+        // Honor the verified active session tenant_id; never silently fall
+        // back to an arbitrary workspace when last_tenant_id is unusable
+        // (ADR-0002 §3, E01-REQ-27).
+        $resolved = $entry->resolve(
+            $ownerId,
+            $hasValidSession ? $sessionTenantId : null,
+            is_string($last) ? $last : null,
+        );
+        $verified = $resolved['tenant'];
 
-            if ($tenant === null || $registry->ownerOf($tenant->id) !== $ownerId) {
-                throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
+        if ($verified === null) {
+            if ($request->session()->has('tenant_id')) {
+                $request->session()->forget(['tenant_id', 'tenant_owner_id', 'tenant_switch_epoch']);
             }
-        } else {
-            $last = auth()->user()?->last_tenant_id;
-            $tenant = is_string($last) && $last !== '' ? $registry->find($last) : null;
 
-            if ($tenant !== null && $registry->ownerOf($tenant->id) !== $ownerId) {
-                $tenant = null;
+            if ($resolved['ambiguous']) {
+                return response()->view('errors.workspace-fail-closed', [], 409);
             }
 
-            $tenant ??= $registry->forOwner($ownerId)[0] ?? null;
-
-            if (! $tenant) {
-                throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
-            }
-
-            $request->session()->put('tenant_id', $tenant->id);
-            $request->session()->put('tenant_owner_id', $ownerId);
-            $request->session()->put('tenant_switch_epoch', 0);
+            throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
         }
 
-        try {
-            $verified = $provisioner->resolveFor($tenant, $ownerId);
-        } catch (InvalidTenantState) {
-            throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
+        if (! $hasValidSession || ! hash_equals($sessionTenantId, $verified->id)) {
+            $request->session()->put('tenant_id', $verified->id);
+            $request->session()->put('tenant_owner_id', $ownerId);
+            $request->session()->put('tenant_switch_epoch', 0);
         }
 
         try {

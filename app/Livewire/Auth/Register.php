@@ -71,6 +71,8 @@ final class Register extends Component
             return;
         }
 
+        $user->forceFill(['last_tenant_id' => $tenant->id])->save();
+
         Auth::login($user);
         session()->put('tenant_id', $tenant->id);
         session()->put('tenant_owner_id', (int) $user->id);

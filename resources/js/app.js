@@ -1,13 +1,17 @@
 /*
  * E01-S6 workspace switcher client guards (ux-spec-workspace-switcher §4–§6, §9).
  *
+ * - Captures a form baseline only after the form holds its hydrated server
+ *   values, so prefilled defaults (today's date, current account name) never
+ *   count as unsaved changes.
  * - Intercepts [data-ws-switch-form] submissions: blocks while a Livewire save
  *   is in flight, asks before discarding unsaved form state, then submits the
- *   real POST form (full-page reload).
+ *   real POST form (full-page reload). "อยู่ต่อ" restores the exact draft and
+ *   reopens the form modal.
  * - Shows a 4-second role="status" toast after a successful switch.
  * - Shows the stale-tab modal when Livewire answers HTTP 409 +
  *   X-Workspace-Stale (preserving typed values for copying, no auto-switch,
- *   no auto-resubmit).
+ *   no auto-resubmit). "รายการนี้ยังไม่ถูกบันทึก" only on rejected writes.
  * - Wires "ลองอีกครั้ง" retry after a failed server-side switch.
  */
 (() => {
@@ -20,14 +24,13 @@
     }
     window.__samianWorkspaceInit = true;
 
-    const currentLabel = body.dataset.workspaceCurrent || '';
     const pendingTarget = body.dataset.workspaceTarget || '';
 
     const showModal = (name) => document.dispatchEvent(new CustomEvent('modal-show', { detail: { name } }));
     const closeModal = (name) => document.dispatchEvent(new CustomEvent('modal-close', { detail: { name } }));
 
     // ----- §9 visible role="status" toast (4s) -----
-    const showToast = (message) => {
+    const showToast = (message, variant = 'info') => {
         if (!message) {
             return;
         }
@@ -40,7 +43,10 @@
         el.setAttribute('role', 'status');
         el.setAttribute('aria-live', 'polite');
         el.setAttribute('data-testid', 'workspace-toast');
-        el.className = 'fixed inset-x-0 bottom-20 z-[80] mx-auto w-max max-w-[92vw] rounded-xl border border-[#e5e2dd] bg-[#141414] px-4 py-2.5 text-sm text-[#f9fafb] shadow-lg md:bottom-8 dark:border-[#333333] dark:bg-[#f9fafb] dark:text-[#141414]';
+        const palette = variant === 'info'
+            ? 'border-[#e5e2dd] bg-[#141414] text-[#f9fafb] dark:border-[#333333] dark:bg-[#f9fafb] dark:text-[#141414]'
+            : 'border-[#e5cfa0] bg-[#fbf5e8] text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
+        el.className = `fixed inset-x-0 bottom-20 z-[80] mx-auto w-max max-w-[92vw] rounded-xl border px-4 py-2.5 text-center text-sm shadow-lg md:bottom-8 ${palette}`;
         el.textContent = message;
         document.body.appendChild(el);
         window.setTimeout(() => el.remove(), 4000);
@@ -55,65 +61,68 @@
         } catch (e) {
             // ignore
         }
+        // The visible toast is the single role="status" announcement; the
+        // server-rendered sr-only copy would duplicate it for screen readers.
+        $('[data-testid="workspace-switched-toast"]')?.remove();
         window.setTimeout(() => showToast(switchedToast), 80);
     }
 
     // ----- §5 unsaved-form guard -----
     const ownModalSelector = '[data-testid="ws-unsaved-modal"], [data-testid="ws-stale-modal"], [data-testid="ws-mobile-sheet"], [data-testid="ws-add-modal"]';
 
-    const controlKey = (el, index) => {
-        const model = el.getAttribute('wire:model') || el.getAttribute('wire:model.live') || el.getAttribute('wire:model.live.debounce.300ms') || '';
-        return `${model || el.name || el.id || el.tagName}:${el.type || ''}:${el.value === undefined ? '' : (el.name ? '' : index)}`;
+    const isIgnoredControl = (el) => el.disabled
+        || el.type === 'hidden'
+        || el.type === 'submit'
+        || el.type === 'button'
+        || el.type === 'file'
+        || el.dataset.wsIgnoreDirty !== undefined;
+
+    const controlKey = (el) => {
+        const modelAttr = Array.from(el.attributes).map((a) => a.name).find((n) => n.startsWith('wire:model'));
+        const model = modelAttr ? `${modelAttr}:${el.getAttribute(modelAttr)}` : '';
+        const choice = el.type === 'checkbox' || el.type === 'radio' ? `:${el.value}` : '';
+        return `${model || el.name || el.id || el.tagName}:${el.type || ''}${choice}`;
     };
 
-    const formBaseline = (form) => {
-        if (!form.__wsBaseline) {
-            form.__wsBaseline = new Map();
-        }
-        return form.__wsBaseline;
-    };
+    // Draftable = a real form that submits a draft (has wire:submit) and is
+    // not a switcher/add-workspace control form.
+    const isDraftableForm = (form) => form instanceof HTMLFormElement
+        && (form.hasAttribute('wire:submit') || form.hasAttribute('data-ws-draft'))
+        && !form.hasAttribute('data-ws-switch-form')
+        && !form.hasAttribute('data-ws-add-form');
+
+    const controlsOf = (form) => $$('input, textarea, select', form).filter((el) => !isIgnoredControl(el));
 
     const snapshotForm = (form) => {
-        if (!(form instanceof HTMLFormElement) || form.hasAttribute('data-ws-switch-form') || form.hasAttribute('data-ws-add-form')) {
+        if (!isDraftableForm(form)) {
             return;
         }
-        const base = formBaseline(form);
-        let i = 0;
-        $$('input, textarea, select', form).forEach((el) => {
-            if (el.disabled || el.type === 'hidden' || el.type === 'submit' || el.type === 'button' || el.type === 'file') {
-                return;
-            }
-            const key = controlKey(el, i++);
-            if (!base.has(key)) {
-                base.set(key, { value: el.value ?? '', checked: !!el.checked, name: el.name || '' });
-            }
+        const base = new Map();
+        controlsOf(form).forEach((el) => {
+            base.set(controlKey(el), {
+                value: el.value ?? '',
+                checked: !!el.checked,
+                selected: el.tagName === 'SELECT' && el.multiple ? Array.from(el.selectedOptions).map((o) => o.value) : null,
+            });
         });
+        form.__wsBaseline = base;
         form.__wsReady = true;
     };
 
-    const snapshotAll = () => {
-        $$('form').forEach((form) => {
-            if (form.__wsReady) {
-                return;
-            }
-            snapshotForm(form);
-        });
-    };
-
-    const formIsDirty = (form) => {
-        if (!form.__wsReady) {
+    const formDirty = (form) => {
+        if (!form.__wsReady || !isDraftableForm(form)) {
             return false;
         }
-        const base = formBaseline(form);
-        let i = 0;
+        const base = form.__wsBaseline || new Map();
         let dirty = false;
-        $$('input, textarea, select', form).forEach((el) => {
-            if (el.disabled || el.type === 'hidden' || el.type === 'submit' || el.type === 'button' || el.type === 'file') {
+
+        controlsOf(form).forEach((el) => {
+            if (dirty) {
                 return;
             }
-            const key = controlKey(el, i++);
-            const b = base.get(key);
+            const b = base.get(controlKey(el));
             if (!b) {
+                dirty = true;
                 return;
             }
             if (el.type === 'checkbox' || el.type === 'radio') {
@@ -122,47 +131,120 @@
                 }
                 return;
             }
+            if (el.tagName === 'SELECT' && el.multiple) {
+                const cur = Array.from(el.selectedOptions).map((o) => o.value);
+                if (cur.join('\u0000') !== (b.selected || []).join('\u0000')) {
+                    dirty = true;
+                }
+                return;
+            }
             if ((el.value ?? '') !== b.value) {
-                // Checkbox-group hidden inputs exist too; plain comparison suffices.
                 dirty = true;
             }
         });
+
         return dirty;
     };
 
-    const anyDirtyForm = () => {
-        snapshotAll();
-        return $$('form').some((form) => !form.closest(ownModalSelector) && formIsDirty(form));
-    };
-
-    document.addEventListener('focusin', (event) => {
-        const el = event.target;
-        if (!(el instanceof Element)) {
+    // Re-take the baseline after a modal form finishes hydrating: wait until
+    // its field values stay unchanged for a short quiet window.
+    const armForm = (form, delay = 60) => {
+        if (!isDraftableForm(form)) {
             return;
         }
-        const form = el.closest('form');
-        if (form && !form.hasAttribute('data-ws-switch-form') && !form.hasAttribute('data-ws-add-form') && !form.__wsReady) {
-            snapshotForm(form);
-        }
-    }, true);
+        const controls = controlsOf(form);
+        const fingerprint = () => controls.map((el) => `${el.value ?? ''}:${el.checked ? 1 : 0}`).join('|')
+            + `:${controls.length}`;
+
+        window.clearTimeout(form.__wsReadyTimer);
+        form.__wsReady = false;
+        form.__wsFingerprint = fingerprint();
+
+        const tick = (remaining) => {
+            form.__wsReadyTimer = window.setTimeout(() => {
+                if (!form.isConnected) {
+                    return;
+                }
+                const now = fingerprint();
+                if (now !== form.__wsFingerprint) {
+                    form.__wsFingerprint = now;
+                    tick(60);
+                    return;
+                }
+                snapshotForm(form);
+            }, remaining);
+        };
+
+        tick(delay);
+    };
+
+    const armOpenModalForms = (delay = 60) => {
+        $$('dialog[open]').forEach((dialog) => {
+            const form = $('form', dialog);
+            if (form && !form.closest(ownModalSelector)) {
+                armForm(form, delay);
+            }
+        });
+    };
+
+    const baselinePageForms = () => {
+        $$('form').forEach((form) => {
+            if (!isDraftableForm(form) || form.closest('dialog') || form.closest(ownModalSelector)) {
+                return;
+            }
+            armForm(form, 40);
+        });
+    };
+
+    const draftOf = (form) => controlsOf(form).map((el) => ({
+        el,
+        value: el.value ?? '',
+        checked: !!el.checked,
+        selected: el.tagName === 'SELECT' && el.multiple ? Array.from(el.selectedOptions).map((o) => o.value) : null,
+    }));
+
+    const restoreDraft = (draft) => {
+        (draft || []).forEach(({ el, value, checked, selected }) => {
+            if (!el || !el.isConnected) {
+                return;
+            }
+            if (el.type === 'checkbox' || el.type === 'radio') {
+                el.checked = checked;
+            } else if (el.tagName === 'SELECT' && el.multiple) {
+                Array.from(el.options).forEach((o) => {
+                    o.selected = (selected || []).includes(o.value);
+                });
+            } else {
+                el.value = value ?? '';
+            }
+        });
+    };
+
+    const findDirtyDraftForm = () => {
+        const forms = $$('form').filter((form) => !form.closest(ownModalSelector) && formDirty(form));
+        return forms[forms.length - 1] || null;
+    };
 
     document.addEventListener('modal-show', (event) => {
         const name = event?.detail?.name;
-        if (name && name !== 'ws-unsaved' && name !== 'ws-stale' && name !== 'ws-mobile' && name !== 'ws-add') {
-            snapshotAll();
+        if (!name) {
+            return;
         }
         if (name === 'ws-unsaved') {
-            // ensure focus target heading
             window.setTimeout(() => $('[data-testid="ws-unsaved-title"]')?.focus?.(), 30);
+            return;
         }
-    });
-
-    document.addEventListener('modal-close', (event) => {
-        if (event?.detail?.name === 'ws-unsaved') {
-            window.__samianPendingSwitch = null;
+        if (name === 'ws-stale' || name === 'ws-mobile' || name === 'ws-add') {
+            return;
         }
-        if (event?.detail?.name === 'ws-stale' || event?.detail?.name === 'ws-unsaved') {
-            window.setTimeout(snapshotAll, 50);
+        const dialog = $(`dialog[data-modal="${name}"]`);
+        const form = dialog ? $('form', dialog) : null;
+        if (form) {
+            if (form.__wsSkipArmOnce) {
+                form.__wsSkipArmOnce = false;
+                return;
+            }
+            armForm(form, 60);
         }
     });
 
@@ -194,12 +276,7 @@
         main.prepend(box);
     };
 
-    const isSaving = () => {
-        if (livewireInFlight > 0) {
-            return true;
-        }
-        return $$('[data-loading="true"]').length > 0;
-    };
+    const isSaving = () => livewireInFlight > 0 || $$('[data-loading="true"]').length > 0;
 
     const blockingReason = () => {
         if (isSaving()) {
@@ -212,32 +289,78 @@
         return null;
     };
 
-    const discardPending = () => {
+
+    // "อยู่ต่อ": keep the tab, restore the draft exactly as it was, reopen the
+    // form modal that was open before switching was attempted.
+    const stayPending = () => {
         const pending = window.__samianPendingSwitch;
         window.__samianPendingSwitch = null;
         if (!pending) {
             return;
         }
         closeModal('ws-unsaved');
-        pending.form.dataset.wsBypassGuard = '1';
-        pending.form.submit();
+        restoreDraft(pending.draft);
+        if (pending.dialogName) {
+            const dialog = $(`dialog[data-modal="${pending.dialogName}"]`);
+            const draftForm = dialog ? $('form', dialog) : null;
+            if (draftForm) {
+                draftForm.__wsSkipArmOnce = true;
+            }
+            window.setTimeout(() => showModal(pending.dialogName), 60);
+        }
     };
-    window.samianDiscardAndSwitch = discardPending;
+    window.samianStayOnWorkspace = stayPending;
 
-    document.addEventListener('click', (event) => {
+    document.addEventListener('mousedown', (event) => {
         const el = event.target instanceof Element ? event.target : null;
-        if (el && el.closest('[data-testid="ws-unsaved-stay"]')) {
-            window.__samianPendingSwitch = null;
+        if (!el) {
+            return;
+        }
+        if (el.closest('[data-testid="ws-unsaved-stay"]')) {
+            event.preventDefault();
+            stayPending();
+        } else if (el.closest('[data-testid="ws-unsaved-discard"]')) {
+            event.preventDefault();
+            window.samianDiscardAndSwitch();
         }
     });
+
+    // Escape / close on ws-unsaved behaves like "อยู่ต่อ" (§5).
+    document.addEventListener('cancel', (event) => {
+        const dialog = event.target;
+        if (dialog instanceof HTMLDialogElement && dialog.dataset.modal === 'ws-unsaved' && window.__samianPendingSwitch) {
+            event.preventDefault();
+            event.stopPropagation();
+            stayPending();
+        }
+    }, true);
+    document.addEventListener('close', (event) => {
+        const dialog = event.target;
+        if (dialog instanceof HTMLDialogElement && dialog.dataset.modal === 'ws-unsaved' && window.__samianPendingSwitch) {
+            stayPending();
+        }
+    }, true);
+
+    const setSwitching = (form) => {
+        const submit = form.querySelector('button[type="submit"]');
+        if (!submit || submit.dataset.wsSwitching === '1') {
+            return;
+        }
+        submit.dataset.wsSwitching = '1';
+        submit.disabled = true;
+        submit.setAttribute('data-loading', 'true');
+        submit.setAttribute('aria-busy', 'true');
+        const label = submit.querySelector('[data-testid="ws-switch-label"]') || submit;
+        label.textContent = 'กำลังสลับ…';
+    };
+
+    const submitSwitch = (form) => {
+        HTMLFormElement.prototype.submit.call(form);
+    };
 
     document.addEventListener('submit', (event) => {
         const form = event.target;
         if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-ws-switch-form')) {
-            return;
-        }
-        if (form.dataset.wsBypassGuard === '1') {
-            form.dataset.wsBypassGuard = '0';
             return;
         }
 
@@ -245,58 +368,98 @@
         if (blocked !== null) {
             event.preventDefault();
             if (blocked !== '') {
-                showToast(blocked);
+                showToast(blocked, 'info');
             }
             return;
         }
 
-        if (anyDirtyForm()) {
+        const draftForm = findDirtyDraftForm();
+        if (draftForm) {
             event.preventDefault();
-            window.__samianPendingSwitch = { form };
+            const dialog = draftForm.closest('dialog');
+            window.__samianPendingSwitch = {
+                form,
+                draft: draftOf(draftForm),
+                dialogName: dialog?.dataset.modal || null,
+            };
             const targetLabel = form.querySelector('button[aria-label]')?.getAttribute('aria-label') || '';
             const labelEl = $('[data-testid="ws-unsaved-target"]');
             if (labelEl) {
-                labelEl.textContent = targetLabel.replace(/^สลับไป\s*/, '');
+                labelEl.textContent = targetLabel.replace(/^สลับไป\s*/u, '');
+            }
+            if (dialog && dialog.dataset.modal) {
+                closeModal(dialog.dataset.modal);
             }
             closeModal('ws-mobile');
             showModal('ws-unsaved');
             return;
         }
 
-        const submit = form.querySelector('button[type="submit"]');
-        if (submit) {
-            submit.disabled = true;
-            submit.setAttribute('data-loading', 'true');
-        }
+        // Show the in-flight "กำลังสลับ…" state first, then submit the real
+        // POST form natively (full-page reload into the target workspace).
+        event.preventDefault();
+        setSwitching(form);
+        window.setTimeout(() => submitSwitch(form), 0);
     });
 
-    // ----- §6 stale-tab lock -----
-    const staleBody = () => $('[data-testid="ws-stale-body"]');
+    // "ทิ้งแล้วสลับ": close the guard modal and submit the same real POST form
+    // once with the switch indicator already showing.
+    window.samianDiscardAndSwitch = () => {
+        const pending = window.__samianPendingSwitch;
+        window.__samianPendingSwitch = null;
+        if (!pending) {
+            return;
+        }
+        closeModal('ws-unsaved');
+        setSwitching(pending.form);
+        window.setTimeout(() => submitSwitch(pending.form), 0);
+    };
 
+    // ----- §6 stale-tab lock -----
     const showStaleModal = (wasWrite) => {
         const sentence = $('[data-testid="ws-stale-unsaved-sentence"]');
         if (sentence) {
             sentence.hidden = !wasWrite;
         }
-        const oldLabel = $('[data-testid="ws-stale-old-label"]');
-        const origLabel = body.dataset.workspaceStaleOldLabel || '';
-        if (oldLabel && origLabel && oldLabel.textContent.trim() !== origLabel) {
-            oldLabel.textContent = origLabel;
-        }
         showModal('ws-stale');
         window.setTimeout(() => $('[data-testid="ws-stale-title"]')?.focus?.(), 30);
     };
 
-    window.addEventListener('workspace-stale', (event) => {
-        showStaleModal(event?.detail?.write !== false);
-    });
+    const isReadOnlyPayload = (payload) => {
+        const components = payload?.components;
+        if (!Array.isArray(components) || components.length === 0) {
+            return true;
+        }
+        let allRead = true;
+        components.forEach((component) => {
+            const calls = Array.isArray(component?.calls) ? component.calls : [];
+            calls.forEach((call) => {
+                const method = String(call?.method || '');
+                const read = method === ''
+                    || ['$commit', '$refresh', '$dispatch', '$toggle', '$set'].includes(method)
+                    || /^(updated[A-Z]|clearFilters|goToPage|closeDetail|open[A-Z])/.test(method);
+                if (!read) {
+                    allRead = false;
+                }
+            });
+        });
+        return allRead;
+    };
 
     if (window.Livewire && typeof window.Livewire.interceptRequest === 'function') {
-        window.Livewire.interceptRequest(({ onSend, onFinish, onFailure, onError }) => {
+        window.Livewire.interceptRequest(({ request, onSend, onFinish, onFailure, onError }) => {
             let counted = false;
+            let readOnly = true;
             onSend(() => {
-                counted = true;
-                livewireInFlight += 1;
+                try {
+                    readOnly = isReadOnlyPayload(JSON.parse(request.options.body || '{}'));
+                } catch (e) {
+                    readOnly = false;
+                }
+                if (!readOnly) {
+                    counted = true;
+                    livewireInFlight += 1;
+                }
             });
             const done = () => {
                 if (counted) {
@@ -307,17 +470,26 @@
             onFinish(done);
             onFailure(() => {
                 done();
-                saveUncertain = true;
-                showUncertainCallout();
+                if (!readOnly) {
+                    saveUncertain = true;
+                    showUncertainCallout();
+                }
             });
-            onError(({ response, preventDefault }) => {
+            onError(({ response, body: responseBody, preventDefault }) => {
                 done();
                 if (response && response.status === 409) {
-                    preventDefault && preventDefault();
-                    showStaleModal(true);
+                    preventDefault();
+                    let wasWrite = true;
+                    try {
+                        const json = JSON.parse(responseBody || '{}');
+                        wasWrite = json.write !== false;
+                    } catch (e) {
+                        // default to the write variant when the server does not say
+                    }
+                    showStaleModal(wasWrite);
                     return;
                 }
-                if (response && response.status >= 500) {
+                if (response && response.status >= 500 && !readOnly) {
                     saveUncertain = true;
                     showUncertainCallout();
                 }
@@ -325,9 +497,60 @@
         });
     }
 
+    // ----- accessible dialog names + stale URL cleanup -----
+    const labelDialogs = () => {
+        $$('dialog[data-modal]').forEach((dialog) => {
+            if (dialog.hasAttribute('aria-labelledby') || dialog.hasAttribute('aria-label')) {
+                return;
+            }
+            const heading = $('h1, h2, h3, h4, [data-flux-heading]', dialog);
+            if (!heading) {
+                return;
+            }
+            if (!heading.id) {
+                heading.id = `${dialog.dataset.modal}-title`;
+            }
+            dialog.setAttribute('aria-labelledby', heading.id);
+        });
+    };
+
+    const clearStaleFlags = () => {
+        body.dataset.workspaceStaleOnLoad = '0';
+        body.dataset.workspaceStaleWrite = '0';
+        try {
+            const url = new URL(window.location.href);
+            let changed = false;
+            ['stale', 'stale_write'].forEach((key) => {
+                if (url.searchParams.has(key)) {
+                    url.searchParams.delete(key);
+                    changed = true;
+                }
+            });
+            if (changed) {
+                window.history.replaceState({}, '', url.toString());
+            }
+        } catch (e) {
+            // ignore
+        }
+    };
+
     if (body.dataset.workspaceStaleOnLoad === '1') {
-        window.setTimeout(() => showStaleModal(body.dataset.workspaceStaleWrite === '1'), 120);
+        window.setTimeout(() => {
+            showStaleModal(body.dataset.workspaceStaleWrite === '1');
+            clearStaleFlags();
+        }, 120);
+    } else {
+        try {
+            const url = new URL(window.location.href);
+            if (url.searchParams.has('stale') || url.searchParams.has('stale_write')) {
+                clearStaleFlags();
+            }
+        } catch (e) {
+            // ignore
+        }
     }
+    labelDialogs();
+    document.addEventListener('livewire:initialized', () => window.setTimeout(labelDialogs, 80));
 
     // ----- §9 retry after failed switch -----
     window.addEventListener('workspace-retry', () => {
@@ -357,8 +580,12 @@
         retryForm.submit();
     });
 
-    // Livewire morphs swap modal fields; resnapshot untouched forms lazily.
-    document.addEventListener('livewire:initialized', snapshotAll);
-    window.setTimeout(snapshotAll, 200);
-    window.setTimeout(snapshotAll, 900);
+    // Baseline page forms once hydration finished; re-arm forms when modal
+    // dialogs open through Livewire responses (handled by modal-show above).
+    baselinePageForms();
+    document.addEventListener('livewire:initialized', () => {
+        window.setTimeout(baselinePageForms, 120);
+        window.setTimeout(armOpenModalForms, 350);
+    });
+    window.setTimeout(baselinePageForms, 500);
 })();

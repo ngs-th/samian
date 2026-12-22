@@ -40,12 +40,10 @@ trait ShellLayoutData
             }
 
             if ((string) $request->query('stale', '') === '1') {
-                $stale = true;
+                $flashLabel = trim((string) $request->session()->get('workspace_stale_old_label', ''));
+                $staleOldLabel = $flashLabel !== '' ? $flashLabel : $tenant->badgeLabel();
                 $staleWrite = (string) $request->query('stale_write', '') === '1';
-                $staleOldLabel = (string) $request->session()->get('workspace_stale_old_label', '');
-                if ($staleOldLabel === '') {
-                    $staleOldLabel = $tenant->badgeLabel();
-                }
+                $stale = true;
             }
         }
 

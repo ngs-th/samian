@@ -25,6 +25,7 @@ final class WorkspaceSwitchService
         private readonly TenantDatabaseProvisioner $provisioner,
         private readonly TenantLedger $ledger,
         private readonly WorkspaceActivator $activator,
+        private readonly TenantProvisioning $provisioning,
     ) {}
 
     /**
@@ -39,7 +40,13 @@ final class WorkspaceSwitchService
         }
 
         try {
-            $verified = $this->provisioner->resolveFor($target, $ownerId);
+            // A registry row still being provisioned (db_path null) waits on
+            // the per-(owner,type) lock instead of failing with
+            // TENANT_DATABASE_MISSING; an already-provisioned workspace whose
+            // files vanished stays fail-closed inside resolveFor().
+            $verified = $target->dbPath === null && $target->status !== 'exported'
+                ? $this->provisioning->recover($target, $ownerId)
+                : $this->provisioner->resolveFor($target, $ownerId);
         } catch (Throwable) {
             throw new WorkspaceSwitchFailed;
         }

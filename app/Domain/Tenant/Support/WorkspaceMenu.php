@@ -63,6 +63,7 @@ final class WorkspaceMenu
             }
 
             $title = $verified->badgeLabel();
+            $available = $ready && $verified->status !== 'exported';
 
             $destinations[] = [
                 'id' => $tenant->id,
@@ -72,7 +73,8 @@ final class WorkspaceMenu
                 'name' => $verified->name,
                 'icon' => $verified->icon(),
                 'note' => $note,
-                'ready' => $ready && $verified->status !== 'exported',
+                'ready' => $available,
+                'unavailable_note' => $available ? null : ($verified->status === 'exported' ? 'ส่งออกแล้ว' : 'เปิดบัญชีนี้ไม่ได้'),
                 'switch_label' => 'สลับไป '.$title,
             ];
         }
@@ -85,8 +87,8 @@ final class WorkspaceMenu
             'destinations' => $destinations,
             'missing_type' => $missing,
             'add_label' => match ($missing) {
-                'company' => '+ เพิ่มบัญชีบริษัท',
-                'personal' => '+ เพิ่มบัญชีส่วนตัว',
+                'company' => 'เพิ่มบัญชีบริษัท',
+                'personal' => 'เพิ่มบัญชีส่วนตัว',
                 default => null,
             },
             'add_title' => match ($missing) {
