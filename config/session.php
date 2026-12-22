@@ -55,4 +55,23 @@ return [
 
     'partitioned' => false,
 
+    /*
+    |----------------------------------------------------------------------
+    | Per-session request serialization (ADR-0002, E01-REQ-27)
+    |----------------------------------------------------------------------
+    |
+    | Switching workspaces and financial writes in the same session are
+    | serialized: a second concurrent request from the same session waits
+    | for the active one to finish (cache lock on the central connection).
+    |
+    */
+
+    'block' => env('SESSION_BLOCK', true),
+
+    'block_store' => env('SESSION_BLOCK_STORE', 'database'),
+
+    'block_lock_seconds' => 15,
+
+    'block_wait_seconds' => 10,
+
 ];

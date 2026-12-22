@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\TenantExportDownloadController;
+use App\Http\Controllers\WorkspaceSwitchController;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Onboarding\Wizard;
@@ -21,6 +22,7 @@ Route::post('/logout', LogoutController::class)
     ->name('logout');
 
 Route::middleware('auth')->prefix('t/{tenant}')->group(function (): void {
+    Route::post('switch', WorkspaceSwitchController::class)->name('tenant.switch');
     Route::livewire('onboarding', Wizard::class)->name('tenant.onboarding');
     Route::livewire('overview', TenantPage::class)->defaults('page', 'overview')->name('tenant.overview');
     Route::livewire('inbox', TenantPage::class)->defaults('page', 'inbox')->name('tenant.inbox');

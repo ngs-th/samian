@@ -74,6 +74,7 @@ final class Register extends Component
         Auth::login($user);
         session()->put('tenant_id', $tenant->id);
         session()->put('tenant_owner_id', (int) $user->id);
+        session()->put('tenant_switch_epoch', 0);
 
         $this->redirectRoute('tenant.onboarding', ['tenant' => $tenant->id]);
     }

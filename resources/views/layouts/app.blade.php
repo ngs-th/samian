@@ -9,7 +9,21 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @fluxAppearance
 </head>
-<body class="min-h-screen bg-[#f9fafb] font-sans text-[15px] leading-[1.65] text-[#1f2937] antialiased dark:bg-[#0f0f0f] dark:text-[#cccccc]">
+<body
+    class="min-h-screen bg-[#f9fafb] font-sans text-[15px] leading-[1.65] text-[#1f2937] antialiased dark:bg-[#0f0f0f] dark:text-[#cccccc]"
+    data-workspace-current="{{ $tenant->badgeLabel() }}"
+    data-workspace-current-id="{{ $tenant->id }}"
+    data-workspace-current-name="{{ $tenant->name }}"
+    data-workspace-current-type="{{ $tenant->typeLabel() }}"
+    data-workspace-active="1"
+    data-workspace-target="{{ $workspaceRetryTarget ?? '' }}"
+    data-workspace-retry-label="{{ $workspaceRetryLabel ?? '' }}"
+    data-workspace-switch-error="{{ $workspaceSwitchError ?? '' }}"
+    data-workspace-switched="{{ $workspaceToast ?? '' }}"
+    data-workspace-stale-on-load="{{ ! empty($workspaceStaleOnLoad) ? '1' : '0' }}"
+    data-workspace-stale-write="{{ ! empty($workspaceStaleWrite) ? '1' : '0' }}"
+    data-workspace-stale-old-label="{{ $workspaceStaleOldLabel ?? $tenant->badgeLabel() }}"
+>
     <flux:link href="#main-content" variant="ghost" :accent="false" class="sr-only focus:not-sr-only focus:fixed! focus:start-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-[#141414] focus:px-4 focus:py-2 focus:text-[#cccccc]!">
         ข้ามไปเนื้อหาหลัก
     </flux:link>
@@ -22,27 +36,8 @@
             <flux:sidebar.collapse class="md:hidden" />
         </flux:sidebar.header>
 
-        <flux:dropdown position="bottom" align="start" class="w-full">
-            <flux:sidebar.profile :name="auth()->user()->name ?? ''" :initials="mb_strtoupper(mb_substr(auth()->user()->name ?? 'ผ', 0, 1))" :chevron="true" />
-            <flux:menu>
-                <flux:menu.heading>คุณอยู่ในบัญชี {{ $tenant->badgeLabel() }}</flux:menu.heading>
-                <flux:menu.separator />
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <flux:menu.item as="button" type="submit" icon="arrow-right-start-on-rectangle" class="w-full">
-                        ออกจากระบบเพื่อเข้าอีกบัญชี
-                    </flux:menu.item>
-                </form>
-            </flux:menu>
-        </flux:dropdown>
-
-        <div class="px-3 pb-1">
-            <flux:badge variant="outline" size="sm" icon="{{ $tenant->icon() }}" class="max-w-full border-[#e5e2dd] dark:border-[#333333]">
-                <span class="inline-flex min-w-0 items-center gap-1.5" data-testid="tenant-badge" data-tenant-id="{{ $tenant->id }}">
-                    <span class="inline-block size-2 shrink-0 rounded-full" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></span>
-                    <span class="truncate" data-testid="tenant-badge-label">{{ $tenant->badgeLabel() }}</span>
-                </span>
-            </flux:badge>
+        <div class="px-3 pb-3">
+            <livewire:shell.workspace-switcher view="desktop" :key="'ws-desktop-'.$tenant->id" />
         </div>
 
         <flux:sidebar.nav aria-label="เมนูหลัก">
@@ -65,32 +60,102 @@
 
         <flux:sidebar.spacer />
 
-        <flux:sidebar.nav aria-label="บัญชีและธีม">
-            <flux:sidebar.item icon="moon" x-data="" x-on:click="$flux.dark = ! $flux.dark" class="cursor-pointer" role="button" x-bind:aria-pressed="$flux.dark ? 'true' : 'false'">
-                <span x-text="$flux.dark ? 'โหมดสว่าง' : 'โหมดมืด'">โหมดมืด</span>
-            </flux:sidebar.item>
+        <flux:sidebar.nav aria-label="ออกจากระบบ">
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
-                <flux:sidebar.item icon="arrow-right-start-on-rectangle" as="button" type="submit" class="w-full text-start">
+                <flux:sidebar.item icon="arrow-right-start-on-rectangle" as="button" type="submit" class="w-full text-start min-h-[44px]">
                     ออกจากระบบ
                 </flux:sidebar.item>
             </form>
         </flux:sidebar.nav>
     </flux:sidebar>
 
-    <flux:header class="sticky top-[3px] z-20 gap-2 border-b border-[#e5e2dd] bg-white px-4 md:hidden dark:border-[#262626] dark:bg-[#141414]">
+    <flux:header class="sticky top-[3px] z-20 gap-2 border-b border-[#e5e2dd] bg-white px-3 md:hidden dark:border-[#262626] dark:bg-[#141414]">
         <flux:sidebar.toggle icon="bars-3" class="md:hidden" />
         <flux:brand href="{{ route('tenant.'.($currentPage ?? 'overview'), ['tenant' => $tenant->id]) }}" name="เสมียน" class="me-0 font-semibold" />
         <flux:spacer />
-        <flux:badge variant="outline" size="sm" icon="{{ $tenant->icon() }}" class="border-[#e5e2dd] dark:border-[#333333]">
-            <span class="inline-flex items-center gap-1.5" data-testid="tenant-badge-mobile">
-                <span class="inline-block size-2 rounded-full" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></span>
-                <span>{{ $tenant->typeLabel() }}</span>
+        <flux:button
+            variant="outline"
+            class="h-11 min-w-0 max-w-[52vw] border-[#e5e2dd] bg-white px-2.5 text-sm dark:border-[#333333] dark:bg-[#141414] sm:max-w-xs"
+            aria-label="บัญชีที่ใช้อยู่ {{ $tenant->badgeLabel() }} เปิดเมนูสลับบัญชี"
+            x-data
+            x-on:click="$flux.modal('ws-mobile').show()"
+            data-testid="ws-mobile-trigger"
+        >
+            <span class="flex min-w-0 items-center gap-1.5">
+                <span class="inline-block size-2 shrink-0 rounded-full" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></span>
+                <span class="shrink-0 font-medium" data-testid="ws-mobile-type">{{ $tenant->typeLabel() }} ·</span>
+                <span class="min-w-0 truncate" data-testid="ws-mobile-name">{{ $tenant->name }}</span>
+                <flux:icon name="chevron-down" variant="micro" class="size-3 shrink-0" />
             </span>
-        </flux:badge>
+        </flux:button>
     </flux:header>
 
+    <flux:modal name="ws-mobile" variant="flyout" position="bottom" class="w-full p-5 dark:bg-[#141414]! dark:border-t-[#262626]!" data-testid="ws-mobile-sheet">
+        <div class="flex flex-col gap-4 pb-2">
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <flux:heading size="lg" level="2" autofocus tabindex="-1" data-testid="ws-mobile-sheet-title">สลับบัญชี</flux:heading>
+                    <flux:text size="sm" class="mt-1">กำลังใช้ {{ $tenant->badgeLabel() }}</flux:text>
+                </div>
+                <flux:modal.close>
+                    <flux:button variant="ghost" icon="x-mark" aria-label="ปิด" class="size-11 shrink-0" data-testid="ws-mobile-sheet-close" />
+                </flux:modal.close>
+            </div>
+
+            <livewire:shell.workspace-switcher view="mobile-actions" :key="'ws-mobile-actions-'.$tenant->id" />
+        </div>
+    </flux:modal>
+
+    <livewire:shell.workspace-panel
+        :missing-type="$workspaceMissingType ?? ''"
+        :source-badge="$tenant->badgeLabel()"
+        :key="'ws-add-'.$tenant->id"
+    />
+
+    <flux:modal name="ws-unsaved" class="w-full max-w-md" data-testid="ws-unsaved-modal">
+        <div class="flex flex-col gap-4">
+            <flux:heading size="lg" level="2" autofocus tabindex="-1" data-testid="ws-unsaved-title">มีข้อมูลที่ยังไม่บันทึก</flux:heading>
+            <flux:text data-testid="ws-unsaved-body">ข้อมูลที่กรอกใน {{ $tenant->badgeLabel() }} จะหายไปเมื่อสลับไป <span data-testid="ws-unsaved-target"></span></flux:text>
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button type="button" variant="primary" data-testid="ws-unsaved-stay">อยู่ต่อ</flux:button>
+                </flux:modal.close>
+                <flux:button type="button" variant="danger" data-testid="ws-unsaved-discard" x-on:click="window.samianDiscardAndSwitch && window.samianDiscardAndSwitch()">ทิ้งแล้วสลับ</flux:button>
+            </div>
+        </div>
+    </flux:modal>
+
+    <flux:modal name="ws-stale" class="w-full max-w-lg border-t-4 border-t-[#7a6420] dark:border-t-[#aa9a6a]" data-testid="ws-stale-modal">
+        <div class="flex flex-col gap-4">
+            <flux:heading size="lg" level="2" autofocus tabindex="-1" data-testid="ws-stale-title">แท็บนี้ใช้บันทึกต่อไม่ได้</flux:heading>
+            <flux:text data-testid="ws-stale-body">
+                แท็บนี้เปิดบัญชี <span data-testid="ws-stale-old-label">{{ $workspaceStaleOldLabel ?? $tenant->badgeLabel() }}</span> ค้างไว้ แต่คุณสลับบัญชีไปแล้ว<span data-testid="ws-stale-unsaved-sentence" hidden> รายการนี้ยังไม่ถูกบันทึก</span>
+            </flux:text>
+            <div class="flex flex-wrap justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button type="button" variant="ghost" data-testid="ws-stale-close">ปิดเพื่อคัดลอกข้อมูล</flux:button>
+                </flux:modal.close>
+                <flux:button variant="primary" :href="route('home')" data-testid="ws-stale-goto-active">ไปบัญชีที่ใช้อยู่</flux:button>
+            </div>
+        </div>
+    </flux:modal>
+
     <flux:main id="main-content" class="max-w-full pb-24 md:max-w-[1200px] md:pb-10">
+        @if ($workspaceToast !== null)
+            <div class="sr-only" role="status" aria-live="polite" data-testid="workspace-switched-toast">{{ $workspaceToast }}</div>
+        @endif
+
+        @if ($workspaceSwitchError !== null)
+            <div data-testid="workspace-switch-error">
+                <flux:callout variant="danger" icon="exclamation-triangle" class="mb-6 [--callout-heading:var(--color-red-700)]! [--callout-text:var(--color-red-700)]! dark:[--callout-heading:var(--color-red-300)]! dark:[--callout-text:var(--color-red-300)]!" heading="{{ $workspaceSwitchError }}">
+                    <div class="mt-2">
+                        <flux:button size="sm" variant="outline" icon="arrow-path" x-data x-on:click="$dispatch('workspace-retry')" data-testid="workspace-switch-retry">ลองอีกครั้ง</flux:button>
+                    </div>
+                </flux:callout>
+            </div>
+        @endif
+
         @if ($tenant->isSuspended())
             <flux:callout variant="warning" icon="exclamation-triangle" heading="บัญชีนี้ถูกพักการใช้งานชั่วคราว" class="mb-6 [--callout-heading:var(--color-amber-900)]! [--callout-text:var(--color-amber-900)]! dark:[--callout-heading:var(--color-amber-200)]! dark:[--callout-text:var(--color-amber-200)]!" data-testid="suspended-banner">
                 <flux:text>บัญชี {{ $tenant->badgeLabel() }} อยู่ระหว่างพักการใช้งาน แก้ไขรายการไม่ได้ แต่ส่งออกข้อมูลได้ตามปกติ</flux:text>

@@ -6,6 +6,7 @@ use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\TenantContext;
 use App\Domain\Tenant\Tenant;
+use App\Livewire\Concerns\ShellLayoutData;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -13,6 +14,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class TenantPage extends Component
 {
+    use ShellLayoutData;
+
     #[Locked]
     public string $page = 'overview';
 
@@ -54,11 +57,11 @@ final class TenantPage extends Component
             'tenant' => $tenant,
             'pageKey' => $this->page,
             'meta' => $meta,
-        ])->layout('layouts.app', [
+        ])->layout('layouts.app', array_merge([
             'title' => $tenant->titlePrefix().' '.$meta['title'].' · เสมียน',
             'tenant' => $tenant,
             'currentPage' => $this->page,
             'meta' => $meta,
-        ]);
+        ], $this->shellLayoutData($tenant)));
     }
 }

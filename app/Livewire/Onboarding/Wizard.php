@@ -6,6 +6,8 @@ use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Support\TenantContext;
+use App\Domain\Tenant\Tenant;
+use App\Livewire\Concerns\ShellLayoutData;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -18,6 +20,8 @@ use Livewire\Component;
  */
 final class Wizard extends Component
 {
+    use ShellLayoutData;
+
     #[Locked]
     public int $step = 1;
 
@@ -57,6 +61,12 @@ final class Wizard extends Component
         $this->account_type = $tenant->type;
         $this->tenant_name = $tenant->name;
         $this->account_name = '';
+
+        // A freshly provisioned workspace already knows its type and name, so
+        // W-25 lands directly on step 2 of 3 (ADR-0002, ux §7).
+        if ((int) request()->query('step', 1) === 2 && ! $tenant->isSuspended()) {
+            $this->step = 2;
+        }
     }
 
     public function nextFromType(TenantLedger $ledger, TenantRegistry $registry): void
@@ -93,6 +103,7 @@ final class Wizard extends Component
 
         if ($name !== $tenant->name) {
             $registry->rename($tenant->id, $name);
+            $this->tenant_name = $name;
         }
 
         $this->step = 2;
@@ -143,12 +154,16 @@ final class Wizard extends Component
     {
         $tenant = app(TenantContext::class)->current();
 
+        if (! $tenant instanceof Tenant) {
+            abort(404, 'ไม่พบหน้านี้ในบัญชีนี้');
+        }
+
         return view('livewire.onboarding.wizard', [
             'tenant' => $tenant,
-        ])->layout('layouts.app', [
+        ])->layout('layouts.app', array_merge([
             'title' => $tenant->titlePrefix().' ตั้งต้นบัญชี · เสมียน',
             'tenant' => $tenant,
             'currentPage' => 'onboarding',
-        ]);
+        ], $this->shellLayoutData($tenant)));
     }
 }

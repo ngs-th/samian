@@ -14,6 +14,7 @@ use App\Domain\Ledger\Satang;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\TenantContext;
 use App\Domain\Tenant\Tenant;
+use App\Livewire\Concerns\StaleGuard;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Url;
@@ -27,6 +28,8 @@ use Livewire\Component;
  */
 final class Transactions extends Component
 {
+    use StaleGuard;
+
     #[Url(except: '')]
     public string $q = '';
 

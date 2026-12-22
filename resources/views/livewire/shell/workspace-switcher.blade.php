@@ -1,0 +1,88 @@
+@php
+    $currentBadge = $tenant instanceof \App\Domain\Tenant\Tenant ? $tenant->badgeLabel() : '';
+    $isPersonal = $tenant instanceof \App\Domain\Tenant\Tenant && $tenant->isPersonal();
+@endphp
+
+@if ($view === 'desktop')
+    <flux:dropdown position="bottom" align="start" class="w-full" data-testid="ws-desktop-dropdown">
+        <flux:button
+            variant="outline"
+            class="h-11 w-full justify-between border-[#e5e2dd] bg-white px-3 font-normal dark:border-[#333333] dark:bg-[#141414]"
+            aria-label="บัญชีที่ใช้อยู่ {{ $currentBadge }} เปิดเมนูสลับบัญชี"
+            data-testid="ws-desktop-trigger"
+        >
+            <span class="flex min-w-0 items-center gap-2">
+                <span class="inline-block size-2 shrink-0 rounded-full" style="background-color: {{ $tenant?->accentColor() }}" aria-hidden="true"></span>
+                <span class="min-w-0 truncate font-medium">{{ $currentBadge }}</span>
+            </span>
+        </flux:button>
+
+        <flux:menu class="w-[calc(100vw-2rem)] max-w-sm">
+            <flux:menu.heading>กำลังใช้ {{ $currentBadge }}</flux:menu.heading>
+            <flux:menu.separator />
+
+            @foreach ($destinations as $dest)
+                @if ($dest['ready'])
+                    <form method="POST" action="{{ route('tenant.switch', ['tenant' => $tenant->id]) }}" data-ws-switch-form data-target="{{ $dest['id'] }}">
+                        @csrf
+                        <input type="hidden" name="target" value="{{ $dest['id'] }}">
+                        <flux:menu.item as="button" type="submit" icon="{{ $dest['icon'] }}" class="min-h-[44px] w-full" data-testid="ws-switch-item" data-target-id="{{ $dest['id'] }}" aria-label="{{ $dest['switch_label'] }}">
+                            <span class="flex min-w-0 flex-col items-start text-start">
+                                <span class="whitespace-normal break-words">{{ $dest['switch_label'] }}</span>
+                                @if ($dest['note'])
+                                    <span class="text-xs text-[#6b7280] dark:text-[#9ca3af]">{{ $dest['note'] }}</span>
+                                @endif
+                            </span>
+                        </flux:menu.item>
+                    </form>
+                @else
+                    <flux:menu.heading class="py-2 font-normal!">
+                        <span class="whitespace-normal break-words">{{ $dest['switch_label'] }}</span>
+                    </flux:menu.heading>
+                @endif
+            @endforeach
+
+            @if ($addLabel)
+                <flux:menu.item as="button" type="button" icon="plus" class="min-h-[44px] w-full" x-on:click="$flux.modal('ws-add').show()" data-testid="ws-add-open-desktop">
+                    {{ $addLabel }}
+                </flux:menu.item>
+            @endif
+
+            <flux:menu.separator />
+
+            <flux:menu.heading><span class="break-all text-[#5c5c5c] dark:text-[#cccccc]" data-testid="ws-desktop-email">{{ $email }}</span></flux:menu.heading>
+            <flux:menu.item as="button" type="button" icon="moon" x-on:click="$flux.dark = ! $flux.dark" class="min-h-[44px] w-full" data-testid="ws-theme-toggle">
+                <span x-text="$flux.dark ? 'โหมดสว่าง' : 'โหมดมืด'">โหมดมืด</span>
+            </flux:menu.item>
+        </flux:menu>
+    </flux:dropdown>
+@elseif ($view === 'mobile-actions')
+    <div class="flex flex-col gap-2">
+        @foreach ($destinations as $dest)
+            @if ($dest['ready'])
+                <form method="POST" action="{{ route('tenant.switch', ['tenant' => $tenant->id]) }}" data-ws-switch-form data-target="{{ $dest['id'] }}">
+                    @csrf
+                    <input type="hidden" name="target" value="{{ $dest['id'] }}">
+                    <flux:button as="button" type="submit" variant="outline" icon="{{ $dest['icon'] }}" class="min-h-[44px] w-full justify-start py-2 text-start" data-testid="ws-switch-item" data-target-id="{{ $dest['id'] }}" aria-label="{{ $dest['switch_label'] }}">
+                        <span class="flex min-w-0 flex-col items-start text-start">
+                            <span class="whitespace-normal break-words">{{ $dest['switch_label'] }}</span>
+                            @if ($dest['note'])
+                                <span class="text-xs text-[#6b7280] dark:text-[#9ca3af]">{{ $dest['note'] }}</span>
+                            @endif
+                        </span>
+                    </flux:button>
+                </form>
+            @else
+                <div class="flex min-h-[44px] w-full items-start gap-2 rounded-lg border border-dashed border-[#e5e2dd] px-3 py-2 text-sm dark:border-[#262626]" data-testid="ws-destination-unavailable">
+                    <span class="min-w-0 break-words">{{ $dest['switch_label'] }}</span>
+                </div>
+            @endif
+        @endforeach
+
+        @if ($addLabel)
+            <flux:button as="button" type="button" variant="outline" icon="plus" class="min-h-[44px] w-full justify-start" x-on:click="$flux.modal('ws-mobile').close(); $flux.modal('ws-add').show()" data-testid="ws-add-open-mobile">
+                {{ $addLabel }}
+            </flux:button>
+        @endif
+    </div>
+@endif

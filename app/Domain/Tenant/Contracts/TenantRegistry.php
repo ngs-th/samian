@@ -28,4 +28,6 @@ interface TenantRegistry
      * @return list<Tenant>
      */
     public function forOwner(int $ownerId): array;
+
+    public function findByOwnerAndType(int $ownerId, string $type): ?Tenant;
 }

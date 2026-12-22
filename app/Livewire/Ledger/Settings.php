@@ -5,6 +5,7 @@ namespace App\Livewire\Ledger;
 use App\Domain\Export\TenantExport;
 use App\Domain\Tenant\Support\TenantContext;
 use App\Domain\Tenant\Tenant;
+use App\Livewire\Concerns\StaleGuard;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
@@ -16,6 +17,8 @@ use Throwable;
  */
 final class Settings extends Component
 {
+    use StaleGuard;
+
     public ?string $exportError = null;
 
     public ?string $pendingReference = null;

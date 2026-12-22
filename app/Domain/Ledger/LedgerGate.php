@@ -33,7 +33,7 @@ final class LedgerGate
     /**
      * @return array{gate: string, gate_id: string, expires_at: string, ttl_seconds: int}
      */
-    public function issue(Tenant $tenant, int $actorId, string $scope, string $payloadHash, ?int $ttlSeconds = null, string $purpose = self::PURPOSE_WRITE): array
+    public function issue(Tenant $tenant, int $actorId, string $scope, string $payloadHash, ?int $ttlSeconds = null, string $purpose = self::PURPOSE_WRITE, ?int $tenantSwitchEpoch = null): array
     {
         if ($tenant->dbPath === null) {
             throw new LedgerRejectedException('TENANT_UNAVAILABLE', 'ไม่พบบัญชีนี้ในเซสชัน');
@@ -66,6 +66,7 @@ final class LedgerGate
             'payload_hash' => $payloadHash,
             'issued_at' => $issuedAt,
             'expires_at' => $expiresAt,
+            'tenant_switch_epoch' => $tenantSwitchEpoch ?? LedgerContext::epoch(),
         ];
 
         $encoded = self::encode($payload);
@@ -149,6 +150,14 @@ final class LedgerGate
 
         if (! hash_equals($tenant->id, $payload['tenant_id']) || $payload['actor_id'] !== $actorId || $payload['purpose'] !== $purpose) {
             throw new LedgerRejectedException('GATE_INVALID', 'คำขอยืนยันไม่ถูกต้องหรือถูกแก้ไข');
+        }
+
+        if (! is_int($payload['tenant_switch_epoch'] ?? null)) {
+            throw new LedgerRejectedException('GATE_MALFORMED', 'คำขอยืนยันไม่ถูกต้อง');
+        }
+
+        if ($payload['tenant_switch_epoch'] !== LedgerContext::epoch()) {
+            throw new LedgerRejectedException('WORKSPACE_STALE_EPOCH', 'แท็บนี้ใช้บันทึกต่อไม่ได้');
         }
 
         if (preg_match('/^[a-f0-9]{64}$/', $payload['payload_hash']) !== 1) {

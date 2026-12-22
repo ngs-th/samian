@@ -115,6 +115,17 @@ final class ElixirTenantRegistry implements TenantRegistry
             ->all();
     }
 
+    public function findByOwnerAndType(int $ownerId, string $type): ?Tenant
+    {
+        $row = DB::connection('central')->table('tenants')
+            ->where('owner_id', $ownerId)
+            ->where('type', $type)
+            ->orderBy('created_at')
+            ->first();
+
+        return $row ? $this->hydrate($row) : null;
+    }
+
     private function hydrate(object $row): Tenant
     {
         return new Tenant(

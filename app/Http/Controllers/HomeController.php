@@ -20,24 +20,39 @@ final class HomeController extends Controller
         }
 
         $ownerId = (int) auth()->id();
-        $tenant = $registry->forOwner($ownerId)[0] ?? null;
+        $sessionTenantId = $request->session()->get('tenant_id');
+        $tenant = null;
 
-        if (! $tenant) {
-            throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
+        // Honor the verified active session tenant_id instead of blindly
+        // picking the owner's first tenant row (ADR-0002, E01-REQ-27).
+        if (is_string($sessionTenantId) && $sessionTenantId !== '') {
+            $tenant = $registry->find($sessionTenantId);
+
+            if ($tenant === null || $registry->ownerOf($tenant->id) !== $ownerId) {
+                throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
+            }
+        } else {
+            $last = auth()->user()?->last_tenant_id;
+            $tenant = is_string($last) && $last !== '' ? $registry->find($last) : null;
+
+            if ($tenant !== null && $registry->ownerOf($tenant->id) !== $ownerId) {
+                $tenant = null;
+            }
+
+            $tenant ??= $registry->forOwner($ownerId)[0] ?? null;
+
+            if (! $tenant) {
+                throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
+            }
+
+            $request->session()->put('tenant_id', $tenant->id);
+            $request->session()->put('tenant_owner_id', $ownerId);
+            $request->session()->put('tenant_switch_epoch', 0);
         }
 
         try {
             $verified = $provisioner->resolveFor($tenant, $ownerId);
         } catch (InvalidTenantState) {
-            throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
-        }
-
-        $sessionTenantId = $request->session()->get('tenant_id');
-
-        if ($sessionTenantId === null) {
-            $request->session()->put('tenant_id', $verified->id);
-            $request->session()->put('tenant_owner_id', $ownerId);
-        } elseif (! hash_equals($verified->id, (string) $sessionTenantId)) {
             throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
         }
 
@@ -47,6 +62,15 @@ final class HomeController extends Controller
             throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
         }
 
-        return redirect()->route($onboarded ? 'tenant.overview' : 'tenant.onboarding', ['tenant' => $verified->id]);
+        $params = ['tenant' => $verified->id];
+
+        if ($request->session()->pull('workspace_stale') === true) {
+            $params['stale'] = 1;
+            if ($request->session()->pull('workspace_stale_write') === true) {
+                $params['stale_write'] = 1;
+            }
+        }
+
+        return redirect()->route($onboarded ? 'tenant.overview' : 'tenant.onboarding', $params);
     }
 }

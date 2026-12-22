@@ -68,7 +68,7 @@ final class LedgerWriter
      * @param  array<string, mixed>  $payload
      * @return array{gate: string, gate_id: string, expires_at: string, ttl_seconds: int}
      */
-    public function issueGate(array $payload, int $actorId, string $scope = LedgerGate::SCOPE_WRITER, ?int $ttlSeconds = null): array
+    public function issueGate(array $payload, int $actorId, string $scope = LedgerGate::SCOPE_WRITER, ?int $ttlSeconds = null, ?int $tenantSwitchEpoch = null): array
     {
         $tenant = $this->ledger->tenant();
         $this->ensureWritable($tenant);
@@ -77,7 +77,10 @@ final class LedgerWriter
             throw new LedgerRejectedException('ACTOR_REQUIRED', 'ไม่พบผู้ใช้สำหรับการบันทึกนี้');
         }
 
-        return $this->gate->issue($tenant, $actorId, $scope, self::payloadHash(self::bindPayload($payload, $actorId)), $ttlSeconds);
+        $epoch = $tenantSwitchEpoch ?? LedgerContext::epoch();
+        LedgerContext::assertCurrent($epoch);
+
+        return $this->gate->issue($tenant, $actorId, $scope, self::payloadHash(self::bindPayload($payload, $actorId)), $ttlSeconds, purpose: LedgerGate::PURPOSE_WRITE, tenantSwitchEpoch: $epoch);
     }
 
     /**

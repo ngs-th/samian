@@ -41,7 +41,15 @@ final class Login extends Component
         }
 
         $user = Auth::user();
-        $tenant = $registry->forOwner((int) $user->id)[0] ?? null;
+        $ownerId = (int) $user->id;
+        $last = $user->last_tenant_id;
+        $tenant = is_string($last) && $last !== '' ? $registry->find($last) : null;
+
+        if ($tenant !== null && $registry->ownerOf($tenant->id) !== $ownerId) {
+            $tenant = null;
+        }
+
+        $tenant ??= $registry->forOwner($ownerId)[0] ?? null;
 
         try {
             if (! $tenant) {
@@ -59,7 +67,8 @@ final class Login extends Component
         }
 
         session()->put('tenant_id', $verified->id);
-        session()->put('tenant_owner_id', (int) $user->id);
+        session()->put('tenant_owner_id', $ownerId);
+        session()->put('tenant_switch_epoch', 0);
 
         try {
             $onboarded = $ledger->isOnboarded($verified);

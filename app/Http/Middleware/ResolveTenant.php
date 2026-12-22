@@ -19,6 +19,13 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * equal the session tenant AND belong to the signed-in owner in the central
  * registry before the tenant database may be opened. Any mismatch fails
  * closed as a generic 404.
+ *
+ * E01-REQ-27 stale-tab lock: every Livewire update snapshot carries signed
+ * memo entries (tenant_switch_epoch, tenant_id). If they no longer match the
+ * live session (including after A -> B -> A, where the epoch increased) the
+ * request is rejected with HTTP 409 + X-Workspace-Stale: 1 and zero component
+ * code or database writes run, so the client can show the stale-tab modal
+ * distinct from a generic URL 404.
  */
 final class ResolveTenant
 {
@@ -42,10 +49,25 @@ final class ResolveTenant
             return $next($request);
         }
 
+        if ($isLivewire && ! $this->epochMatchesSession($request)) {
+            $this->context->clear();
+
+            return $this->staleResponse();
+        }
+
         try {
             $tenant = $this->resolve($request, $isLivewire);
         } catch (InvalidTenantState) {
             $this->context->clear();
+
+            if (! $isLivewire && $request->isMethod('POST') && $this->isStaleOwnerWrite($request)) {
+                $oldTenant = $this->registry->find((string) $request->route()?->originalParameter('tenant'));
+                $request->session()->flash('workspace_stale', true);
+                $request->session()->flash('workspace_stale_write', true);
+                $request->session()->flash('workspace_stale_old_label', $oldTenant?->badgeLabel() ?? '');
+
+                return redirect()->to(route('home'));
+            }
 
             throw new NotFoundHttpException(message: 'ไม่พบหน้านี้ในบัญชีนี้');
         }
@@ -61,9 +83,79 @@ final class ResolveTenant
         }
     }
 
+    private function staleResponse(): Response
+    {
+        return response()->json([
+            'stale' => true,
+            'message' => 'แท็บนี้ใช้บันทึกต่อไม่ได้',
+        ], 409, ['X-Workspace-Stale' => '1']);
+    }
+
+    private function epochMatchesSession(Request $request): bool
+    {
+        $components = $request->input('components');
+
+        if (! is_array($components) || $components === []) {
+            return true;
+        }
+
+        $sessionEpoch = $request->session()->get('tenant_switch_epoch', 0);
+        $sessionEpoch = is_int($sessionEpoch) && $sessionEpoch >= 0 ? $sessionEpoch : 0;
+        $sessionTenant = $request->session()->get('tenant_id');
+        $sessionOwner = $request->session()->get('tenant_owner_id');
+        $ownerId = (int) auth()->id();
+
+        if (! is_string($sessionTenant) || $sessionTenant === '' || ! is_int($sessionOwner) || $sessionOwner !== $ownerId) {
+            return false;
+        }
+
+        foreach ($components as $component) {
+            if (! is_array($component) || ! is_string($component['snapshot'] ?? null)) {
+                return false;
+            }
+
+            $snapshot = json_decode($component['snapshot'], true);
+            $memo = is_array($snapshot) ? ($snapshot['memo'] ?? null) : null;
+
+            if (! is_array($memo)) {
+                return false;
+            }
+
+            $epoch = $memo['tenant_switch_epoch'] ?? null;
+            $tenantId = $memo['tenant_id'] ?? null;
+
+            if (! is_int($epoch) || $epoch !== $sessionEpoch) {
+                return false;
+            }
+
+            if (! is_string($tenantId) || ! hash_equals($sessionTenant, $tenantId)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private function isTenantRoute(Request $request): bool
     {
         return str_starts_with((string) $request->route()?->getName(), 'tenant.');
+    }
+
+    private function isStaleOwnerWrite(Request $request): bool
+    {
+        $urlTenant = $request->route()?->originalParameter('tenant');
+        $ownerId = $request->session()->get('tenant_owner_id');
+
+        if (! is_string($urlTenant) || ! Str::isUuid($urlTenant) || ! is_int($ownerId) || $ownerId !== (int) auth()->id()) {
+            return false;
+        }
+
+        $activeTenant = $request->session()->get('tenant_id');
+        if (! is_string($activeTenant) || $activeTenant === '' || hash_equals($activeTenant, $urlTenant)) {
+            return false;
+        }
+
+        return $this->registry->ownerOf($urlTenant) === $ownerId;
     }
 
     private function resolve(Request $request, bool $isLivewire): Tenant

@@ -8,6 +8,7 @@ use App\Domain\Ledger\FinancialAccount;
 use App\Domain\Ledger\Satang;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\TenantContext;
+use App\Livewire\Concerns\StaleGuard;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
@@ -19,6 +20,8 @@ use Livewire\Component;
  */
 final class Accounts extends Component
 {
+    use StaleGuard;
+
     public string $name = '';
 
     public string $type = 'bank';

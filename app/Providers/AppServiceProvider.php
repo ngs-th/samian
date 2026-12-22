@@ -17,9 +17,14 @@ use App\Domain\Tenant\Support\ElixirTenantRegistry;
 use App\Domain\Tenant\Support\ManifestTenantDatabaseProvisioner;
 use App\Domain\Tenant\Support\TenantContext;
 use App\Domain\Tenant\Support\TenantProvisioning;
+use App\Domain\Tenant\Support\WorkspaceActivator;
+use App\Domain\Tenant\Support\WorkspaceMenu;
+use App\Domain\Tenant\Support\WorkspaceSwitchService;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
+use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -29,6 +34,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(TenantRegistry::class, ElixirTenantRegistry::class);
         $this->app->bind(TenantDatabaseProvisioner::class, ManifestTenantDatabaseProvisioner::class);
         $this->app->bind(TenantProvisioning::class);
+        $this->app->bind(WorkspaceActivator::class);
+        $this->app->bind(WorkspaceMenu::class);
+        $this->app->bind(WorkspaceSwitchService::class);
         $this->app->bind(LedgerDatabase::class);
         $this->app->bind(TenantLedger::class);
         $this->app->bind(AllocationLedger::class);
@@ -49,6 +57,34 @@ class AppServiceProvider extends ServiceProvider
             return is_string($sessionTenant) && Str::isUuid($sessionTenant) && $ownerId > 0
                 ? route('tenant.overview', ['tenant' => $sessionTenant])
                 : route('login');
+        });
+
+        $this->stampSnapshotEpoch();
+    }
+
+    /**
+     * Bind every Livewire snapshot to the session's (owner, tenant,
+     * tenant_switch_epoch) in signed memo data so a stale tab can never
+     * pass the checksum-protected epoch check on a later request.
+     */
+    private function stampSnapshotEpoch(): void
+    {
+        Livewire::listen('dehydrate', function ($component, $context): void {
+            if (! app()->bound('request')) {
+                return;
+            }
+
+            $request = request();
+
+            if (! $request instanceof Request || ! $request->hasSession()) {
+                return;
+            }
+
+            $epoch = $request->session()->get('tenant_switch_epoch', 0);
+            $tenantId = $request->session()->get('tenant_id');
+
+            $context->addMemo('tenant_switch_epoch', is_int($epoch) && $epoch >= 0 ? $epoch : 0);
+            $context->addMemo('tenant_id', is_string($tenantId) ? $tenantId : '');
         });
     }
 }
