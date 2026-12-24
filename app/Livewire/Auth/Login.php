@@ -9,9 +9,11 @@ use App\Domain\Tenant\Support\WorkspaceSession;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Support\Timebox;
 use Livewire\Component;
 
 final class Login extends Component
@@ -22,9 +24,6 @@ final class Login extends Component
     private const INVALID_MESSAGE = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
 
     private const CANNOT_OPEN_MESSAGE = 'บัญชีนี้เปิดไม่ได้ในขณะนี้ กรุณาลองใหม่ภายหลัง';
-
-    /** Checked for unknown emails so both paths spend similar time (E01-REQ-35). */
-    private const TIMING_HASH = '$2y$12$qwCZSN.ABiiQ.IjhcUMEo.juUAUll/xPC0ihvyM5G.2166LRFq0D.';
 
     public string $email = '';
 
@@ -173,19 +172,34 @@ final class Login extends Component
     }
 
     /**
-     * Unknown emails skip the attempt, so they still spend one password hash
-     * check. Otherwise the response time would reveal which emails exist.
+     * Known and unknown emails run inside the same minimum duration, and the
+     * unknown branch spends one real password hash check. Otherwise the
+     * response time would reveal which emails exist (E01-REQ-35, INV-5).
      */
     private function credentialsAccepted(): bool
     {
-        $exists = User::query()->where('email', $this->email)->exists();
+        return app(Timebox::class)->call(function (): bool {
+            $exists = User::query()->where('email', $this->email)->exists();
 
-        if (! $exists) {
-            Hash::check($this->password, self::TIMING_HASH);
+            if (! $exists) {
+                Hash::check($this->password, $this->timingHash());
 
-            return false;
-        }
+                return false;
+            }
 
-        return Auth::attempt(['email' => $this->email, 'password' => $this->password]);
+            return Auth::attempt(['email' => $this->email, 'password' => $this->password]);
+        }, (int) config('auth.timebox_duration', 200000));
+    }
+
+    /**
+     * A hash made with the active hasher and cost, so the unknown branch costs
+     * what a real check costs even when BCRYPT_ROUNDS changes. Cached once.
+     */
+    private function timingHash(): string
+    {
+        return Cache::rememberForever(
+            'login:timing-hash:'.config('hashing.driver').':'.config('hashing.bcrypt.rounds'),
+            fn (): string => Hash::make(Str::random(40)),
+        );
     }
 }
