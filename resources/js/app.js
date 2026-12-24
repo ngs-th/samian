@@ -469,15 +469,26 @@
         return allRead;
     };
 
+    // True when every call in the payload is a lazy load of content already on the page.
+    const isLazyLoadPayload = (payload) => {
+        const components = Array.isArray(payload?.components) ? payload.components : [];
+        const calls = components.flatMap((component) => (Array.isArray(component?.calls) ? component.calls : []));
+        return calls.length > 0 && calls.every((call) => String(call?.method || '') === '__lazyLoad');
+    };
+
     if (window.Livewire && typeof window.Livewire.interceptRequest === 'function') {
         window.Livewire.interceptRequest(({ request, onSend, onFinish, onFailure, onError }) => {
             let counted = false;
             let readOnly = true;
+            let lazy = false;
             onSend(() => {
                 try {
-                    readOnly = isReadOnlyPayload(JSON.parse(request.options.body || '{}'));
+                    const payload = JSON.parse(request.options.body || '{}');
+                    readOnly = isReadOnlyPayload(payload);
+                    lazy = isLazyLoadPayload(payload);
                 } catch (e) {
                     readOnly = false;
+                    lazy = false;
                 }
                 if (!readOnly) {
                     counted = true;
@@ -510,6 +521,12 @@
                         // default to the write variant when the server does not say
                     }
                     showStaleModal(wasWrite);
+                    return;
+                }
+                if (lazy && response && response.status >= 500) {
+                    // A failed content load keeps its placeholder. Livewire's error
+                    // dialog would cover the workspace switcher (E01-S9 TEA P2).
+                    preventDefault();
                     return;
                 }
                 if (response && response.status >= 500 && !readOnly) {
