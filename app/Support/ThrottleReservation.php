@@ -3,9 +3,9 @@
 namespace App\Support;
 
 use Illuminate\Contracts\Cache\LockTimeoutException;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
+use Throwable;
 
 /**
  * Counts an attempt before it is checked (E01-REQ-35). Each reservation runs
@@ -28,7 +28,11 @@ final class ThrottleReservation
         try {
             return Cache::lock(self::lockName($key), 5)
                 ->block(5, fn (): int => RateLimiter::hit($key, $decaySeconds));
-        } catch (LockTimeoutException|QueryException) {
+        } catch (Throwable $e) {
+            if (! self::isBusy($e)) {
+                throw $e;
+            }
+
             // A busy database store (SQLite) is refused like a lock timeout: fail closed, never a 500.
             return PHP_INT_MAX;
         }
@@ -37,7 +41,7 @@ final class ThrottleReservation
     /**
      * Gives back one slot taken by reserve(), for a request that did not reach
      * a credential check. A missed release only leaves the counter higher,
-     * which is the safe direction.
+     * which is the safe direction, so a busy store never fails the request.
      */
     public static function release(string $key): void
     {
@@ -49,9 +53,34 @@ final class ThrottleReservation
                     Cache::store(config('cache.limiter'))->decrement($key);
                 }
             });
-        } catch (LockTimeoutException|QueryException) {
-            // Stay counted: the safe direction.
+        } catch (Throwable $e) {
+            // Stay counted: the safe direction. Keep the reason for operators.
+            report($e);
         }
+    }
+
+    /**
+     * True when the error is a busy or locked SQLite store. The driver raises
+     * a raw PDOException from BEGIN IMMEDIATE, and Laravel wraps others in a
+     * QueryException, so the message is checked along the whole chain.
+     */
+    private static function isBusy(Throwable $e): bool
+    {
+        for ($current = $e; $current !== null; $current = $current->getPrevious()) {
+            if ($current instanceof LockTimeoutException) {
+                return true;
+            }
+
+            $message = strtolower($current->getMessage());
+
+            if (str_contains($message, 'database is locked')
+                || str_contains($message, 'database table is locked')
+                || str_contains($message, 'sqlite_busy')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function lockName(string $key): string
