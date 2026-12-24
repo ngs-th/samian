@@ -10,6 +10,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * Counts each request before the route runs (E01-REQ-35). The stock throttle
@@ -30,11 +31,24 @@ final class ReserveRateLimit
         foreach (Arr::wrap($limiter($request)) as $limit) {
             if (ThrottleReservation::reserve($limit->key, $limit->decaySeconds) > $limit->maxAttempts) {
                 throw new ThrottleRequestsException('Too Many Attempts.', null, [
-                    'Retry-After' => max(1, RateLimiter::availableIn($limit->key)),
+                    'Retry-After' => self::retryAfter($limit->key),
                 ]);
             }
         }
 
         return $next($request);
+    }
+
+    /**
+     * Seconds until the limit resets. A busy store cannot answer that read, so
+     * the refusal still goes out as a 429 with a one-second wait, never a 500.
+     */
+    private static function retryAfter(string $key): int
+    {
+        try {
+            return max(1, RateLimiter::availableIn($key));
+        } catch (Throwable) {
+            return 1;
+        }
     }
 }
