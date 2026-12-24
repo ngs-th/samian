@@ -12,7 +12,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Support\Timebox;
 use Livewire\Component;
@@ -80,9 +79,11 @@ final class Login extends Component
             return;
         }
 
-        // A correct password clears the email counter and returns this
-        // request's IP slot, because the limit counts failures only.
-        RateLimiter::clear($emailKey);
+        // A correct password gives back only the slots this request took. The
+        // email counter is shared by case variants (the key is lowercased but
+        // the lookup is not), so clearing it would let one account's success
+        // reset another account's failures (E01-REQ-35). Failures only count.
+        ThrottleReservation::release($emailKey);
         ThrottleReservation::release($ipKey);
 
         // A malformed stored epoch fails closed and is never reset (E01-REQ-34).
