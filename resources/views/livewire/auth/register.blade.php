@@ -4,7 +4,7 @@
             <flux:heading size="lg" level="1">สมัครใช้งาน</flux:heading>
             <flux:text size="sm">หนึ่งอีเมลใช้ได้ทั้งบัญชีส่วนตัวและบริษัท สลับได้ภายหลัง สร้างแล้วเปลี่ยนประเภทของบัญชีนั้นไม่ได้</flux:text>
 
-            <flux:radio.group wire:model="tenant_type" variant="segmented" label="บัญชีนี้ใช้สำหรับ">
+            <flux:radio.group wire:model="tenant_type" variant="segmented" label="บัญชีนี้ใช้สำหรับ" data-wrap-group>
                 <flux:radio value="personal" label="ส่วนตัว (บุคคล)" icon="user" />
                 <flux:radio value="company" label="บริษัท / ฟรีแลนซ์" icon="building-office" />
             </flux:radio.group>

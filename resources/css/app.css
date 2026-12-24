@@ -60,6 +60,12 @@
 [data-flux-sidebar][data-flux-sidebar-on-mobile] [data-flux-sidebar-item] {
     min-height: 44px;
 }
+/* Flux sizes the drawer with rem (w-64), so at 200% text zoom it grows to
+   512px at 360px and pushes the close button and backdrop off screen. Keep
+   48px of backdrop tappable on mobile only (UX round 1, N1). */
+[data-flux-sidebar][data-flux-sidebar-on-mobile] {
+    max-width: calc(100vw - 48px);
+}
 
 /* 360px + 200% text zoom clamp (ux-spec-workspace-switcher §11–§12):
    Flux spacing utilities are rem-based and grow with text zoom, which can
@@ -100,10 +106,13 @@
 /* Flux Free 2 modals ship with [:where(&)]:min-w-xs (20rem) which becomes
    480px/640px at 150%/200% text zoom and pushes the footer buttons off a
    360px screen. Clamp every dialog to the viewport and let its inner content
-   wrap instead of overflowing (E01-REQ-30). */
+   wrap instead of overflowing (E01-REQ-30).
+   Clamp with width, not max-width: a max-width !important would override each
+   modal's own max-w-* class and stretch every modal to the viewport on desktop
+   (UX round 1, B1). max-w-* still caps the width where it is smaller. */
 [data-flux-modal] > dialog {
     min-width: 0 !important;
-    max-width: calc(100vw - 16px) !important;
+    width: calc(100vw - 16px) !important;
     max-height: calc(100vh - 16px);
     overflow-y: auto;
 }
@@ -114,7 +123,7 @@
 }
 [data-flux-modal] > dialog[data-flux-flyout] {
     min-width: 0 !important;
-    max-width: 100vw !important;
+    width: 100% !important;
 }
 [data-flux-modal] > dialog > form,
 [data-flux-modal] > dialog > div {

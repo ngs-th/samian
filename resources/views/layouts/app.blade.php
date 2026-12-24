@@ -95,7 +95,7 @@
         </flux:button>
     </flux:header>
 
-    <flux:modal name="ws-mobile" variant="flyout" position="bottom" :closable="false" class="w-full p-5 dark:bg-[#141414]! dark:border-t-[#262626]!" data-testid="ws-mobile-sheet">
+    <flux:modal name="ws-mobile" variant="flyout" position="bottom" :closable="false" class="w-full max-w-none! p-5 dark:bg-[#141414]! dark:border-t-[#262626]!" data-testid="ws-mobile-sheet">
         <div class="flex flex-col gap-4 pb-2">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">

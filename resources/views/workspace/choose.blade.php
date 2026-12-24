@@ -17,9 +17,12 @@
                         <form method="POST" action="{{ route('workspace.choose.select') }}" data-testid="ws-choose-form-{{ $workspace->type }}">
                             @csrf
                             <input type="hidden" name="target" value="{{ $workspace->id }}">
-                            <button
+                            <flux:button
+                                as="button"
                                 type="submit"
-                                class="flex h-auto min-h-12 w-full min-w-0 items-center justify-between gap-3 whitespace-normal rounded-lg border border-zinc-200 bg-white px-3 py-2 text-start text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50 dark:border-zinc-600 dark:bg-zinc-700 dark:text-white dark:hover:bg-zinc-600/75"
+                                variant="outline"
+                                icon="{{ $workspace->icon() }}"
+                                class="h-auto min-h-12 w-full! min-w-0 justify-start py-2 text-start whitespace-normal! [&>[data-flux-icon]]:mt-1"
                                 data-testid="ws-choose-item"
                                 data-target-id="{{ $workspace->id }}"
                                 data-workspace-type="{{ $workspace->type }}"
@@ -27,11 +30,9 @@
                             >
                                 <span class="flex min-w-0 flex-1 items-center gap-2 text-start">
                                     <span class="inline-block size-2 shrink-0 rounded-full" style="background-color: {{ $workspace->accentColor() }}" aria-hidden="true"></span>
-                                    <flux:icon name="{{ $workspace->icon() }}" variant="outline" class="size-5 shrink-0" aria-hidden="true" />
                                     <span class="min-w-0 break-words font-medium" data-testid="ws-choose-label">{{ $workspace->badgeLabel() }}</span>
                                 </span>
-                                <flux:icon name="chevron-right" variant="micro" class="size-3.5 shrink-0" aria-hidden="true" />
-                            </button>
+                            </flux:button>
                         </form>
                     @endforeach
                 </div>
