@@ -39,9 +39,11 @@ final class WorkspaceActivator
                 $session->save();
             });
         } catch (Throwable $e) {
-            $session->put('tenant_id', $oldTenant);
-            $session->put('tenant_owner_id', $oldOwner);
-            $session->put('tenant_switch_epoch', $oldEpoch);
+            // Restore exactly what was there. A key that was absent is forgotten,
+            // not stored as null: exists() would then read a fresh session as malformed.
+            foreach (['tenant_id' => $oldTenant, 'tenant_owner_id' => $oldOwner, 'tenant_switch_epoch' => $oldEpoch] as $key => $value) {
+                $value === null ? $session->forget($key) : $session->put($key, $value);
+            }
 
             throw $e;
         }

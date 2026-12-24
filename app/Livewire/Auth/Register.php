@@ -78,7 +78,7 @@ final class Register extends Component
         session()->put('tenant_id', $tenant->id);
         session()->put('tenant_owner_id', (int) $user->id);
         // The first epoch of a new session never reuses an earlier value (E01-REQ-34).
-        session()->put('tenant_switch_epoch', WorkspaceSession::nextEpoch(session()));
+        session()->put('tenant_switch_epoch', WorkspaceSession::nextEpoch(request()->session()));
 
         $this->redirectRoute('tenant.onboarding', ['tenant' => $tenant->id]);
     }
