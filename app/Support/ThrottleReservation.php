@@ -27,6 +27,20 @@ use Throwable;
 final class ThrottleReservation
 {
     /**
+     * How long a counter lock lives. It must outlast a stalled store for the
+     * writes inside the lock, or a second writer can read the same counter and a
+     * count is lost (E01-REQ-38). Each statement inside the lock waits at most
+     * the SQLite busy timeout (5 s), so 15 s covers a stall of 4.2 to 4.95 s. A
+     * stall that holds every statement at its full wait could still outlast it.
+     * The cost: if an unlock fails, that key stays refused for up to this many
+     * seconds.
+     */
+    private const LOCK_SECONDS = 15;
+
+    /** How long a request waits for the counter lock before it is refused. */
+    private const LOCK_WAIT_SECONDS = 5;
+
+    /**
      * Takes one slot. The returned slot carries the hit count that includes it
      * and the id of the window it was taken in. A busy store returns a
      * refused slot, so the caller refuses.
@@ -34,8 +48,8 @@ final class ThrottleReservation
     public static function reserve(string $key, int $decaySeconds): ThrottleSlot
     {
         try {
-            return Cache::lock(self::lockName($key), 5)
-                ->block(5, function () use ($key, $decaySeconds): ThrottleSlot {
+            return Cache::lock(self::lockName($key), self::LOCK_SECONDS)
+                ->block(self::LOCK_WAIT_SECONDS, function () use ($key, $decaySeconds): ThrottleSlot {
                     $now = time();
                     $state = self::openWindow($key, $now)
                         ?? ['id' => bin2hex(random_bytes(8)), 'until' => $now + $decaySeconds, 'hits' => 0];
@@ -70,18 +84,19 @@ final class ThrottleReservation
         }
 
         try {
-            Cache::lock(self::lockName($slot->key), 5)->block(5, function () use ($slot): void {
-                // Checked under the same lock as reserve(), so the window cannot change between the check and the write.
-                $now = time();
-                $state = self::openWindow($slot->key, $now);
+            Cache::lock(self::lockName($slot->key), self::LOCK_SECONDS)
+                ->block(self::LOCK_WAIT_SECONDS, function () use ($slot): void {
+                    // Checked under the same lock as reserve(), so the window cannot change between the check and the write.
+                    $now = time();
+                    $state = self::openWindow($slot->key, $now);
 
-                if ($state === null || $state['id'] !== $slot->window || $state['hits'] < 1) {
-                    return;
-                }
+                    if ($state === null || $state['id'] !== $slot->window || $state['hits'] < 1) {
+                        return;
+                    }
 
-                $state['hits']--;
-                self::store()->put(self::counterName($slot->key), $state, max(1, $state['until'] - $now));
-            });
+                    $state['hits']--;
+                    self::store()->put(self::counterName($slot->key), $state, max(1, $state['until'] - $now));
+                });
         } catch (Throwable $e) {
             // Stay counted: the safe direction. Keep the reason for operators.
             report($e);
@@ -97,6 +112,31 @@ final class ThrottleReservation
         $state = self::openWindow($key, $now);
 
         return $state === null ? 0 : max(0, $state['until'] - $now);
+    }
+
+    /**
+     * A plain read with no lock: true when the key's open window already holds
+     * $maxAttempts, so the next attempt would exceed it. Login uses it to refuse
+     * a locked email before the per-IP slot is taken (E01-REQ-39). A busy store
+     * decides nothing and returns false, so the locked reserve() that follows
+     * still has the final say.
+     */
+    public static function alreadyFull(string $key, int $maxAttempts): bool
+    {
+        try {
+            $state = self::openWindow($key, time());
+        } catch (Throwable $e) {
+            if (! self::isBusy($e)) {
+                throw $e;
+            }
+
+            // Decides nothing, but keeps the reason for operators, as release() does.
+            report($e);
+
+            return false;
+        }
+
+        return $state !== null && $state['hits'] >= $maxAttempts;
     }
 
     /**

@@ -49,13 +49,38 @@ final class Login extends Component
         $limits = config('samian.login_throttle');
         $decay = (int) $limits['decay_seconds'];
 
-        // Count before the credential check: each attempt takes its slot on both
-        // counters first, so parallel requests cannot all reach the check
-        // (E01-REQ-35). Known and unknown emails get the same message.
-        $emailSlot = ThrottleReservation::reserve($emailKey, $decay);
+        // Count before the credential check: every request that reaches the
+        // check takes its slot on both counters first, so parallel requests
+        // cannot all reach it (E01-REQ-35). Known and unknown emails get the same
+        // message.
+        //
+        // A locked email takes no IP slot (E01-REQ-39). Once its counter is
+        // already full, refuse on a plain read before the per-IP slot is taken,
+        // so a locked address does not use up the IP limit of other users. A
+        // request that arrives while the counter is still below its limit takes
+        // its IP slot as usual, and a busy read decides nothing; the locked
+        // reservation below still has the final say.
+        if (ThrottleReservation::alreadyFull($emailKey, (int) $limits['per_email_and_ip'])) {
+            $this->addError('email', self::LOCKED_MESSAGE);
+
+            return;
+        }
+
+        // The per-IP slot is taken first (E01-REQ-39). An address already over
+        // its IP limit gets no email counter at all, so random emails from one
+        // address can add at most the per-IP limit of new email rows per window.
         $ipSlot = ThrottleReservation::reserve($ipKey, $decay);
 
-        if ($emailSlot->exceeds((int) $limits['per_email_and_ip']) || $ipSlot->exceeds((int) $limits['per_ip'])) {
+        if ($ipSlot->exceeds((int) $limits['per_ip'])) {
+            ThrottleReservation::release($ipSlot);
+            $this->addError('email', self::LOCKED_MESSAGE);
+
+            return;
+        }
+
+        $emailSlot = ThrottleReservation::reserve($emailKey, $decay);
+
+        if ($emailSlot->exceeds((int) $limits['per_email_and_ip'])) {
             // Refused before any check, so this attempt is not counted. Give back
             // only this request's own slots, and only in the window they were
             // taken in (E01-REQ-35). A slot from a window that has ended stays

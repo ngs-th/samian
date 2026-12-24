@@ -65,6 +65,16 @@ flowchart LR
 
 This repository is the clean public home for the next phase of `samian.app`. Feature implementation is starting with **E01**, and the codebase is being bootstrapped from scratch without importing any private data or unrelated internal projects.
 
+## Running the scheduler
+
+Login and switch counters keep one cache row per counter key, and a new window replaces that row. The `samian:cache-prune-expired` command deletes the rows of keys that have stopped being used, and Laravel's scheduler runs it every minute. A self-hosted install must run the scheduler, or those rows are never removed:
+
+```bash
+* * * * * cd /path/to/samian && php artisan schedule:run >> /dev/null 2>&1
+```
+
+For local development you can run `php artisan schedule:work` instead.
+
 ## Contributing
 
 The project is preparing its contribution guidelines. Until then:
