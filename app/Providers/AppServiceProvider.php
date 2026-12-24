@@ -97,10 +97,11 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
-            $epoch = $request->session()->get('tenant_switch_epoch', 0);
+            $epoch = $request->session()->get('tenant_switch_epoch');
             $tenantId = $request->session()->get('tenant_id');
 
-            $context->addMemo('tenant_switch_epoch', is_int($epoch) && $epoch >= 0 ? $epoch : 0);
+            // -1 marks a session with no valid epoch. ResolveTenant rejects it, so it never matches (E01-REQ-34).
+            $context->addMemo('tenant_switch_epoch', is_int($epoch) && $epoch >= 0 ? $epoch : -1);
             $context->addMemo('tenant_id', is_string($tenantId) ? $tenantId : '');
         });
     }

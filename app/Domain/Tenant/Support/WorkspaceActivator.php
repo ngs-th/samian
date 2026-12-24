@@ -24,7 +24,8 @@ final class WorkspaceActivator
         $oldOwner = $session->get('tenant_owner_id');
         $oldEpoch = $session->get('tenant_switch_epoch');
 
-        $epoch = (is_int($oldEpoch) && $oldEpoch >= 0 ? $oldEpoch : 0) + 1;
+        // The shared helper: advances a valid epoch, never restarts from 0.
+        $epoch = WorkspaceSession::nextEpoch($session);
 
         try {
             $central->transaction(function () use ($central, $session, $ownerId, $target, $epoch): void {

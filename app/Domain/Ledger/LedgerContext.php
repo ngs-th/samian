@@ -29,7 +29,8 @@ final class LedgerContext
 
     public static function assertCurrent(int $boundEpoch): void
     {
-        if ($boundEpoch !== self::epoch()) {
+        // A negative epoch means no valid workspace epoch, so it never passes.
+        if ($boundEpoch < 0 || $boundEpoch !== self::epoch()) {
             throw new LedgerRejectedException('WORKSPACE_STALE_EPOCH', 'แท็บนี้ใช้บันทึกต่อไม่ได้');
         }
     }

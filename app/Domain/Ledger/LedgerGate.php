@@ -51,6 +51,13 @@ final class LedgerGate
             throw new LedgerRejectedException('GATE_MALFORMED', 'คำขอยืนยันไม่ถูกต้อง');
         }
 
+        $switchEpoch = $tenantSwitchEpoch ?? LedgerContext::epoch();
+
+        // No valid workspace epoch: refuse to issue a gate that could later match.
+        if ($switchEpoch < 0) {
+            throw new LedgerRejectedException('WORKSPACE_STALE_EPOCH', 'แท็บนี้ใช้บันทึกต่อไม่ได้');
+        }
+
         $ttl = $ttlSeconds ?? (int) config('ledger.gate_ttl_seconds', self::DEFAULT_TTL_SECONDS);
         $issuedAt = now()->getTimestamp();
         $expiresAt = $issuedAt + $ttl;
@@ -66,7 +73,7 @@ final class LedgerGate
             'payload_hash' => $payloadHash,
             'issued_at' => $issuedAt,
             'expires_at' => $expiresAt,
-            'tenant_switch_epoch' => $tenantSwitchEpoch ?? LedgerContext::epoch(),
+            'tenant_switch_epoch' => $switchEpoch,
         ];
 
         $encoded = self::encode($payload);
@@ -156,7 +163,9 @@ final class LedgerGate
             throw new LedgerRejectedException('GATE_MALFORMED', 'คำขอยืนยันไม่ถูกต้อง');
         }
 
-        if ($payload['tenant_switch_epoch'] !== LedgerContext::epoch()) {
+        $currentEpoch = LedgerContext::epoch();
+
+        if ($currentEpoch < 0 || $payload['tenant_switch_epoch'] !== $currentEpoch) {
             throw new LedgerRejectedException('WORKSPACE_STALE_EPOCH', 'แท็บนี้ใช้บันทึกต่อไม่ได้');
         }
 

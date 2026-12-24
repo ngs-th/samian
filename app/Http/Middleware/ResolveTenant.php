@@ -128,8 +128,14 @@ final class ResolveTenant
             return true;
         }
 
-        $sessionEpoch = $request->session()->get('tenant_switch_epoch', 0);
-        $sessionEpoch = is_int($sessionEpoch) && $sessionEpoch >= 0 ? $sessionEpoch : 0;
+        // No valid epoch fails closed. It is never read as 0, so a stored memo
+        // cannot match a damaged session (E01-REQ-34).
+        $sessionEpoch = $request->session()->get('tenant_switch_epoch');
+
+        if (! is_int($sessionEpoch) || $sessionEpoch < 0) {
+            return false;
+        }
+
         $sessionTenant = $request->session()->get('tenant_id');
         $sessionOwner = $request->session()->get('tenant_owner_id');
         $ownerId = (int) auth()->id();

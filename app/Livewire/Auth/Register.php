@@ -3,6 +3,7 @@
 namespace App\Livewire\Auth;
 
 use App\Domain\Tenant\Support\TenantProvisioning;
+use App\Domain\Tenant\Support\WorkspaceSession;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -76,7 +77,8 @@ final class Register extends Component
         Auth::login($user);
         session()->put('tenant_id', $tenant->id);
         session()->put('tenant_owner_id', (int) $user->id);
-        session()->put('tenant_switch_epoch', 0);
+        // The first epoch of a new session never reuses an earlier value (E01-REQ-34).
+        session()->put('tenant_switch_epoch', WorkspaceSession::nextEpoch(session()));
 
         $this->redirectRoute('tenant.onboarding', ['tenant' => $tenant->id]);
     }
