@@ -6,6 +6,7 @@ use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
 use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Exceptions\InvalidTenantState;
 use App\Domain\Tenant\Support\TenantContext;
+use App\Domain\Tenant\Support\WorkspaceSession;
 use App\Domain\Tenant\Tenant;
 use Closure;
 use Illuminate\Http\Request;
@@ -256,6 +257,11 @@ final class ResolveTenant
 
     private function resolve(Request $request, bool $isLivewire): Tenant
     {
+        // A malformed stored epoch must not be read as 0 (E01-REQ-34).
+        if (WorkspaceSession::isMalformed($request->session())) {
+            throw new InvalidTenantState('TENANT_EPOCH_INVALID');
+        }
+
         $urlTenant = $request->route()?->originalParameter('tenant');
 
         if ($isLivewire && ! is_string($urlTenant)) {

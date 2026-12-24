@@ -35,7 +35,9 @@ final class WorkspaceSwitchController extends Controller
         }
 
         $ownerId = (int) auth()->id();
-        $targetId = trim((string) $request->input('target', ''));
+        // Arrays or other non-string input never reach a string cast (E01-REQ-36).
+        $raw = $request->input('target');
+        $targetId = is_string($raw) ? trim($raw) : '';
 
         try {
             $result = $switcher->switchTo($request, $ownerId, $targetId);

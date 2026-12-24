@@ -65,7 +65,7 @@ final class WorkspaceEntryResolver
             $stalePointer = true;
         }
 
-        $owned = $this->registry->forOwner($ownerId);
+        $owned = $this->selectable($ownerId);
 
         if (count($owned) === 1) {
             return [
@@ -80,6 +80,15 @@ final class WorkspaceEntryResolver
             'ambiguous' => count($owned) > 1,
             'stale_pointer' => $stalePointer,
         ];
+    }
+
+    /**
+     * Number of owned workspaces the user can pick on W-26. Exported
+     * workspaces are removed first (E01-REQ-36), so they never count.
+     */
+    public function selectableCount(int $ownerId): int
+    {
+        return count($this->selectable($ownerId));
     }
 
     /**
@@ -99,6 +108,17 @@ final class WorkspaceEntryResolver
         }
 
         return $this->resolve($ownerId, $sessionTenantId, null, $sessionOwnerId, $sessionEpoch)['tenant'];
+    }
+
+    /**
+     * @return list<Tenant>
+     */
+    private function selectable(int $ownerId): array
+    {
+        return array_values(array_filter(
+            $this->registry->forOwner($ownerId),
+            fn (Tenant $tenant): bool => $tenant->status !== 'exported',
+        ));
     }
 
     private function verify(string $tenantId, int $ownerId): ?Tenant

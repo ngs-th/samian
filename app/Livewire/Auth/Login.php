@@ -5,12 +5,27 @@ namespace App\Livewire\Auth;
 use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\WorkspaceEntryResolver;
+use App\Domain\Tenant\Support\WorkspaceSession;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Livewire\Component;
 
 final class Login extends Component
 {
+    /** Same text for known and unknown emails (E01-REQ-35). */
+    private const LOCKED_MESSAGE = 'ลองหลายครั้งเกินไป ลองใหม่ภายหลัง';
+
+    private const INVALID_MESSAGE = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+
+    private const CANNOT_OPEN_MESSAGE = 'บัญชีนี้เปิดไม่ได้ในขณะนี้ กรุณาลองใหม่ภายหลัง';
+
+    /** Checked for unknown emails so both paths spend similar time (E01-REQ-35). */
+    private const TIMING_HASH = '$2y$12$qwCZSN.ABiiQ.IjhcUMEo.juUAUll/xPC0ihvyM5G.2166LRFq0D.';
+
     public string $email = '';
 
     public string $password = '';
@@ -32,8 +47,35 @@ final class Login extends Component
             'password.required' => 'กรุณากรอกรหัสผ่าน',
         ]);
 
-        if (! Auth::attempt(['email' => $this->email, 'password' => $this->password])) {
-            $this->addError('email', 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+        [$emailKey, $ipKey] = $this->throttleKeys();
+        $limits = config('samian.login_throttle');
+        $decay = (int) $limits['decay_seconds'];
+
+        // Locked before any credential check, so a correct password is refused
+        // while locked. Known and unknown emails get the same message.
+        if (RateLimiter::tooManyAttempts($emailKey, (int) $limits['per_email_and_ip'])
+            || RateLimiter::tooManyAttempts($ipKey, (int) $limits['per_ip'])) {
+            $this->addError('email', self::LOCKED_MESSAGE);
+
+            return;
+        }
+
+        if (! $this->credentialsAccepted()) {
+            RateLimiter::hit($emailKey, $decay);
+            RateLimiter::hit($ipKey, $decay);
+            $this->addError('email', self::INVALID_MESSAGE);
+
+            return;
+        }
+
+        RateLimiter::clear($emailKey);
+
+        // A malformed stored epoch fails closed and is never reset (E01-REQ-34).
+        if (WorkspaceSession::isMalformed(request()->session())) {
+            Auth::logout();
+            session()->invalidate();
+            session()->regenerateToken();
+            $this->addError('email', 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง');
 
             return;
         }
@@ -49,8 +91,9 @@ final class Login extends Component
             if ($resolved['ambiguous']) {
                 // Two or more owned workspaces without a usable last pointer:
                 // keep the fresh login and let W-26 choose explicitly
-                // (E01-REQ-28). Never guess or bind a workspace here.
-                session()->forget(['tenant_id', 'tenant_owner_id', 'tenant_switch_epoch']);
+                // (E01-REQ-28). Never guess or bind a workspace here. The epoch
+                // stays, so later bindings advance it (E01-REQ-34).
+                session()->forget(['tenant_id', 'tenant_owner_id']);
 
                 if ($resolved['stale_pointer']) {
                     session()->put('workspace_chooser_callout', 'เปิดบัญชีที่ใช้ล่าสุดไม่ได้ เลือกบัญชีเพื่อไปต่อ');
@@ -61,26 +104,44 @@ final class Login extends Component
                 return;
             }
 
+            // Exactly one selectable workspace that cannot be opened: say so,
+            // without details (E01-REQ-37). No workspace at all keeps the generic text.
+            $message = $entry->selectableCount($ownerId) === 1
+                ? self::CANNOT_OPEN_MESSAGE
+                : 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง';
+
             Auth::logout();
             session()->invalidate();
             session()->regenerateToken();
-            $this->addError('email', 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง');
+            $this->addError('email', $message);
 
             return;
         }
 
         // A single owned workspace or a valid last_tenant_id enters directly.
+        $epoch = WorkspaceSession::nextEpoch(request()->session());
         session()->put('tenant_id', $verified->id);
         session()->put('tenant_owner_id', $ownerId);
-        session()->put('tenant_switch_epoch', 0);
+        session()->put('tenant_switch_epoch', $epoch);
 
         try {
             $onboarded = $ledger->isOnboarded($verified);
         } catch (LedgerRejectedException) {
+            // Damaged workspace (E01-REQ-37): keep the login when another
+            // workspace exists and let W-26 choose; bind nothing here.
+            if ($entry->selectableCount($ownerId) > 1) {
+                session()->forget(['tenant_id', 'tenant_owner_id']);
+                session()->put('workspace_chooser_callout', 'เปิดบัญชีที่ใช้ล่าสุดไม่ได้ เลือกบัญชีเพื่อไปต่อ');
+
+                $this->redirectRoute('workspace.choose');
+
+                return;
+            }
+
             Auth::logout();
             session()->invalidate();
             session()->regenerateToken();
-            $this->addError('email', 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง');
+            $this->addError('email', self::CANNOT_OPEN_MESSAGE);
 
             return;
         }
@@ -92,5 +153,39 @@ final class Login extends Component
     {
         return view('livewire.auth.login')
             ->layout('layouts.auth', ['title' => 'เข้าสู่ระบบ · เสมียน']);
+    }
+
+    /**
+     * Hashed keys: the normalized email plus IP, and the IP alone. Keys never
+     * hold a plain email address.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function throttleKeys(): array
+    {
+        $email = Str::lower(trim($this->email));
+        $ip = (string) request()->ip();
+
+        return [
+            'login:email-ip:'.hash('sha256', $email.'|'.$ip),
+            'login:ip:'.hash('sha256', $ip),
+        ];
+    }
+
+    /**
+     * Unknown emails skip the attempt, so they still spend one password hash
+     * check. Otherwise the response time would reveal which emails exist.
+     */
+    private function credentialsAccepted(): bool
+    {
+        $exists = User::query()->where('email', $this->email)->exists();
+
+        if (! $exists) {
+            Hash::check($this->password, self::TIMING_HASH);
+
+            return false;
+        }
+
+        return Auth::attempt(['email' => $this->email, 'password' => $this->password]);
     }
 }

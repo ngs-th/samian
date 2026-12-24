@@ -24,11 +24,15 @@ Route::post('/logout', LogoutController::class)
 
 Route::middleware('auth')->group(function (): void {
     Route::get('/choose-workspace', [WorkspaceChooserController::class, 'show'])->name('workspace.choose');
-    Route::post('/choose-workspace', [WorkspaceChooserController::class, 'select'])->name('workspace.choose.select');
+    Route::post('/choose-workspace', [WorkspaceChooserController::class, 'select'])
+        ->middleware('throttle:workspace-switch')
+        ->name('workspace.choose.select');
 });
 
 Route::middleware('auth')->prefix('t/{tenant}')->group(function (): void {
-    Route::post('switch', WorkspaceSwitchController::class)->name('tenant.switch');
+    Route::post('switch', WorkspaceSwitchController::class)
+        ->middleware('throttle:workspace-switch')
+        ->name('tenant.switch');
     Route::livewire('onboarding', Wizard::class)->name('tenant.onboarding');
     Route::livewire('overview', TenantPage::class)->defaults('page', 'overview')->name('tenant.overview');
     Route::livewire('inbox', TenantPage::class)->defaults('page', 'inbox')->name('tenant.inbox');

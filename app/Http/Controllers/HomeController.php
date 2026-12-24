@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\WorkspaceEntryResolver;
+use App\Domain\Tenant\Support\WorkspaceSession;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class HomeController extends Controller
 {
@@ -17,11 +17,18 @@ final class HomeController extends Controller
             return redirect()->route('login');
         }
 
+        $session = $request->session();
         $ownerId = (int) auth()->id();
-        $sessionTenantId = $request->session()->get('tenant_id');
-        $sessionOwnerId = $request->session()->get('tenant_owner_id');
-        $sessionEpoch = $request->session()->get('tenant_switch_epoch');
+        $sessionTenantId = $session->get('tenant_id');
+        $sessionOwnerId = $session->get('tenant_owner_id');
+        $sessionEpoch = $session->get('tenant_switch_epoch');
         $last = auth()->user()?->last_tenant_id;
+
+        // A malformed stored epoch fails closed. It is never reset to 0, so an
+        // old tab cannot be accepted again (E01-REQ-34).
+        if (WorkspaceSession::isMalformed($session)) {
+            return response()->view('errors.workspace-fail-closed', [], 409);
+        }
 
         // The resolver validates the active session itself (tenant, owner
         // metadata and epoch). A malformed or broken session fails closed and
@@ -36,13 +43,9 @@ final class HomeController extends Controller
         $verified = $resolved['tenant'];
 
         if ($verified === null) {
-            $hadSession = $request->session()->has('tenant_id')
-                || $request->session()->has('tenant_owner_id')
-                || $request->session()->has('tenant_switch_epoch');
-
-            if ($hadSession) {
-                $request->session()->forget(['tenant_id', 'tenant_owner_id', 'tenant_switch_epoch']);
-            }
+            // Fail-closed recovery drops only the binding. The epoch stays, so
+            // the next binding advances it and stale tabs remain rejected.
+            $session->forget(['tenant_id', 'tenant_owner_id']);
 
             if (is_string($sessionTenantId) && $sessionTenantId !== '') {
                 // Malformed or unreadable active session: fail closed, never
@@ -54,7 +57,7 @@ final class HomeController extends Controller
             // workspace: W-26 chooses explicitly (E01-REQ-28), explaining when
             // the last pointer could not be opened.
             if ($resolved['stale_pointer']) {
-                $request->session()->put('workspace_chooser_callout', 'เปิดบัญชีที่ใช้ล่าสุดไม่ได้ เลือกบัญชีเพื่อไปต่อ');
+                $session->put('workspace_chooser_callout', 'เปิดบัญชีที่ใช้ล่าสุดไม่ได้ เลือกบัญชีเพื่อไปต่อ');
             }
 
             return redirect()->route('workspace.choose');
@@ -67,22 +70,35 @@ final class HomeController extends Controller
             && $sessionEpoch >= 0;
 
         if (! $sessionValid) {
-            $request->session()->put('tenant_id', $verified->id);
-            $request->session()->put('tenant_owner_id', $ownerId);
-            $request->session()->put('tenant_switch_epoch', 0);
+            // Advance the monotonic epoch on every new binding (E01-REQ-34).
+            $epoch = WorkspaceSession::nextEpoch($session);
+
+            $session->put('tenant_id', $verified->id);
+            $session->put('tenant_owner_id', $ownerId);
+            $session->put('tenant_switch_epoch', $epoch);
         }
 
         try {
             $onboarded = $ledger->isOnboarded($verified);
         } catch (LedgerRejectedException) {
-            throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
+            // Damaged workspace (E01-REQ-37): bind nothing. With another
+            // workspace the user picks on W-26; with none, refuse without a 500.
+            $session->forget(['tenant_id', 'tenant_owner_id']);
+
+            if ($entry->selectableCount($ownerId) > 1) {
+                $session->put('workspace_chooser_callout', 'เปิดบัญชีที่ใช้ล่าสุดไม่ได้ เลือกบัญชีเพื่อไปต่อ');
+
+                return redirect()->route('workspace.choose');
+            }
+
+            return response()->view('errors.workspace-fail-closed', [], 409);
         }
 
         $params = ['tenant' => $verified->id];
 
-        if ($request->session()->pull('workspace_stale') === true) {
+        if ($session->pull('workspace_stale') === true) {
             $params['stale'] = 1;
-            if ($request->session()->pull('workspace_stale_write') === true) {
+            if ($session->pull('workspace_stale_write') === true) {
                 $params['stale_write'] = 1;
             }
         }

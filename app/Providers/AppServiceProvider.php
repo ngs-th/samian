@@ -22,7 +22,9 @@ use App\Domain\Tenant\Support\WorkspaceEntryResolver;
 use App\Domain\Tenant\Support\WorkspaceMenu;
 use App\Domain\Tenant\Support\WorkspaceSwitchService;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
@@ -56,6 +58,25 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->stampSnapshotEpoch();
+        $this->configureRateLimits();
+    }
+
+    /**
+     * One per-user budget shared by both workspace switch endpoints
+     * (E01-REQ-35). Throttled requests return 429 before any session change.
+     */
+    private function configureRateLimits(): void
+    {
+        RateLimiter::for('workspace-switch', function (Request $request): Limit {
+            $identity = $request->user()?->getAuthIdentifier();
+
+            // perSecond($maxAttempts, $decaySeconds): 30 attempts per 60-second window.
+            return Limit::perSecond(
+                (int) config('samian.workspace_switch_throttle.per_user'),
+                (int) config('samian.workspace_switch_throttle.decay_seconds'),
+            )
+                ->by('workspace-switch:'.($identity !== null ? (string) $identity : (string) $request->ip()));
+        });
     }
 
     /**

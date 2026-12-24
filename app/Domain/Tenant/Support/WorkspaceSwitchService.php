@@ -10,6 +10,7 @@ use App\Domain\Tenant\Exceptions\WorkspaceSwitchFailed;
 use App\Domain\Tenant\Exceptions\WorkspaceTargetNotFound;
 use App\Domain\Tenant\Tenant;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -33,6 +34,17 @@ final class WorkspaceSwitchService
      */
     public function switchTo(Request $request, int $ownerId, string $targetId): array
     {
+        // Only a UUID string can name a workspace (E01-REQ-36). Anything else
+        // is treated as unknown, so no malformed input reaches the registry.
+        if (! Str::isUuid($targetId)) {
+            throw new WorkspaceTargetNotFound;
+        }
+
+        // A malformed stored epoch fails closed; it must never be reset.
+        if (WorkspaceSession::isMalformed($request->session())) {
+            throw new WorkspaceSwitchFailed;
+        }
+
         $target = $this->registry->find($targetId);
 
         if ($target === null || $this->registry->ownerOf($target->id) !== $ownerId) {
