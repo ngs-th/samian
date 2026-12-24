@@ -3,8 +3,8 @@
 namespace App\Support;
 
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
 /**
@@ -17,25 +17,33 @@ use Throwable;
  * transaction, and SQLite does not lock rows, so concurrent increments can
  * fail with a busy error instead of queuing.
  *
- * Each slot belongs to the window it was taken in. RateLimiter stores that
- * window's end time under "<key>:timer", so reserve() records it and release()
- * gives a slot back only while that same window is still open. A slot from an
- * expired window never lowers the counter of the window that replaced it.
+ * Each key keeps one cache row that holds both its window end time and its hit
+ * count, written together under the lock. RateLimiter keeps the count and the
+ * timer in two rows that can expire a second apart, which can record a slot in
+ * the wrong window. With one row a slot always belongs to exactly one window,
+ * and release() gives it back only to that window. A window that has ended
+ * never lowers the window that replaced it.
  */
 final class ThrottleReservation
 {
     /**
-     * Takes one slot. The returned slot carries the hit count that includes it.
-     * A busy store returns a refused slot, so the caller refuses.
+     * Takes one slot. The returned slot carries the hit count that includes it
+     * and the id of the window it was taken in. A busy store returns a
+     * refused slot, so the caller refuses.
      */
     public static function reserve(string $key, int $decaySeconds): ThrottleSlot
     {
         try {
             return Cache::lock(self::lockName($key), 5)
                 ->block(5, function () use ($key, $decaySeconds): ThrottleSlot {
-                    $hits = RateLimiter::hit($key, $decaySeconds);
+                    $now = time();
+                    $state = self::openWindow($key, $now)
+                        ?? ['id' => bin2hex(random_bytes(8)), 'until' => $now + $decaySeconds, 'hits' => 0];
+                    $state['hits']++;
 
-                    return new ThrottleSlot($key, $hits, self::windowOf($key));
+                    self::store()->put(self::counterName($key), $state, max(1, $state['until'] - $now));
+
+                    return new ThrottleSlot($key, $state['hits'], $state['id']);
                 });
         } catch (Throwable $e) {
             if (! self::isBusy($e)) {
@@ -49,11 +57,11 @@ final class ThrottleReservation
 
     /**
      * Gives back the slot taken by reserve(), for a request that did not reach a
-     * credential check, or for a correct password. The slot is returned only if
-     * its window is still the open one. Otherwise the window has ended, and the
-     * slot stays counted in the window it belongs to. A missed release only
-     * leaves the counter higher, which is the safe direction, so a busy store
-     * never fails the request.
+     * credential check, or for a correct password. The slot is returned only to
+     * the window it was taken in. If that window has ended, the slot stays
+     * counted there and never lowers the window that replaced it. A missed
+     * release only leaves the counter higher, which is the safe direction, so a
+     * busy store never fails the request.
      */
     public static function release(ThrottleSlot $slot): void
     {
@@ -63,16 +71,16 @@ final class ThrottleReservation
 
         try {
             Cache::lock(self::lockName($slot->key), 5)->block(5, function () use ($slot): void {
-                // Checked under the same lock as reserve(), so no new window can open between the check and the decrement.
-                if (self::windowOf($slot->key) !== $slot->window) {
+                // Checked under the same lock as reserve(), so the window cannot change between the check and the write.
+                $now = time();
+                $state = self::openWindow($slot->key, $now);
+
+                if ($state === null || $state['id'] !== $slot->window || $state['hits'] < 1) {
                     return;
                 }
 
-                // The limiter may use its own cache store (cache.limiter), so
-                // decrement on that store, not the default one.
-                if (RateLimiter::attempts($slot->key) > 0) {
-                    Cache::store(config('cache.limiter'))->decrement($slot->key);
-                }
+                $state['hits']--;
+                self::store()->put(self::counterName($slot->key), $state, max(1, $state['until'] - $now));
             });
         } catch (Throwable $e) {
             // Stay counted: the safe direction. Keep the reason for operators.
@@ -81,13 +89,30 @@ final class ThrottleReservation
     }
 
     /**
-     * The end time of the window that holds this key, or null when no window is open.
+     * Seconds until the window that holds this key ends, or 0 when none is open.
      */
-    private static function windowOf(string $key): ?string
+    public static function availableIn(string $key): int
     {
-        $timer = Cache::store(config('cache.limiter'))->get(RateLimiter::cleanRateLimiterKey($key).':timer');
+        $now = time();
+        $state = self::openWindow($key, $now);
 
-        return $timer === null ? null : (string) $timer;
+        return $state === null ? 0 : max(0, $state['until'] - $now);
+    }
+
+    /**
+     * The open window for a key at $now, or null when none is open.
+     *
+     * @return array{id: string, until: int, hits: int}|null
+     */
+    private static function openWindow(string $key, int $now): ?array
+    {
+        $state = self::store()->get(self::counterName($key));
+
+        if (! is_array($state) || ! isset($state['id'], $state['until'], $state['hits']) || $state['until'] <= $now) {
+            return null;
+        }
+
+        return ['id' => (string) $state['id'], 'until' => (int) $state['until'], 'hits' => (int) $state['hits']];
     }
 
     /**
@@ -112,6 +137,17 @@ final class ThrottleReservation
         }
 
         return false;
+    }
+
+    /** The limiter may use its own cache store (cache.limiter). */
+    private static function store(): Repository
+    {
+        return Cache::store(config('cache.limiter'));
+    }
+
+    private static function counterName(string $key): string
+    {
+        return 'throttle-window:'.sha1($key);
     }
 
     private static function lockName(string $key): string

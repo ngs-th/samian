@@ -48,7 +48,7 @@ final class ReserveRateLimit
     private static function retryAfter(string $key): int
     {
         try {
-            return max(1, RateLimiter::availableIn($key));
+            return max(1, ThrottleReservation::availableIn($key));
         } catch (Throwable) {
             return 1;
         }
