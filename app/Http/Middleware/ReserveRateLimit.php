@@ -29,7 +29,9 @@ final class ReserveRateLimit
         }
 
         foreach (Arr::wrap($limiter($request)) as $limit) {
-            if (ThrottleReservation::reserve($limit->key, $limit->decaySeconds) > $limit->maxAttempts) {
+            $slot = ThrottleReservation::reserve($limit->key, $limit->decaySeconds);
+
+            if ($slot->exceeds($limit->maxAttempts)) {
                 throw new ThrottleRequestsException('Too Many Attempts.', null, [
                     'Retry-After' => self::retryAfter($limit->key),
                 ]);
