@@ -53,6 +53,13 @@ final class HomeController extends Controller
                 return response()->view('errors.workspace-fail-closed', [], 409);
             }
 
+            // The only selectable workspace cannot be opened. W-26 would offer
+            // nothing usable, so keep the fail-closed page until it opens again
+            // (E01-REQ-37). Two or more workspaces still go to W-26.
+            if ($entry->selectableCount($ownerId) === 1) {
+                return response()->view('errors.workspace-fail-closed', [], 409);
+            }
+
             // Authenticated with no active session and no directly usable
             // workspace: W-26 chooses explicitly (E01-REQ-28), explaining when
             // the last pointer could not be opened.
