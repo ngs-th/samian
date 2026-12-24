@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureTenantBound;
 use App\Http\Middleware\RejectCrossOriginWrites;
+use App\Http\Middleware\ReserveRateLimit;
 use App\Http\Middleware\ResolveTenant;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -15,6 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->alias([
+            'reserve.throttle' => ReserveRateLimit::class,
+        ]);
+
         $middleware->web(append: [
             RejectCrossOriginWrites::class,
             ResolveTenant::class,

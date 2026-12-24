@@ -7,6 +7,7 @@ use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\WorkspaceEntryResolver;
 use App\Domain\Tenant\Support\WorkspaceSession;
 use App\Models\User;
+use App\Support\ThrottleReservation;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -50,22 +51,32 @@ final class Login extends Component
         $limits = config('samian.login_throttle');
         $decay = (int) $limits['decay_seconds'];
 
-        // Locked before any credential check, so a correct password is refused
-        // while locked. Known and unknown emails get the same message.
-        if (RateLimiter::tooManyAttempts($emailKey, (int) $limits['per_email_and_ip'])
-            || RateLimiter::tooManyAttempts($ipKey, (int) $limits['per_ip'])) {
+        // Count before the credential check: each attempt takes its slot on both
+        // counters first, so parallel requests cannot all reach the check
+        // (E01-REQ-35). Known and unknown emails get the same message.
+        $emailHits = ThrottleReservation::reserve($emailKey, $decay);
+        $ipHits = ThrottleReservation::reserve($ipKey, $decay);
+
+        if ($emailHits > (int) $limits['per_email_and_ip'] || $ipHits > (int) $limits['per_ip']) {
+            // Refused before any check, so this attempt is not counted.
+            ThrottleReservation::release($emailKey);
+            ThrottleReservation::release($ipKey);
             $this->addError('email', self::LOCKED_MESSAGE);
 
             return;
         }
 
         if (! $this->credentialsAccepted()) {
-            RateLimiter::hit($emailKey, $decay);
-            RateLimiter::hit($ipKey, $decay);
+            // A failed check keeps both slots, so it counts.
             $this->addError('email', self::INVALID_MESSAGE);
 
             return;
         }
+
+        // A correct password clears the email counter and returns this
+        // request's IP slot, because the limit counts failures only.
+        RateLimiter::clear($emailKey);
+        ThrottleReservation::release($ipKey);
 
         RateLimiter::clear($emailKey);
 

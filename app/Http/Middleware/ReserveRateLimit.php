@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Support\ThrottleReservation;
+use Closure;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\RateLimiter;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Counts each request before the route runs (E01-REQ-35). The stock throttle
+ * middleware checks the counter and then hits it, so parallel requests can all
+ * pass. This middleware takes the slot first. A refused request raises the same
+ * 429 exception the stock middleware raises, so the 429 page is unchanged.
+ */
+final class ReserveRateLimit
+{
+    public function handle(Request $request, Closure $next, string $name): Response
+    {
+        $limiter = RateLimiter::limiter($name);
+
+        if ($limiter === null) {
+            throw new RuntimeException("Rate limiter [{$name}] is not defined.");
+        }
+
+        foreach (Arr::wrap($limiter($request)) as $limit) {
+            if (ThrottleReservation::reserve($limit->key, $limit->decaySeconds) > $limit->maxAttempts) {
+                throw new ThrottleRequestsException('Too Many Attempts.', null, [
+                    'Retry-After' => RateLimiter::availableIn($limit->key),
+                ]);
+            }
+        }
+
+        return $next($request);
+    }
+}
