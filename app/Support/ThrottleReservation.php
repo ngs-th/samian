@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -27,7 +28,8 @@ final class ThrottleReservation
         try {
             return Cache::lock(self::lockName($key), 5)
                 ->block(5, fn (): int => RateLimiter::hit($key, $decaySeconds));
-        } catch (LockTimeoutException) {
+        } catch (LockTimeoutException|QueryException) {
+            // A busy database store (SQLite) is refused like a lock timeout: fail closed, never a 500.
             return PHP_INT_MAX;
         }
     }
@@ -47,7 +49,7 @@ final class ThrottleReservation
                     Cache::store(config('cache.limiter'))->decrement($key);
                 }
             });
-        } catch (LockTimeoutException) {
+        } catch (LockTimeoutException|QueryException) {
             // Stay counted: the safe direction.
         }
     }
