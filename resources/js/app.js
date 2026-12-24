@@ -455,8 +455,11 @@
             const calls = Array.isArray(component?.calls) ? component.calls : [];
             calls.forEach((call) => {
                 const method = String(call?.method || '');
+                // __lazyLoad only fills in content that is already on the page. It
+                // is not an unsaved write, so a failed load must not block switching
+                // (E01-S9 TEA P2). Keep this list in step with ResolveTenant::isReadAction.
                 const read = method === ''
-                    || ['$commit', '$refresh', '$dispatch', '$toggle', '$set'].includes(method)
+                    || ['$commit', '$refresh', '$dispatch', '$toggle', '$set', '__lazyLoad'].includes(method)
                     || /^(updated[A-Z]|clearFilters|goToPage|closeDetail|open[A-Z])/.test(method);
                 if (!read) {
                     allRead = false;

@@ -252,7 +252,9 @@ final class ResolveTenant
             return true;
         }
 
-        return in_array($method, ['updatedQ', 'updatedFrom', 'updatedTo', 'updatedAccountId', 'updatedType'], true);
+        // __lazyLoad only fills in content already on the page (E01-S9 TEA P2).
+        // Keep in step with the read list in resources/js/app.js.
+        return in_array($method, ['updatedQ', 'updatedFrom', 'updatedTo', 'updatedAccountId', 'updatedType', '__lazyLoad'], true);
     }
 
     private function resolve(Request $request, bool $isLivewire): Tenant
