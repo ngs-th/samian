@@ -7,9 +7,10 @@ use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Deletes expired rows from the database cache table (E01-REQ-39). Login and
- * switch counters leave a row per key and window, and nothing else removes a
- * row that is never read again. Rows go in small batches, so no single delete
+ * Deletes expired rows from the database cache tables (E01-REQ-39). Login and
+ * switch counters keep one row per counter key, and a new window replaces that
+ * row, so only keys that stop being used leave an expired row behind. Rows go
+ * in small batches, so no single delete
  * holds the store long enough to stall a counter lock (E01-REQ-38). Only rows
  * whose expiration has passed are selected and deleted, so open counters and
  * other live rows are never touched.
@@ -29,20 +30,51 @@ final class PruneExpiredCacheRows extends Command
     public function handle(): int
     {
         $total = 0;
+        $done = [];
 
         foreach (array_unique(array_filter([config('cache.default'), config('cache.limiter')])) as $name) {
-            $store = config("cache.stores.{$name}");
+            foreach ($this->databaseStores($name) as $store) {
+                $connection = $store['connection'] ?? null;
+                $table = $store['table'] ?? 'cache';
+                $id = ($connection ?? '').'|'.$table;
 
-            if (($store['driver'] ?? null) !== 'database') {
-                continue;
+                if (isset($done[$id])) {
+                    continue;
+                }
+
+                $done[$id] = true;
+                $total += $this->prune(DB::connection($connection), $table);
             }
-
-            $total += $this->prune(DB::connection($store['connection'] ?? null), $store['table'] ?? 'cache');
         }
 
         $this->info("removed {$total} expired cache rows");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * The database store configs behind a cache store. A failover store is
+     * followed into its members, so a database store inside it is still pruned.
+     *
+     * @param  list<string>  $seen
+     * @return list<array<string, mixed>>
+     */
+    private function databaseStores(string $name, array $seen = []): array
+    {
+        $store = config("cache.stores.{$name}");
+
+        if (! is_array($store) || in_array($name, $seen, true)) {
+            return [];
+        }
+
+        return match ($store['driver'] ?? null) {
+            'database' => [$store],
+            'failover' => array_merge([], ...array_map(
+                fn (string $member): array => $this->databaseStores($member, [...$seen, $name]),
+                $store['stores'] ?? [],
+            )),
+            default => [],
+        };
     }
 
     private function prune(ConnectionInterface $connection, string $table): int

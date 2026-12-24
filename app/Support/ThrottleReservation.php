@@ -27,10 +27,13 @@ use Throwable;
 final class ThrottleReservation
 {
     /**
-     * How long a counter lock lives. It must outlive the longest wait for the
-     * store (the block() wait below), or a stalled store can let a second writer
-     * read the same counter and lose a count (E01-REQ-38). The cost: if an unlock
-     * fails, that key stays refused for up to this many seconds.
+     * How long a counter lock lives. It must outlast a stalled store for the
+     * writes inside the lock, or a second writer can read the same counter and a
+     * count is lost (E01-REQ-38). Each statement inside the lock waits at most
+     * the SQLite busy timeout (5 s), so 15 s covers a stall of 4.2 to 4.95 s. A
+     * stall that holds every statement at its full wait could still outlast it.
+     * The cost: if an unlock fails, that key stays refused for up to this many
+     * seconds.
      */
     private const LOCK_SECONDS = 15;
 
