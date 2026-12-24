@@ -11,7 +11,7 @@
     <main class="w-full max-w-md rounded-xl border border-[#e5e2dd] bg-white p-6 dark:border-[#262626] dark:bg-[#141414]" data-testid="workspace-fail-closed">
         <h1 class="text-base font-medium text-[#1f2937] dark:text-white">เปิดบัญชีที่ใช้ล่าสุดไม่ได้</h1>
         <p class="mt-2 text-sm text-[#5c5c5c] dark:text-[#cccccc]">
-            ระบบยังเปิดบัญชีนี้ไม่ได้ จึงยังไม่เลือกบัญชีอื่นให้อัตโนมัติ กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่
+            ระบบยังเปิดบัญชีนี้ไม่ได้ในขณะนี้ กรุณาลองเปิดหน้านี้อีกครั้งภายหลัง
         </p>
         <form method="POST" action="{{ route('logout') }}" class="mt-4">
             @csrf

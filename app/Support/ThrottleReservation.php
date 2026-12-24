@@ -41,8 +41,10 @@ final class ThrottleReservation
     {
         try {
             Cache::lock(self::lockName($key), 5)->block(5, function () use ($key): void {
+                // The limiter may use its own cache store (cache.limiter), so
+                // decrement on that store, not the default one.
                 if (RateLimiter::attempts($key) > 0) {
-                    Cache::decrement($key);
+                    Cache::store(config('cache.limiter'))->decrement($key);
                 }
             });
         } catch (LockTimeoutException) {

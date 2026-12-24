@@ -6,11 +6,17 @@
  * negative or non-numeric value falls back to its default.
  */
 
-$positive = static fn (string $key, int $default): int => (int) filter_var(
-    env($key, $default),
-    FILTER_VALIDATE_INT,
-    ['options' => ['default' => $default, 'min_range' => 1]],
-);
+$positive = static function (string $key, int $default): int {
+    $raw = env($key);
+
+    // env() turns "true", "false" and "null" into a boolean or null, which
+    // filter_var() would read as 1 or as nothing. Only integer text counts.
+    if (! is_string($raw)) {
+        return $default;
+    }
+
+    return (int) filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['default' => $default, 'min_range' => 1]]);
+};
 
 return [
 

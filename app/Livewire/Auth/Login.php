@@ -58,9 +58,16 @@ final class Login extends Component
         $ipHits = ThrottleReservation::reserve($ipKey, $decay);
 
         if ($emailHits > (int) $limits['per_email_and_ip'] || $ipHits > (int) $limits['per_ip']) {
-            // Refused before any check, so this attempt is not counted.
-            ThrottleReservation::release($emailKey);
-            ThrottleReservation::release($ipKey);
+            // Refused before any check, so this attempt is not counted. Give back
+            // only the slots this request took: a reserve that could not get its
+            // lock returns PHP_INT_MAX and took none.
+            if ($emailHits !== PHP_INT_MAX) {
+                ThrottleReservation::release($emailKey);
+            }
+
+            if ($ipHits !== PHP_INT_MAX) {
+                ThrottleReservation::release($ipKey);
+            }
             $this->addError('email', self::LOCKED_MESSAGE);
 
             return;
@@ -77,8 +84,6 @@ final class Login extends Component
         // request's IP slot, because the limit counts failures only.
         RateLimiter::clear($emailKey);
         ThrottleReservation::release($ipKey);
-
-        RateLimiter::clear($emailKey);
 
         // A malformed stored epoch fails closed and is never reset (E01-REQ-34).
         if (WorkspaceSession::isMalformed(request()->session())) {

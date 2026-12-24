@@ -38,7 +38,8 @@ final class WorkspaceSession
      */
     public static function isMalformed(Session $session): bool
     {
-        if (! $session->has('tenant_switch_epoch')) {
+        // exists(), not has(): a stored null is a malformed value, not an absent one.
+        if (! $session->exists('tenant_switch_epoch')) {
             return false;
         }
 
