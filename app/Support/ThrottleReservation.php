@@ -115,6 +115,31 @@ final class ThrottleReservation
     }
 
     /**
+     * A plain read with no lock: true when the key's open window already holds
+     * $maxAttempts, so the next attempt would exceed it. Login uses it to refuse
+     * a locked email before the per-IP slot is taken (E01-REQ-39). A busy store
+     * decides nothing and returns false, so the locked reserve() that follows
+     * still has the final say.
+     */
+    public static function alreadyFull(string $key, int $maxAttempts): bool
+    {
+        try {
+            $state = self::openWindow($key, time());
+        } catch (Throwable $e) {
+            if (! self::isBusy($e)) {
+                throw $e;
+            }
+
+            // Decides nothing, but keeps the reason for operators, as release() does.
+            report($e);
+
+            return false;
+        }
+
+        return $state !== null && $state['hits'] >= $maxAttempts;
+    }
+
+    /**
      * The open window for a key at $now, or null when none is open.
      *
      * @return array{id: string, until: int, hits: int}|null
