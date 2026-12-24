@@ -104,8 +104,13 @@
 [data-flux-modal] > dialog {
     min-width: 0 !important;
     max-width: calc(100vw - 16px) !important;
-    max-height: calc(100dvh - 16px);
+    max-height: calc(100vh - 16px);
     overflow-y: auto;
+}
+@supports (height: 100dvh) {
+    [data-flux-modal] > dialog {
+        max-height: calc(100dvh - 16px);
+    }
 }
 [data-flux-modal] > dialog[data-flux-flyout] {
     min-width: 0 !important;

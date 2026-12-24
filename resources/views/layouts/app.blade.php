@@ -176,7 +176,8 @@
     </flux:main>
 
     @php $bottomTabClass = 'flex-col justify-center gap-0.5 h-14! min-w-0 px-1! py-1.5 text-xs [&>[data-content]]:ms-0! [&>[data-content]]:flex-none! [&>[data-content]]:text-xs! [&>[data-content]]:leading-normal! [&>[data-content]]:whitespace-normal! [&>[data-content]]:break-words'; @endphp
-    <flux:navbar class="fixed inset-x-0 bottom-0 z-30 grid {{ $tenant->readOnly() ? 'grid-cols-3' : 'grid-cols-4' }} items-stretch gap-0 border-t border-[#e5e2dd] bg-white py-0! md:hidden dark:border-[#262626] dark:bg-[#141414]" aria-label="เมนูด้านล่าง">
+    {{-- z-10 must stay below Flux sidebar drawer and backdrop (z-20) so the mobile drawer is not covered --}}
+    <flux:navbar class="fixed inset-x-0 bottom-0 z-10 grid {{ $tenant->readOnly() ? 'grid-cols-3' : 'grid-cols-4' }} items-stretch gap-0 border-t border-[#e5e2dd] bg-white py-0! md:hidden dark:border-[#262626] dark:bg-[#141414]" aria-label="เมนูด้านล่าง">
         <flux:navbar.item icon="home" :href="route('tenant.overview', ['tenant' => $tenant->id])" :current="($currentPage ?? 'overview') === 'overview'" :aria-current="($currentPage ?? 'overview') === 'overview' ? 'page' : null" :class="$bottomTabClass">
             ภาพรวม
         </flux:navbar.item>
