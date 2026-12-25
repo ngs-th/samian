@@ -141,6 +141,12 @@ h1[data-flux-heading] {
         font-family: var(--font-display);
         font-variant-numeric: tabular-nums;
         color: var(--color-text-bright);
+        line-height: 2.25rem;
+    }
+    @media (min-width: 40rem) {
+        .money-hero {
+            line-height: 2.5rem;
+        }
     }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -85,6 +85,9 @@ def main(ref):
     values = [a or b for a, b in re.findall(r"'([^']*)'|\"([^\"]*)\"", body)]
     if not m or not values or any(not v.startswith("var(--") for v in values) or re.search(rf"#[0-9a-fA-F]{{3,8}}\b|\b(?:rgba?|hsla?|oklch)\(|\b{NAMED}\b", body):
         failures.append("Tenant::accentColor() must return only var(--...) names")
+    leftover = re.sub(r"\$this->isPersonal\(\)|\breturn\b|[\s?:;]", "", re.sub(r"'var\(--[\w-]+\)'|\"var\(--[\w-]+\)\"", "", body))
+    if m and leftover:
+        failures.append(f"Tenant::accentColor() has an expression other than var() literals: {leftover!r}")
 
     if failures:
         print("DESIGN CHECK FAIL"); [print(" -", f) for f in failures]; return 1

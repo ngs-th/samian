@@ -50,6 +50,9 @@ def main(src, out):
         l, d = resolve(flat, n, "light"), resolve(flat, n, "dark")
         light.append(f"    {css_name(n)}: {l};")
         if l != d: dark.append(f"    {css_name(n)}: {d};")
+    defined_css = {css_name(n) for n in used}
+    for k, v in data.get("aliases", {}).items():
+        if v not in defined_css: fails.append(f"alias {k} points to an undefined variable {v}")
     alias = [f"    {k}: var({v});" for k, v in data.get("aliases", {}).items()]
     css = ["/* GENERATED from tokens.json. Do not edit by hand. */", "@theme static {", *light, *alias, "}", "", ".dark {", *dark, *alias, "}", ""]
     (out / "tokens.css").write_text("\n".join(css))

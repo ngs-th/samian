@@ -16,3 +16,6 @@
 <span style="font-family:'Sarabun'; color:#fff"></span>
 <span style="color: {{ $a ? '#000' : '#fff' }}"></span>
 <svg><path fill="{{ $a ? '#fff' : 'none' }}"/></svg>
+<script>el.style.background='#ff0000'</script>
+<span class="shadow-[0_0_4px_#000] drop-shadow-lg"></span>
+@style(['color: #fff' => $a])
