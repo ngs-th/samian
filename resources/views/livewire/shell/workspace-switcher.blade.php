@@ -39,7 +39,7 @@
                 @else
                     <div class="flex min-h-[44px] w-full items-start gap-2 px-2 py-1.5 text-start text-sm text-text-primary" data-testid="ws-destination-unavailable">
                         <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                            <span class="w-full break-words whitespace-normal">{{ $dest['switch_label'] }}</span>
+                            <span class="w-full break-words whitespace-normal text-text-secondary">{{ $dest['switch_label'] }}</span>
                             @if ($dest['unavailable_note'])
                                 <span class="w-full break-words whitespace-normal text-xs" data-testid="ws-switch-unavailable-note">{{ $dest['unavailable_note'] }}</span>
                             @endif
@@ -82,7 +82,7 @@
             @else
                 <div class="flex min-h-[44px] h-auto w-full min-w-0 items-start gap-2 rounded-lg border border-dashed border-border-subtle px-3 py-2 text-start text-sm" data-testid="ws-destination-unavailable">
                     <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                        <span class="w-full break-words whitespace-normal">{{ $dest['switch_label'] }}</span>
+                        <span class="w-full break-words whitespace-normal text-text-secondary">{{ $dest['switch_label'] }}</span>
                         @if ($dest['unavailable_note'])
                             <span class="w-full break-words whitespace-normal text-xs text-text-primary" data-testid="ws-switch-unavailable-note">{{ $dest['unavailable_note'] }}</span>
                         @endif

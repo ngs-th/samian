@@ -60,10 +60,10 @@ def main(src, out):
             rows.append(f"| `{p['fg']}` บน `{p['bg']}` | {m} | {r:.2f} | {p['min']} | {'ผ่าน' if ok else 'ไม่ผ่าน'} |")
             if not ok: fails.append(f"contrast {p['fg']} on {p['bg']} {m} {r:.2f} < {p['min']}")
     md = [f"# Tokens: {data['name']}", "", "> สร้างจาก `tokens.json` ห้ามแก้ไฟล์นี้ด้วยมือ", "",
-          "| Token | ตัวแปร CSS | สว่าง | มืด | ใช้เมื่อไร | ห้าม | สถานะ |", "|---|---|---|---|---|---|---|"]
+          "| Token | ตัวแปร CSS | สว่าง | มืด | ใช้เมื่อไร | ห้าม |", "|---|---|---|---|---|---|"]
     for n in used:
         t = flat[n]
-        md.append(f"| `{n}` | `{css_name(n)}` | `{resolve(flat,n,'light')}` | `{resolve(flat,n,'dark')}` | {t['$description']} | {t.get('$avoid','')} | {t.get('$status','approved')} |")
+        md.append(f"| `{n}` | `{css_name(n)}` | `{resolve(flat,n,'light')}` | `{resolve(flat,n,'dark')}` | {t['$description']} | {t.get('$avoid','')} |")
     (out / "tokens.md").write_text("\n".join(md + ["", "## ความต่างสี", ""] + rows) + "\n")
     print(f"tokens={len(flat)} css_vars={len(used)} contrast_checks={len(rows)-2} problems={len(fails)}")
     for f in fails: print("FAIL", f)
