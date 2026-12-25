@@ -32,7 +32,7 @@ def run(args):
     return r.returncode, (r.stdout + r.stderr).strip()
 
 def pairs(text):
-    return {(p["fg"], p["bg"]): p["min"] for p in json.loads(text).get("contrast", [])}
+    return {(p["fg"], p["bg"]): (p["min"], set(p.get("modes", ["light", "dark"]))) for p in json.loads(text).get("contrast", [])}
 
 def main(ref):
     if not ref_exists(ref):
@@ -63,9 +63,10 @@ def main(ref):
         print(f"NOTE {ref} has no design/tokens.json yet: contrast minimums are not compared")
     else:
         now = pairs(current_tokens)
-        for key, minimum in pairs(target_tokens).items():
+        for key, (minimum, modes) in pairs(target_tokens).items():
             if key not in now: failures.append(f"contrast pair removed: {key[0]} on {key[1]}")
-            elif now[key] < minimum: failures.append(f"contrast minimum lowered: {key[0]} on {key[1]} {now[key]} < {minimum}")
+            elif now[key][0] < minimum: failures.append(f"contrast minimum lowered: {key[0]} on {key[1]} {now[key][0]} < {minimum}")
+            elif not modes <= now[key][1]: failures.append(f"contrast modes removed: {key[0]} on {key[1]} {sorted(modes - now[key][1])}")
 
     code, out = run([str(TOOLS / "build_tokens.py"), "design/tokens.json", str(tmp)])
     print(out)
@@ -81,7 +82,8 @@ def main(ref):
     if undefined: failures.append(f"Tenant::accentColor() uses undefined variables: {undefined}")
     m = re.search(r"function accentColor\(\)[^{]*\{(.*?)\n    \}", tenant, re.S)
     body = m.group(1) if m else ""
-    if not m or "var(--" not in body or re.search(rf"#[0-9a-fA-F]{{3,8}}\b|\b(?:rgba?|hsla?|oklch)\(|\b{NAMED}\b", body):
+    values = [a or b for a, b in re.findall(r"'([^']*)'|\"([^\"]*)\"", body)]
+    if not m or not values or any(not v.startswith("var(--") for v in values) or re.search(rf"#[0-9a-fA-F]{{3,8}}\b|\b(?:rgba?|hsla?|oklch)\(|\b{NAMED}\b", body):
         failures.append("Tenant::accentColor() must return only var(--...) names")
 
     if failures:

@@ -25,12 +25,12 @@
     },
     {
       "id": "inline-color",
-      "pattern": "(?:style=[\"'][^\"']*|\\.style\\.\\w*[Cc]olor\\s*=\\s*[\"'`][^\"'`]*)(?:#[0-9a-fA-F]{3,8}\\b|rgba?\\(|hsla?\\(|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
+      "pattern": "(?:style=\"[^\"]*|style='[^']*|\\.style\\.\\w*[Cc]olor\\s*=\\s*[\"'`][^\"'`]*)(?:#[0-9a-fA-F]{3,8}\\b|rgba?\\(|hsla?\\(|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
       "fix": "ใช้คลาสหรือ var(--color-...)"
     },
     {
       "id": "breakpoint",
-      "pattern": "(?<![\\w-])(?:sm|md|xl|2xl|max-sm|max-md|max-lg|max-xl|max-2xl):[\\w\\[-]+",
+      "pattern": "(?<![\\w-])(?:sm|md|xl|2xl|max-sm|max-md|max-lg|max-xl|max-2xl|min-\\[[^\\]]+\\]|max-\\[[^\\]]+\\]):[\\w\\[-]+",
       "fix": "ใช้จุดเปลี่ยนเดียวคือ lg:"
     },
     {
@@ -61,7 +61,7 @@
     },
     {
       "id": "svg-color",
-      "pattern": "\\b(?:fill|stroke|stop-color|flood-color|lighting-color)=[\"\\'][^\"\\']*?(?:#[0-9a-fA-F]{3,8}\\b|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
+      "pattern": "\\b(?:fill|stroke|stop-color|flood-color|lighting-color)=(?:\"[^\"]*?|'[^']*?)(?:#[0-9a-fA-F]{3,8}\\b|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
       "fix": "ใช้ class เช่น fill-current หรือ stroke-text-secondary"
     }
   ]

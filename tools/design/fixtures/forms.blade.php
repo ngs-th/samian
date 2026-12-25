@@ -13,3 +13,6 @@
 <span style='color:#f00'></span>
 <flux:badge color='red'>x</flux:badge>
 <script>el.style.color='#ff0000'</script>
+<span style="font-family:'Sarabun'; color:#fff"></span>
+<span style="color: {{ $a ? '#000' : '#fff' }}"></span>
+<svg><path fill="{{ $a ? '#fff' : 'none' }}"/></svg>
