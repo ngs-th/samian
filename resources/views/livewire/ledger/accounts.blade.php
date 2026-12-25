@@ -12,7 +12,7 @@
     @else
         <flux:card class="mb-5">
             <flux:text size="sm">ยอดเงินจริงรวม (ไม่รวมกระเป๋าจัดสรร)</flux:text>
-            <div data-testid="money-hero" class="money-hero mt-1 text-money-hero font-semibold tracking-tight sm:text-money-hero-wide" aria-label="ยอดเงินจริงรวม {{ \App\Domain\Ledger\Satang::hero($totalSatang) }}">{{ \App\Domain\Ledger\Satang::hero($totalSatang) }}</div>
+            <div data-testid="money-hero" class="money-hero mt-1 text-money-hero font-medium tracking-tight sm:text-money-hero-wide" aria-label="ยอดเงินจริงรวม {{ \App\Domain\Ledger\Satang::hero($totalSatang) }}">{{ \App\Domain\Ledger\Satang::hero($totalSatang) }}</div>
         </flux:card>
 
         {{-- Desktop table (md and up) --}}

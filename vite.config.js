@@ -15,7 +15,7 @@ export default defineConfig({
                     preload: false,
                 }),
                 bunny('Bai Jamjuree', {
-                    weights: [500, 600],
+                    weights: [500],
                     subsets: ['thai', 'latin'],
                     preload: false,
                 }),
