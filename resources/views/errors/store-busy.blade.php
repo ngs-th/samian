@@ -16,7 +16,7 @@
 <body class="flex min-h-screen items-center justify-center bg-surface-base font-sans text-body leading-[1.65] text-text-primary antialiased">
     <main class="w-full max-w-md px-4 py-10 text-center" data-testid="error-503">
         <div class="mb-6 text-2xl font-semibold">เสมียน</div>
-        <flux:card>
+        <flux:card class="dark:bg-surface-raised!">
             <div class="flex flex-col items-center gap-3">
                 <flux:heading size="lg" level="1">ระบบไม่ว่างชั่วคราว</flux:heading>
                 <flux:text data-testid="error-503-message" data-outcome="{{ $outcome }}">{{ $message }}</flux:text>

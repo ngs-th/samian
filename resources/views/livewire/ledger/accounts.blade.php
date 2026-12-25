@@ -6,17 +6,17 @@
     @endif
 
     @if ($accounts === [])
-        <flux:card>
+        <flux:card class="dark:bg-surface-raised!">
             <flux:text>ยังไม่มีบัญชีเงินจริง</flux:text>
         </flux:card>
     @else
-        <flux:card class="mb-5">
+        <flux:card class="mb-5 dark:bg-surface-raised!">
             <flux:text size="sm">ยอดเงินจริงรวม (ไม่รวมกระเป๋าจัดสรร)</flux:text>
             <div data-testid="money-hero" class="money-hero mt-1 text-money-hero font-medium tracking-tight sm:text-money-hero-wide" aria-label="ยอดเงินจริงรวม {{ \App\Domain\Ledger\Satang::hero($totalSatang) }}">{{ \App\Domain\Ledger\Satang::hero($totalSatang) }}</div>
         </flux:card>
 
         {{-- Desktop table (md and up) --}}
-        <flux:card class="hidden md:block">
+        <flux:card class="hidden md:block dark:bg-surface-raised!">
             <flux:table class="w-full" style="table-layout: auto">
                 <flux:table.columns>
                     <flux:table.column>บัญชี</flux:table.column>
@@ -62,7 +62,7 @@
         {{-- Mobile 2-line list (< md) --}}
         <div class="flex flex-col gap-3 md:hidden">
             @foreach ($accounts as $item)
-                <flux:card wire:key="account-mobile-{{ $item->id }}" class="flex items-start justify-between gap-3">
+                <flux:card wire:key="account-mobile-{{ $item->id }}" class="flex items-start justify-between gap-3 dark:bg-surface-raised!">
                     <div class="min-w-0 flex-1">
                         <div class="flex items-baseline gap-1">
                             <span class="truncate text-sm font-medium {{ $item->isClosed() ? 'text-text-secondary' : '' }}">{{ $item->name }}</span>

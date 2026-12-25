@@ -31,7 +31,7 @@
 <body class="flex min-h-screen items-center justify-center bg-surface-base font-sans text-body leading-[1.65] text-text-primary antialiased">
     <main class="w-full max-w-md px-4 py-10 text-center" data-testid="error-404">
         <div class="mb-6 text-2xl font-semibold">เสมียน</div>
-        <flux:card>
+        <flux:card class="dark:bg-surface-raised!">
             <div class="flex flex-col items-center gap-3">
                 <flux:heading size="lg" level="1">ไม่พบหน้านี้ในบัญชีนี้</flux:heading>
                 @if ($activeWorkspace !== null)

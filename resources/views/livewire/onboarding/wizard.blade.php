@@ -73,7 +73,7 @@
                     <flux:text size="sm" class="mt-1">เชื่อมต่อ AI agent หรือมือถือได้ภายหลังในหน้าตั้งค่า</flux:text>
                 </div>
 
-                <flux:card class="flex items-center justify-between gap-3">
+                <flux:card class="flex items-center justify-between gap-3 dark:bg-surface-overlay!">
                     <div>
                         <flux:heading>เชื่อม AI agent ผ่าน MCP</flux:heading>
                         <flux:subheading size="sm">จะเปิดใช้งานในรอบถัดไป</flux:subheading>
@@ -81,7 +81,7 @@
                     <flux:button variant="outline" size="sm" disabled class="h-auto min-h-10 max-w-full min-w-0 whitespace-normal!">ตั้งค่า</flux:button>
                 </flux:card>
 
-                <flux:card class="flex flex-wrap items-center justify-between gap-3">
+                <flux:card class="flex flex-wrap items-center justify-between gap-3 dark:bg-surface-overlay!">
                     <div>
                         <flux:heading>จับคู่แอปมือถือ</flux:heading>
                         <flux:subheading size="sm">จะเปิดใช้งานในรอบถัดไป</flux:subheading>

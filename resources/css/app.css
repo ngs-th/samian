@@ -130,6 +130,11 @@ html { background-color: var(--color-muji-bg); color: var(--color-muji-text); }
 [data-flux-modal] > dialog {
     background-color: var(--color-surface-overlay);
 }
+/* Flux inputs in dark dialogs are white/10 over surface-overlay (rgb 48,48,50),
+   which puts the placeholder at 4.23:1 (E01-REQ-52). Use the raised surface. */
+.dark [data-flux-modal] > dialog :is(input, select, textarea)[data-flux-control]:not(:disabled) {
+    background-color: var(--color-surface-raised);
+}
 h1[data-flux-heading] {
     font-family: var(--font-display);
     color: var(--color-text-bright);

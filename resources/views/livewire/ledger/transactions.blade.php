@@ -40,7 +40,7 @@
 
     {{-- Loading skeleton while filters/page fetch --}}
     <div wire:loading.delay.short data-testid="transactions-skeleton" class="flex flex-col gap-3">
-        <flux:card>
+        <flux:card class="dark:bg-surface-raised!">
             <flux:skeleton.group animate="pulse" class="flex flex-col gap-3">
                 <flux:skeleton.line class="w-1/3" />
                 <flux:skeleton.line class="w-2/3" />
@@ -56,14 +56,14 @@
                 <flux:button variant="ghost" size="sm" wire:click="$refresh" class="mt-2">ลองอีกครั้ง</flux:button>
             </flux:callout>
         @elseif ($result['items'] === [] && $result['total'] === 0 && $filtersActive)
-            <flux:card data-testid="filter-empty">
+            <flux:card class="dark:bg-surface-raised!" data-testid="filter-empty">
                 <flux:text>ไม่พบรายการตามเงื่อนไขนี้</flux:text>
                 <div class="mt-3">
                     <flux:button variant="outline" size="sm" wire:click="clearFilters">ล้างตัวกรอง</flux:button>
                 </div>
             </flux:card>
         @elseif ($result['items'] === [])
-            <flux:card data-testid="transactions-empty">
+            <flux:card class="dark:bg-surface-raised!" data-testid="transactions-empty">
                 <flux:text>ยังไม่มีรายการ</flux:text>
                 @if ($writable)
                     <div class="mt-3">
