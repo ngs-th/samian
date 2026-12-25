@@ -76,7 +76,8 @@
         const note = document.createElement('p');
         note.setAttribute('role', 'alert');
         note.dataset.storeBusy = outcome;
-        note.className = 'mb-3 rounded-md border border-amber-600/60 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100';
+        // The same caution palette as the uncertain-save callout in the workspace script.
+        note.className = 'mb-3 rounded-md border border-[#e5cfa0] bg-[#fbf5e8] px-3 py-2 text-sm text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
         note.textContent = text;
         (host || document.body).prepend(note);
         // A modal or a long page can hide the note; bring it into view.
