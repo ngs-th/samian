@@ -14,6 +14,143 @@
  *   no auto-resubmit). "รายการนี้ยังไม่ถูกบันทึก" only on rejected writes.
  * - Wires "ลองอีกครั้ง" retry after a failed server-side switch.
  */
+
+// The topmost open dialog, or null. A message put anywhere else sits behind the modal backdrop and
+// cannot be seen (E01-S11 TEA P1).
+const activeDialog = () => {
+    const dialogs = document.querySelectorAll('dialog[open]');
+
+    return dialogs[dialogs.length - 1] || null;
+};
+
+// The form of the topmost open dialog (or the dialog itself). Null when no dialog is open.
+const activeDialogBody = () => {
+    const dialog = activeDialog();
+
+    return dialog ? (dialog.querySelector('form') || dialog) : null;
+};
+
+// E01-S11: a 503 from the central store is shown in place on every page, the login page included.
+// It is registered before the workspace guard below, so pages without a workspace get it too.
+(() => {
+    if (!window.Livewire || typeof window.Livewire.interceptRequest !== 'function') {
+        return;
+    }
+
+    const payloadOf = (request) => {
+        try {
+            return JSON.parse(request.options.body || '{}');
+        } catch (e) {
+            return {};
+        }
+    };
+
+    // A lazy-load request only fills in content already on the page. Its failed 503 keeps the
+    // placeholder, and a note there would sit over the layout (E01-S9 TEA P2).
+    const isLazyLoad = (payload) => {
+        const calls = (payload.components || []).flatMap((component) => (Array.isArray(component?.calls) ? component.calls : []));
+
+        return calls.length > 0 && calls.every((call) => String(call?.method || '') === '__lazyLoad');
+    };
+
+    const clearStoreBusy = () => {
+        document.querySelectorAll('[data-store-busy]').forEach((old) => old.remove());
+    };
+
+    // Writes the message as a role="alert" line above the component that sent the
+    // request, so the form stays as it is. The 503 page carries the message and its outcome.
+    const showStoreBusy = (request, html) => {
+        let text = 'ระบบไม่ว่างชั่วคราว ลองใหม่อีกครั้ง';
+        let outcome = 'unknown';
+
+        try {
+            const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+            const message = doc.querySelector('[data-testid="error-503-message"]');
+
+            if (message) {
+                text = message.textContent.trim() || text;
+                outcome = message.dataset.outcome || outcome;
+            }
+        } catch (e) {
+            // Keep the generic line when the page cannot be read.
+        }
+
+        let componentId = '';
+
+        try {
+            const snapshot = JSON.parse(payloadOf(request).components?.[0]?.snapshot || '{}');
+            componentId = String(snapshot?.memo?.id || '');
+        } catch (e) {
+            componentId = '';
+        }
+
+        const host = componentId ? document.querySelector(`[wire\\:id="${CSS.escape(componentId)}"]`) : null;
+
+        clearStoreBusy();
+
+        const note = document.createElement('p');
+        note.setAttribute('role', 'alert');
+        note.dataset.storeBusy = outcome;
+        // The same caution palette as the uncertain-save callout in the workspace script.
+        note.className = 'mb-3 rounded-md border border-[#e5cfa0] bg-[#fbf5e8] px-3 py-2 text-sm text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
+        note.textContent = text;
+        const dialog = activeDialog();
+        (activeDialogBody() || host || document.body).prepend(note);
+
+        if (dialog) {
+            // When the dialog closes, the note goes back to the page, where it stays visible.
+            // #main-content is the page's own column. The workspace panel sits outside it, so a note
+            // prepended there would become a narrow column of its own and push the page aside.
+            const pageHost = document.querySelector('#main-content') || (host && !host.closest('dialog') ? host : document.body);
+            dialog.addEventListener('close', () => {
+                if (note.isConnected) {
+                    pageHost.prepend(note);
+                }
+            }, { once: true });
+        }
+
+        // A modal or a long page can hide the note; bring it into view.
+        note.scrollIntoView({ block: 'nearest' });
+
+        return outcome;
+    };
+
+    // Only the store's own 503 page is handled here. Maintenance mode and abort(503) keep Livewire's default.
+    const isStoreBusyPage = (html) => {
+        try {
+            const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+
+            return doc.querySelector('[data-testid="error-503-message"]') !== null;
+        } catch (e) {
+            return false;
+        }
+    };
+
+    window.Livewire.interceptRequest(({ request, onSuccess, onError }) => {
+        // The note describes the last refused request. The next success of a write or a page action makes it stale.
+        onSuccess(() => {
+            if (!isLazyLoad(payloadOf(request))) {
+                clearStoreBusy();
+            }
+        });
+
+        onError(({ response, body: responseBody, preventDefault }) => {
+            if (!response || response.status !== 503 || !isStoreBusyPage(responseBody)) {
+                return;
+            }
+
+            preventDefault();
+
+            if (isLazyLoad(payloadOf(request))) {
+                return;
+            }
+
+            const outcome = showStoreBusy(request, responseBody);
+            document.dispatchEvent(new CustomEvent('samian:store-busy', { detail: { outcome, request } }));
+        });
+    });
+})();
+
 (() => {
     const $ = (sel, root = document) => root.querySelector(sel);
     const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -253,27 +390,36 @@
     let saveUncertain = false;
 
     const showUncertainCallout = () => {
-        if ($('[data-testid="ws-uncertain-callout"]')) {
-            return;
+        // The page callout always stays in #main-content. It is still seen after a dialog closes, and it is
+        // the reason switching is blocked. An open dialog also gets its own copy, shown above the backdrop.
+        const page = $('#main-content');
+        const dialogBody = activeDialogBody();
+
+        const build = (testid, checkId) => {
+            const box = document.createElement('div');
+            box.setAttribute('data-testid', testid);
+            box.setAttribute('role', 'alert');
+            box.className = 'mb-6 rounded-xl border border-[#e5cfa0] bg-[#fbf5e8] px-3 py-2.5 text-sm text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
+            const text = document.createElement('span');
+            text.textContent = 'ยังไม่รู้ผลบันทึกล่าสุด ตรวจผลก่อนสลับบัญชี';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('data-testid', checkId);
+            btn.className = 'ms-3 underline';
+            btn.textContent = 'ตรวจผล';
+            btn.addEventListener('click', () => window.location.reload());
+            box.append(text, ' ', btn);
+
+            return box;
+        };
+
+        if (page && !page.querySelector('[data-testid="ws-uncertain-callout"]')) {
+            page.prepend(build('ws-uncertain-callout', 'ws-uncertain-check'));
         }
-        const main = $('#main-content');
-        if (!main) {
-            return;
+
+        if (dialogBody && !dialogBody.querySelector('[data-testid="ws-uncertain-callout-copy"]')) {
+            dialogBody.prepend(build('ws-uncertain-callout-copy', 'ws-uncertain-check-copy'));
         }
-        const box = document.createElement('div');
-        box.setAttribute('data-testid', 'ws-uncertain-callout');
-        box.setAttribute('role', 'alert');
-        box.className = 'mb-6 rounded-xl border border-[#e5cfa0] bg-[#fbf5e8] px-3 py-2.5 text-sm text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
-        const text = document.createElement('span');
-        text.textContent = 'ยังไม่รู้ผลบันทึกล่าสุด ตรวจผลก่อนสลับบัญชี';
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.setAttribute('data-testid', 'ws-uncertain-check');
-        btn.className = 'ms-3 underline';
-        btn.textContent = 'ตรวจผล';
-        btn.addEventListener('click', () => window.location.reload());
-        box.append(text, ' ', btn);
-        main.prepend(box);
     };
 
     const isSaving = () => livewireInFlight > 0 || $$('[data-loading="true"]').length > 0;
@@ -476,6 +622,23 @@
         return calls.length > 0 && calls.every((call) => String(call?.method || '') === '__lazyLoad');
     };
 
+    // A 503 from the central store (E01-REQ-40) ends in the store-busy listener below.
+    document.addEventListener('samian:store-busy', ({ detail }) => {
+        // Only a write whose outcome is unknown needs the uncertain callout (the same rule as a 5xx write).
+        let readOnly = true;
+
+        try {
+            readOnly = isReadOnlyPayload(JSON.parse(detail.request.options.body || '{}'));
+        } catch (e) {
+            readOnly = false;
+        }
+
+        if (detail.outcome === 'unknown' && !readOnly) {
+            saveUncertain = true;
+            showUncertainCallout();
+        }
+    });
+
     if (window.Livewire && typeof window.Livewire.interceptRequest === 'function') {
         window.Livewire.interceptRequest(({ request, onSend, onFinish, onFailure, onError }) => {
             let counted = false;
@@ -529,7 +692,7 @@
                     preventDefault();
                     return;
                 }
-                if (response && response.status >= 500 && !readOnly) {
+                if (response && response.status >= 500 && response.status !== 503 && !readOnly) {
                     saveUncertain = true;
                     showUncertainCallout();
                 }

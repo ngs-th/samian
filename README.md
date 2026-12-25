@@ -67,7 +67,7 @@ This repository is the clean public home for the next phase of `samian.app`. Fea
 
 ## Running the scheduler
 
-Login and switch counters keep one cache row per counter key, and a new window replaces that row. The `samian:cache-prune-expired` command deletes the rows of keys that have stopped being used, and Laravel's scheduler runs it every minute. A self-hosted install must run the scheduler, or those rows are never removed:
+Login and switch counters keep one cache row per counter key, and a new window replaces that row. The `samian:cache-prune-expired` command deletes the rows of keys that have stopped being used, and Laravel's scheduler runs it every minute. The `samian:session-prune-expired` command deletes expired session rows in small batches every five minutes. A self-hosted install must run the scheduler, or those rows are never removed:
 
 ```bash
 * * * * * cd /path/to/samian && php artisan schedule:run >> /dev/null 2>&1

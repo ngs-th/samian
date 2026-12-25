@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
@@ -162,21 +161,7 @@ final class ThrottleReservation
      */
     private static function isBusy(Throwable $e): bool
     {
-        for ($current = $e; $current !== null; $current = $current->getPrevious()) {
-            if ($current instanceof LockTimeoutException) {
-                return true;
-            }
-
-            $message = strtolower($current->getMessage());
-
-            if (str_contains($message, 'database is locked')
-                || str_contains($message, 'database table is locked')
-                || str_contains($message, 'sqlite_busy')) {
-                return true;
-            }
-        }
-
-        return false;
+        return StoreBusy::isBusy($e);
     }
 
     /** The limiter may use its own cache store (cache.limiter). */

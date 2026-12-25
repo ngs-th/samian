@@ -6,6 +6,8 @@ use App\Domain\Tenant\Support\TenantContext;
 use App\Domain\Tenant\Support\TenantProvisioning;
 use App\Domain\Tenant\Support\WorkspaceSwitchService;
 use App\Domain\Tenant\Tenant;
+use App\Support\Session\StoreUnavailable;
+use App\Support\StoreBusy;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Livewire\Attributes\Locked;
@@ -68,7 +70,15 @@ final class WorkspacePanel extends Component
         try {
             $created = $provisioning->provisionOwner($this->missingType, $clean, $ownerId);
             $result = $switcher->switchTo($request, $ownerId, $created->id);
-        } catch (Throwable) {
+        } catch (StoreUnavailable $e) {
+            // The store refused the switch. The 503 page states the real outcome; it must not read as a failed add.
+            throw $e;
+        } catch (Throwable $e) {
+            // A busy store is not a failed add: the 503 page states the real outcome.
+            if (StoreBusy::isBusy($e)) {
+                throw $e;
+            }
+
             $active = app(TenantContext::class)->current();
             $badge = $active instanceof Tenant ? $active->badgeLabel() : $this->sourceBadge;
             $this->addError = 'สร้างบัญชีไม่สำเร็จ คุณยังอยู่ใน '.$badge;

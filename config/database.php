@@ -25,6 +25,8 @@ return [
             'journal_mode' => 'WAL',
             'synchronous' => 'NORMAL',
             'transaction_mode' => 'IMMEDIATE',
+            // Query errors on the central store (which holds session rows) must not show the bound session values.
+            'mask_bindings_in_exception_messages' => true,
         ],
 
         /*

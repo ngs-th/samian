@@ -5,6 +5,9 @@ namespace App\Livewire\Auth;
 use App\Domain\Tenant\Support\TenantProvisioning;
 use App\Domain\Tenant\Support\WorkspaceSession;
 use App\Models\User;
+use App\Support\Session\StoreOutcome;
+use App\Support\Session\StoreUnavailable;
+use App\Support\StoreBusy;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -57,7 +60,12 @@ final class Register extends Component
                 'email' => $this->email,
                 'password' => $this->password,
             ]);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            // A busy store is not a taken email: the insert did not run, so nothing was created.
+            if (StoreBusy::isBusy($e)) {
+                throw new StoreUnavailable(StoreOutcome::NotDone, $e);
+            }
+
             $this->addError('email', 'อีเมลนี้ถูกใช้งานแล้ว');
 
             return;
@@ -65,12 +73,20 @@ final class Register extends Component
 
         try {
             $tenant = $provisioning->provisionOwner($this->tenant_type, $name, (int) $user->id);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            // The account row exists, so the outcome is unknown and the row is kept for the user to check.
+            if (StoreBusy::isBusy($e)) {
+                throw new StoreUnavailable(StoreOutcome::Unknown, $e);
+            }
+
             $user->delete();
             $this->addError('tenant_name', 'สร้างบัญชีไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
 
             return;
         }
+
+        // The account and workspace rows now exist, so a session that is not saved must not read as "not logged in".
+        request()->attributes->set(StoreOutcome::ACCOUNT_CREATED, true);
 
         $user->forceFill(['last_tenant_id' => $tenant->id])->save();
 
