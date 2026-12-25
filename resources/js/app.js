@@ -15,6 +15,19 @@
  * - Wires "ลองอีกครั้ง" retry after a failed server-side switch.
  */
 
+// The topmost open dialog's form (or the dialog itself). A message put anywhere else sits behind
+// the modal backdrop and cannot be seen (E01-S11 TEA P1). Returns null when no dialog is open.
+const activeDialogBody = () => {
+    const dialogs = document.querySelectorAll('dialog[open]');
+    const dialog = dialogs[dialogs.length - 1];
+
+    if (!dialog) {
+        return null;
+    }
+
+    return dialog.querySelector('form') || dialog;
+};
+
 // E01-S11: a 503 from the central store is shown in place on every page, the login page included.
 // It is registered before the workspace guard below, so pages without a workspace get it too.
 (() => {
@@ -79,7 +92,7 @@
         // The same caution palette as the uncertain-save callout in the workspace script.
         note.className = 'mb-3 rounded-md border border-[#e5cfa0] bg-[#fbf5e8] px-3 py-2 text-sm text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
         note.textContent = text;
-        (host || document.body).prepend(note);
+        (activeDialogBody() || host || document.body).prepend(note);
         // A modal or a long page can hide the note; bring it into view.
         note.scrollIntoView({ block: 'nearest' });
 
@@ -361,11 +374,16 @@
     let saveUncertain = false;
 
     const showUncertainCallout = () => {
-        if ($('[data-testid="ws-uncertain-callout"]')) {
+        // Shown where an open dialog can show it. An earlier callout moves into the dialog.
+        const target = activeDialogBody() || $('#main-content');
+        const existing = $('[data-testid="ws-uncertain-callout"]');
+        if (existing) {
+            if (target && !target.contains(existing) && target !== $('#main-content')) {
+                target.prepend(existing);
+            }
             return;
         }
-        const main = $('#main-content');
-        if (!main) {
+        if (!target) {
             return;
         }
         const box = document.createElement('div');
@@ -381,7 +399,7 @@
         btn.textContent = 'ตรวจผล';
         btn.addEventListener('click', () => window.location.reload());
         box.append(text, ' ', btn);
-        main.prepend(box);
+        target.prepend(box);
     };
 
     const isSaving = () => livewireInFlight > 0 || $$('[data-loading="true"]').length > 0;
