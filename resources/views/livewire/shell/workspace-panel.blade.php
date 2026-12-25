@@ -20,7 +20,9 @@
                     <flux:modal.close>
                         <flux:button type="button" variant="ghost" data-testid="ws-add-cancel">ยกเลิก</flux:button>
                     </flux:modal.close>
-                    <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="create" data-testid="ws-add-submit">
+                    {{-- No wire:loading.attr here: Livewire already disables the form's submit button while the request runs
+                         and enables it again when the request ends. A second attribute restored its captured state after the end. --}}
+                    <flux:button type="submit" variant="primary" wire:target="create" data-testid="ws-add-submit">
                         <span wire:loading.remove wire:target="create">สร้างบัญชี</span>
                         <span wire:loading wire:target="create">กำลังสร้าง…</span>
                     </flux:button>

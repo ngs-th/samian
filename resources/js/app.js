@@ -99,7 +99,9 @@ const activeDialogBody = () => {
 
         if (dialog) {
             // When the dialog closes, the note goes back to the page, where it stays visible.
-            const pageHost = host && !host.closest('dialog') ? host : document.body;
+            // #main-content is the page's own column. The workspace panel sits outside it, so a note
+            // prepended there would become a narrow column of its own and push the page aside.
+            const pageHost = document.querySelector('#main-content') || (host && !host.closest('dialog') ? host : document.body);
             dialog.addEventListener('close', () => {
                 if (note.isConnected) {
                     pageHost.prepend(note);
@@ -138,6 +140,15 @@ const activeDialogBody = () => {
             }
 
             preventDefault();
+
+            // Livewire ends a message's loading state (wire:loading, wire:loading.attr) only after a success.
+            // Once this handler has taken the error, nothing else ends it: the button stayed disabled and
+            // "กำลังสร้าง…" stayed on screen. Ending each message restores both as they were before the request.
+            [...(request.messages || [])].forEach((message) => {
+                if (typeof message.invokeOnFinish === 'function') {
+                    message.invokeOnFinish();
+                }
+            });
 
             if (isLazyLoad(payloadOf(request))) {
                 return;
