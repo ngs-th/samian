@@ -22,3 +22,7 @@
 <style>.probe { color: #000; }</style>
 <span style="font-size:11px"></span>
 <span class="font-[Arial]"></span>
+<span style="font: 11px Arial"></span>
+<script>el.style.fontSize='11px'</script>
+@style(['display:none' => in_array($x, [1]), 'color: #fff' => $b])
+<span class="drop-shadow-none"></span>

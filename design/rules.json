@@ -25,7 +25,7 @@
     },
     {
       "id": "inline-color",
-      "pattern": "(?:style=\"[^\"]*|style='[^']*|\\.style\\.\\w*(?:[Cc]olor|[Bb]ackground)\\w*\\s*=\\s*[\"'`][^\"'`]*|@style\\([^)]*)(?:#[0-9a-fA-F]{3,8}\\b|rgba?\\(|hsla?\\(|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
+      "pattern": "(?:style=\"[^\"]*|style='[^']*|\\.style\\.\\w*(?:[Cc]olor|[Bb]ackground)\\w*\\s*=\\s*[\"'`][^\"'`]*|@style\\((?:[^()]|\\([^()]*\\))*)(?:#[0-9a-fA-F]{3,8}\\b|rgba?\\(|hsla?\\(|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
       "fix": "ใช้คลาสหรือ var(--color-...)"
     },
     {
@@ -35,7 +35,7 @@
     },
     {
       "id": "shadow-gradient",
-      "pattern": "(?<![\\w-])(?:shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl))?(?=[\\s\"'!/])|shadow-\\[[^\\]]*\\]|drop-shadow(?:-[\\w]+)?|bg-(?:linear|gradient)-[\\w-]+|backdrop-blur[\\w-]*)",
+      "pattern": "(?<![\\w-])(?:shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl))?(?=[\\s\"'!/])|shadow-\\[[^\\]]*\\]|drop-shadow(?!-none)(?:-[\\w]+)?|bg-(?:linear|gradient)-[\\w-]+|backdrop-blur[\\w-]*)",
       "fix": "แยกชั้นด้วยพื้นและเส้น"
     },
     {
@@ -66,7 +66,7 @@
     },
     {
       "id": "raw-type",
-      "pattern": "<style\\b|style=[\"'][^\"']*font-(?:size|family)|(?<![\\w-])font-\\[(?!\\d)",
+      "pattern": "<style\\b|style=[\"'][^\"']*(?:font-(?:size|family)|\\bfont:)|\\.style\\.font\\w*\\s*=|@style\\((?:[^()]|\\([^()]*\\))*font-(?:size|family)|(?<![\\w-])font-\\[(?!\\d)",
       "fix": "ใช้ font-display หรือ font-sans และคลาสขนาดตาม token"
     }
   ]
