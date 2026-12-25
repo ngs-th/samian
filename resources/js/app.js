@@ -141,15 +141,6 @@ const activeDialogBody = () => {
 
             preventDefault();
 
-            // Livewire ends a message's loading state (wire:loading, wire:loading.attr) only after a success.
-            // Once this handler has taken the error, nothing else ends it: the button stayed disabled and
-            // "กำลังสร้าง…" stayed on screen. Ending each message restores both as they were before the request.
-            [...(request.messages || [])].forEach((message) => {
-                if (typeof message.invokeOnFinish === 'function') {
-                    message.invokeOnFinish();
-                }
-            });
-
             if (isLazyLoad(payloadOf(request))) {
                 return;
             }
