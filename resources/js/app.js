@@ -14,6 +14,113 @@
  *   no auto-resubmit). "รายการนี้ยังไม่ถูกบันทึก" only on rejected writes.
  * - Wires "ลองอีกครั้ง" retry after a failed server-side switch.
  */
+
+// E01-S11: a 503 from the central store is shown in place on every page, the login page included.
+// It is registered before the workspace guard below, so pages without a workspace get it too.
+(() => {
+    if (!window.Livewire || typeof window.Livewire.interceptRequest !== 'function') {
+        return;
+    }
+
+    const payloadOf = (request) => {
+        try {
+            return JSON.parse(request.options.body || '{}');
+        } catch (e) {
+            return {};
+        }
+    };
+
+    // A lazy-load request only fills in content already on the page. Its failed 503 keeps the
+    // placeholder, and a note there would sit over the layout (E01-S9 TEA P2).
+    const isLazyLoad = (payload) => {
+        const calls = (payload.components || []).flatMap((component) => (Array.isArray(component?.calls) ? component.calls : []));
+
+        return calls.length > 0 && calls.every((call) => String(call?.method || '') === '__lazyLoad');
+    };
+
+    const clearStoreBusy = () => {
+        document.querySelectorAll('[data-store-busy]').forEach((old) => old.remove());
+    };
+
+    // Writes the message as a role="alert" line above the component that sent the
+    // request, so the form stays as it is. The 503 page carries the message and its outcome.
+    const showStoreBusy = (request, html) => {
+        let text = 'ระบบไม่ว่างชั่วคราว ลองใหม่อีกครั้ง';
+        let outcome = 'unknown';
+
+        try {
+            const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+            const message = doc.querySelector('[data-testid="error-503-message"]');
+
+            if (message) {
+                text = message.textContent.trim() || text;
+                outcome = message.dataset.outcome || outcome;
+            }
+        } catch (e) {
+            // Keep the generic line when the page cannot be read.
+        }
+
+        let componentId = '';
+
+        try {
+            const snapshot = JSON.parse(payloadOf(request).components?.[0]?.snapshot || '{}');
+            componentId = String(snapshot?.memo?.id || '');
+        } catch (e) {
+            componentId = '';
+        }
+
+        const host = componentId ? document.querySelector(`[wire\\:id="${CSS.escape(componentId)}"]`) : null;
+
+        clearStoreBusy();
+
+        const note = document.createElement('p');
+        note.setAttribute('role', 'alert');
+        note.dataset.storeBusy = outcome;
+        note.className = 'mb-3 rounded-md border border-amber-600/60 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100';
+        note.textContent = text;
+        (host || document.body).prepend(note);
+        // A modal or a long page can hide the note; bring it into view.
+        note.scrollIntoView({ block: 'nearest' });
+
+        return outcome;
+    };
+
+    // Only the store's own 503 page is handled here. Maintenance mode and abort(503) keep Livewire's default.
+    const isStoreBusyPage = (html) => {
+        try {
+            const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+
+            return doc.querySelector('[data-testid="error-503-message"]') !== null;
+        } catch (e) {
+            return false;
+        }
+    };
+
+    window.Livewire.interceptRequest(({ request, onSuccess, onError }) => {
+        // The note describes the last refused request. The next success of a write or a page action makes it stale.
+        onSuccess(() => {
+            if (!isLazyLoad(payloadOf(request))) {
+                clearStoreBusy();
+            }
+        });
+
+        onError(({ response, body: responseBody, preventDefault }) => {
+            if (!response || response.status !== 503 || !isStoreBusyPage(responseBody)) {
+                return;
+            }
+
+            preventDefault();
+
+            if (isLazyLoad(payloadOf(request))) {
+                return;
+            }
+
+            const outcome = showStoreBusy(request, responseBody);
+            document.dispatchEvent(new CustomEvent('samian:store-busy', { detail: { outcome, request } }));
+        });
+    });
+})();
+
 (() => {
     const $ = (sel, root = document) => root.querySelector(sel);
     const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -476,6 +583,23 @@
         return calls.length > 0 && calls.every((call) => String(call?.method || '') === '__lazyLoad');
     };
 
+    // A 503 from the central store (E01-REQ-40) ends in the store-busy listener below.
+    document.addEventListener('samian:store-busy', ({ detail }) => {
+        // Only a write whose outcome is unknown needs the uncertain callout (the same rule as a 5xx write).
+        let readOnly = true;
+
+        try {
+            readOnly = isReadOnlyPayload(JSON.parse(detail.request.options.body || '{}'));
+        } catch (e) {
+            readOnly = false;
+        }
+
+        if (detail.outcome === 'unknown' && !readOnly) {
+            saveUncertain = true;
+            showUncertainCallout();
+        }
+    });
+
     if (window.Livewire && typeof window.Livewire.interceptRequest === 'function') {
         window.Livewire.interceptRequest(({ request, onSend, onFinish, onFailure, onError }) => {
             let counted = false;
@@ -529,7 +653,7 @@
                     preventDefault();
                     return;
                 }
-                if (response && response.status >= 500 && !readOnly) {
+                if (response && response.status >= 500 && response.status !== 503 && !readOnly) {
                     saveUncertain = true;
                     showUncertainCallout();
                 }

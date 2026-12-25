@@ -8,6 +8,7 @@ use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Exceptions\InvalidTenantState;
 use App\Domain\Tenant\Manifest;
 use App\Domain\Tenant\Tenant;
+use App\Support\StoreBusy;
 use PDO;
 use PDOException;
 use Throwable;
@@ -94,7 +95,8 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
         } catch (Throwable $e) {
             $this->removeUnfinished($tenant->id);
 
-            throw $e instanceof InvalidTenantState
+            // A busy store is passed on unchanged, so the request can answer 503 instead of "provisioning failed".
+            throw $e instanceof InvalidTenantState || StoreBusy::isBusy($e)
                 ? $e
                 : new InvalidTenantState('TENANT_PROVISION_FAILED');
         }

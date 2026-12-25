@@ -11,3 +11,6 @@ Artisan::command('inspire', function () {
 // Removes expired login and switch counter rows (E01-REQ-39). Self-hosted installs must run the scheduler.
 // The overlap lock expires after 5 minutes if a run is killed. The default is 24 hours, which would stop the cleanup for a day.
 Schedule::command('samian:cache-prune-expired')->everyMinute()->withoutOverlapping(5);
+
+// Removes expired session rows in small batches (E01-REQ-40). Web requests no longer delete old sessions.
+Schedule::command('samian:session-prune-expired')->everyFiveMinutes()->withoutOverlapping(5);

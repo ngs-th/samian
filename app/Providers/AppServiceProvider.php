@@ -21,9 +21,13 @@ use App\Domain\Tenant\Support\WorkspaceActivator;
 use App\Domain\Tenant\Support\WorkspaceEntryResolver;
 use App\Domain\Tenant\Support\WorkspaceMenu;
 use App\Domain\Tenant\Support\WorkspaceSwitchService;
+use App\Http\Middleware\SamianStartSession;
+use App\Support\Session\SamianSessionHandler;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Http\Request;
+use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -49,6 +53,12 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(LedgerWriter::class);
         $this->app->bind(TenantExport::class, fn (): TenantExport => new TenantExport(TenantExport::defaultRoot()));
         $this->app->bind(TenantBackup::class, fn ($app): TenantBackup => new TenantBackup($app->make(TenantRegistry::class), $app->make(TenantDatabaseProvisioner::class), $app->make(TenantContext::class), $app->make(LedgerDatabase::class), TenantBackup::defaultRoot()));
+
+        // Same wiring as the framework's StartSession binding, for the replacement in bootstrap/app.php.
+        $this->app->singleton(SamianStartSession::class, fn ($app): SamianStartSession => new SamianStartSession(
+            $app->make(SessionManager::class),
+            fn () => $app->make(CacheFactory::class),
+        ));
     }
 
     public function boot(): void
@@ -59,6 +69,23 @@ class AppServiceProvider extends ServiceProvider
 
         $this->stampSnapshotEpoch();
         $this->configureRateLimits();
+        $this->configureGuardedSessions();
+    }
+
+    /**
+     * The database session driver writes through SamianSessionHandler, which
+     * refuses a write that would overwrite a newer row (E01-REQ-48). The
+     * manager wraps the handler in the same store, cookie, and encryption
+     * settings as the framework's driver. Same connection and table.
+     */
+    private function configureGuardedSessions(): void
+    {
+        $this->app['session']->extend('database', fn ($app): SamianSessionHandler => new SamianSessionHandler(
+            $app['db']->connection(config('session.connection')),
+            config('session.table'),
+            config('session.lifetime'),
+            $app,
+        ));
     }
 
     /**
