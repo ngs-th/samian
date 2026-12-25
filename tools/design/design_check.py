@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pre-merge design check for E01-REQ-51..53.
 
-usage: python3 -I tools/design/design_check.py <target-ref>   (default: main)
+usage: python3 -I tools/design/design_check.py <target-ref>   (default: origin/main)
 
 1. Fails when the target ref does not exist.
 2. Reads design/rules.json and design/baseline.json from the TARGET ref, never from the working tree.
@@ -49,6 +49,12 @@ def main(ref):
     code, out = run([str(TOOLS / "check_ui.py"), str(tmp / "rules.json"), "resources", "--baseline", str(tmp / "baseline.json")])
     print(out)
     if code != 0: failures.append("check_ui: violations above the target baseline")
+    current_base = tmp / "current-baseline.json"
+    code, out = run([str(TOOLS / "check_ui.py"), str(tmp / "rules.json"), "resources", "--save-baseline", str(current_base)])
+    if code != 0 or not current_base.exists():
+        failures.append("check_ui: could not record the current counts")
+    elif json.loads(current_base.read_text()) != json.loads((ROOT / "design/baseline.json").read_text()):
+        failures.append("design/baseline.json differs from the current counts: lower it when a count drops, never raise it")
 
     code, out = run([str(TOOLS / "check_ui.py"), str(tmp / "rules.json"), str(TOOLS / "fixtures")])
     rule_ids = set(re.findall(r'"id":\s*"([^"]+)"', rules))
@@ -94,4 +100,4 @@ def main(ref):
     print("DESIGN CHECK PASS"); return 0
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "main"))
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "origin/main"))

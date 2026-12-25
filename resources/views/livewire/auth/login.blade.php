@@ -1,5 +1,5 @@
 <div>
-    <flux:card>
+    <flux:card class="dark:bg-surface-raised!">
         <form wire:submit="login" class="flex flex-col gap-4">
             <flux:heading size="lg" level="1">เข้าสู่ระบบ</flux:heading>
 

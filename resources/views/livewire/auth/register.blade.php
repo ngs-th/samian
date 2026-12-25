@@ -1,5 +1,5 @@
 <div>
-    <flux:card>
+    <flux:card class="dark:bg-surface-raised!">
         <form wire:submit="register" class="flex flex-col gap-4">
             <flux:heading size="lg" level="1">สมัครใช้งาน</flux:heading>
             <flux:text size="sm">หนึ่งอีเมลใช้ได้ทั้งบัญชีส่วนตัวและบริษัท สลับได้ภายหลัง สร้างแล้วเปลี่ยนประเภทของบัญชีนั้นไม่ได้</flux:text>

@@ -55,7 +55,7 @@
             "@php artisan test"
         ],
         "design-check": [
-            "python3 -I tools/design/design_check.py main"
+            "python3 -I tools/design/design_check.py origin/main"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

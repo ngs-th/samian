@@ -117,6 +117,12 @@ html { background-color: var(--color-muji-bg); color: var(--color-muji-text); }
 [data-flux-error] {
     color: var(--color-negative);
 }
+:is(input, textarea)[data-flux-control]::placeholder {
+    color: var(--color-text-secondary);
+}
+[data-flux-sidebar-group] > button > span {
+    color: var(--color-text-secondary);
+}
 /* Colour only: Flux borders are below 3:1, and page titles use the display face. */
 :is(input, select, textarea)[data-flux-control]:not([data-invalid]) {
     border-color: var(--field-border);

@@ -13,7 +13,7 @@
     </div>
 
     @if ($step === 1)
-        <flux:card>
+        <flux:card class="dark:bg-surface-raised!">
             <form wire:submit="nextFromType" class="flex flex-col gap-5">
                 <div>
                     <flux:subheading size="sm">ขั้น 1 จาก 3</flux:subheading>
@@ -37,7 +37,7 @@
             </form>
         </flux:card>
     @elseif ($step === 2)
-        <flux:card>
+        <flux:card class="dark:bg-surface-raised!">
             <form wire:submit="completeFirstAccount" class="flex flex-col gap-5">
                 <div>
                     <flux:subheading size="sm">ขั้น 2 จาก 3 · บัญชีเงินจริงอันแรก</flux:subheading>
@@ -65,7 +65,7 @@
             </form>
         </flux:card>
     @else
-        <flux:card>
+        <flux:card class="dark:bg-surface-raised!">
             <div class="flex flex-col gap-5">
                 <div>
                     <flux:subheading size="sm">ขั้น 3 จาก 3 · เชื่อมต่อ (ข้ามได้)</flux:subheading>

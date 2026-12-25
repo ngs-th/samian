@@ -19,3 +19,6 @@
 <script>el.style.background='#ff0000'</script>
 <span class="shadow-[0_0_4px_#000] drop-shadow-lg"></span>
 @style(['color: #fff' => $a])
+<style>.probe { color: #000; }</style>
+<span style="font-size:11px"></span>
+<span class="font-[Arial]"></span>

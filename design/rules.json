@@ -63,6 +63,11 @@
       "id": "svg-color",
       "pattern": "\\b(?:fill|stroke|stop-color|flood-color|lighting-color)=(?:\"[^\"]*?|'[^']*?)(?:#[0-9a-fA-F]{3,8}\\b|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
       "fix": "ใช้ class เช่น fill-current หรือ stroke-text-secondary"
+    },
+    {
+      "id": "raw-type",
+      "pattern": "<style\\b|style=[\"'][^\"']*font-(?:size|family)|(?<![\\w-])font-\\[(?!\\d)",
+      "fix": "ใช้ font-display หรือ font-sans และคลาสขนาดตาม token"
     }
   ]
 }
