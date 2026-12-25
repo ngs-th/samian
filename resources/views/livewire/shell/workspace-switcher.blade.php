@@ -18,7 +18,7 @@
             <flux:icon name="chevron-down" variant="micro" class="size-3.5 shrink-0" aria-hidden="true" />
         </flux:button>
 
-        <flux:menu class="w-[calc(100vw-2rem)] max-w-sm">
+        <flux:menu class="w-[calc(100vw-2rem)] max-w-sm dark:bg-surface-overlay!">
             <flux:menu.heading>กำลังใช้ {{ $currentBadge }}</flux:menu.heading>
             <flux:menu.separator />
 

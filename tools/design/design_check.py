@@ -3,32 +3,44 @@
 
 usage: python3 -I tools/design/design_check.py <target-ref>   (default: main)
 
-1. Reads design/rules.json and design/baseline.json from the TARGET ref, never from the working tree.
+1. Fails when the target ref does not exist.
+2. Reads design/rules.json and design/baseline.json from the TARGET ref, never from the working tree.
    If the target has no design files yet (first introduction), it says so and uses the working tree.
-2. Runs check_ui.py on resources against that baseline (fails when a rule rises above it).
-3. Regenerates tokens.css from tokens.json in a temp dir: fails on a contrast pair below its minimum,
+3. Runs check_ui.py on resources against that baseline (fails when a rule rises above it).
+4. Compares contrast pairs with the target's design/tokens.json: a pair must not be removed or have its minimum lowered.
+5. Regenerates tokens.css from tokens.json in a temp dir: fails on a contrast pair below its minimum,
    and fails when resources/css/tokens.css differs from the generated file (drift).
-4. Fails when a CSS variable returned by Tenant::accentColor() is not defined in tokens.css.
-5. Negative control: every rule must flag at least one line in tools/design/fixtures.
+6. Fails when Tenant::accentColor() returns anything other than CSS variable names.
+7. Negative control: every rule must flag at least one line in tools/design/fixtures.
 """
-import pathlib, re, subprocess, sys, tempfile
+import json, pathlib, re, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools" / "design"
+NAMED = r"(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)"
 
-def target_file(ref, path):
+def git_show(ref, path):
     r = subprocess.run(["git", "show", f"{ref}:{path}"], capture_output=True, text=True, cwd=ROOT)
     return r.stdout if r.returncode == 0 else None
+
+def ref_exists(ref):
+    r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], capture_output=True, cwd=ROOT)
+    return r.returncode == 0
 
 def run(args):
     r = subprocess.run([sys.executable, "-I", *args], capture_output=True, text=True, cwd=ROOT)
     return r.returncode, (r.stdout + r.stderr).strip()
 
+def pairs(text):
+    return {(p["fg"], p["bg"]): p["min"] for p in json.loads(text).get("contrast", [])}
+
 def main(ref):
+    if not ref_exists(ref):
+        print(f"FAIL unknown target ref: {ref}"); return 1
     failures = []
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="design-check-"))
-    rules = target_file(ref, "design/rules.json")
-    base = target_file(ref, "design/baseline.json")
+    rules = git_show(ref, "design/rules.json")
+    base = git_show(ref, "design/baseline.json")
     if rules is None or base is None:
         print(f"NOTE {ref} has no design/rules.json or baseline.json yet: first introduction, using the working tree")
         rules = (ROOT / "design/rules.json").read_text(); base = (ROOT / "design/baseline.json").read_text()
@@ -45,6 +57,16 @@ def main(ref):
     print("negative control: rules flagged in fixtures:", len(flagged & rule_ids), "of", len(rule_ids))
     if missing: failures.append(f"negative control: rules that did not flag their fixture: {missing}")
 
+    current_tokens = (ROOT / "design/tokens.json").read_text()
+    target_tokens = git_show(ref, "design/tokens.json")
+    if target_tokens is None:
+        print(f"NOTE {ref} has no design/tokens.json yet: contrast minimums are not compared")
+    else:
+        now = pairs(current_tokens)
+        for key, minimum in pairs(target_tokens).items():
+            if key not in now: failures.append(f"contrast pair removed: {key[0]} on {key[1]}")
+            elif now[key] < minimum: failures.append(f"contrast minimum lowered: {key[0]} on {key[1]} {now[key]} < {minimum}")
+
     code, out = run([str(TOOLS / "build_tokens.py"), "design/tokens.json", str(tmp)])
     print(out)
     if code != 0: failures.append("build_tokens: contrast pair below minimum or bad reference")
@@ -52,10 +74,15 @@ def main(ref):
     current = (ROOT / "resources/css/tokens.css").read_text()
     if generated != current: failures.append("drift: resources/css/tokens.css differs from tokens.json (regenerate)")
 
+    tenant = (ROOT / "app/Domain/Tenant/Tenant.php").read_text()
     defined = set(re.findall(r"(--[\w-]+)\s*:", current))
-    used = set(re.findall(r"var\((--[\w-]+)\)", (ROOT / "app/Domain/Tenant/Tenant.php").read_text()))
+    used = set(re.findall(r"var\((--[\w-]+)\)", tenant))
     undefined = sorted(used - defined)
     if undefined: failures.append(f"Tenant::accentColor() uses undefined variables: {undefined}")
+    m = re.search(r"function accentColor\(\)[^{]*\{(.*?)\n    \}", tenant, re.S)
+    body = m.group(1) if m else ""
+    if not m or "var(--" not in body or re.search(rf"#[0-9a-fA-F]{{3,8}}\b|\b(?:rgba?|hsla?|oklch)\(|\b{NAMED}\b", body):
+        failures.append("Tenant::accentColor() must return only var(--...) names")
 
     if failures:
         print("DESIGN CHECK FAIL"); [print(" -", f) for f in failures]; return 1

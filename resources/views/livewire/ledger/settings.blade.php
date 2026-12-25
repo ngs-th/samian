@@ -19,7 +19,7 @@
 
             @php $latestJob = $jobs[0] ?? null; @endphp
             @if ($latestJob !== null && $latestJob['status'] === 'building')
-                <div class="flex flex-col gap-2 rounded-lg border border-border-subtle p-3 " data-testid="export-building" role="status" aria-live="polite">
+                <div class="flex flex-col gap-2 rounded-lg border border-border-subtle p-3 dark:bg-surface-overlay " data-testid="export-building" role="status" aria-live="polite">
                     <div class="flex items-center gap-2 text-sm">
                         <flux:badge size="sm" color="zinc" variant="outline" class="border border-current! bg-transparent! text-text-secondary!" data-testid="export-progress-badge">กำลังสร้าง</flux:badge>
                         <span class="text-text-secondary">กำลังสร้างไฟล์ ZIP ของบัญชีนี้</span>
@@ -27,7 +27,7 @@
                     <flux:progress :value="60" data-testid="export-building-progress" />
                 </div>
             @elseif ($latestJob !== null && $latestJob['status'] === 'ready')
-                <div class="flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle p-3 text-sm " data-testid="export-ready-summary" role="status" aria-live="polite">
+                <div class="flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle p-3 text-sm dark:bg-surface-overlay " data-testid="export-ready-summary" role="status" aria-live="polite">
                     <flux:badge size="sm" color="zinc" variant="outline" class="border border-current! bg-transparent! text-positive!">พร้อมดาวน์โหลด</flux:badge>
                     <span class="text-text-secondary">{{ $latestJob['records_label'] }} รายการ · {{ $latestJob['size_label'] }} · <span class="money tabular-nums" title="SHA-256 {{ $latestJob['checksum_full'] }}">SHA-256 {{ $latestJob['checksum_short'] }}</span></span>
                     @if ($latestJob['download_url'])

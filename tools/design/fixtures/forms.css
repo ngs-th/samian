@@ -1,2 +1,4 @@
 /* Negative control for design_check.py: css-color must flag this line. */
 .fixture { color: #fff; }
+
+.probe-css { color: red; background: rgba(0, 0, 0, .5); outline-color: #fff8; }

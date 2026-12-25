@@ -8,3 +8,8 @@
 <button type="button">raw control</button>
 <p class="text-[12px]">size</p>
 <svg fill="#ff0000"></svg>
+
+<span class="text-[rgba(0,0,0,.5)] [color:#f00] shadow-red-500 max-xl:hidden shadow-2xs text-[.8rem]"></span>
+<span style='color:#f00'></span>
+<flux:badge color='red'>x</flux:badge>
+<script>el.style.color='#ff0000'</script>
