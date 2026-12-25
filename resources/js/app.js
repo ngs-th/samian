@@ -15,17 +15,19 @@
  * - Wires "ลองอีกครั้ง" retry after a failed server-side switch.
  */
 
-// The topmost open dialog's form (or the dialog itself). A message put anywhere else sits behind
-// the modal backdrop and cannot be seen (E01-S11 TEA P1). Returns null when no dialog is open.
-const activeDialogBody = () => {
+// The topmost open dialog, or null. A message put anywhere else sits behind the modal backdrop and
+// cannot be seen (E01-S11 TEA P1).
+const activeDialog = () => {
     const dialogs = document.querySelectorAll('dialog[open]');
-    const dialog = dialogs[dialogs.length - 1];
 
-    if (!dialog) {
-        return null;
-    }
+    return dialogs[dialogs.length - 1] || null;
+};
 
-    return dialog.querySelector('form') || dialog;
+// The form of the topmost open dialog (or the dialog itself). Null when no dialog is open.
+const activeDialogBody = () => {
+    const dialog = activeDialog();
+
+    return dialog ? (dialog.querySelector('form') || dialog) : null;
 };
 
 // E01-S11: a 503 from the central store is shown in place on every page, the login page included.
@@ -92,7 +94,19 @@ const activeDialogBody = () => {
         // The same caution palette as the uncertain-save callout in the workspace script.
         note.className = 'mb-3 rounded-md border border-[#e5cfa0] bg-[#fbf5e8] px-3 py-2 text-sm text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
         note.textContent = text;
+        const dialog = activeDialog();
         (activeDialogBody() || host || document.body).prepend(note);
+
+        if (dialog) {
+            // When the dialog closes, the note goes back to the page, where it stays visible.
+            const pageHost = host && !host.closest('dialog') ? host : document.body;
+            dialog.addEventListener('close', () => {
+                if (note.isConnected) {
+                    pageHost.prepend(note);
+                }
+            }, { once: true });
+        }
+
         // A modal or a long page can hide the note; bring it into view.
         note.scrollIntoView({ block: 'nearest' });
 
@@ -374,32 +388,36 @@ const activeDialogBody = () => {
     let saveUncertain = false;
 
     const showUncertainCallout = () => {
-        // Shown where an open dialog can show it. An earlier callout moves into the dialog.
-        const target = activeDialogBody() || $('#main-content');
-        const existing = $('[data-testid="ws-uncertain-callout"]');
-        if (existing) {
-            if (target && !target.contains(existing) && target !== $('#main-content')) {
-                target.prepend(existing);
-            }
-            return;
+        // The page callout always stays in #main-content. It is still seen after a dialog closes, and it is
+        // the reason switching is blocked. An open dialog also gets its own copy, shown above the backdrop.
+        const page = $('#main-content');
+        const dialogBody = activeDialogBody();
+
+        const build = (testid, checkId) => {
+            const box = document.createElement('div');
+            box.setAttribute('data-testid', testid);
+            box.setAttribute('role', 'alert');
+            box.className = 'mb-6 rounded-xl border border-[#e5cfa0] bg-[#fbf5e8] px-3 py-2.5 text-sm text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
+            const text = document.createElement('span');
+            text.textContent = 'ยังไม่รู้ผลบันทึกล่าสุด ตรวจผลก่อนสลับบัญชี';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('data-testid', checkId);
+            btn.className = 'ms-3 underline';
+            btn.textContent = 'ตรวจผล';
+            btn.addEventListener('click', () => window.location.reload());
+            box.append(text, ' ', btn);
+
+            return box;
+        };
+
+        if (page && !page.querySelector('[data-testid="ws-uncertain-callout"]')) {
+            page.prepend(build('ws-uncertain-callout', 'ws-uncertain-check'));
         }
-        if (!target) {
-            return;
+
+        if (dialogBody && !dialogBody.querySelector('[data-testid="ws-uncertain-callout-copy"]')) {
+            dialogBody.prepend(build('ws-uncertain-callout-copy', 'ws-uncertain-check-copy'));
         }
-        const box = document.createElement('div');
-        box.setAttribute('data-testid', 'ws-uncertain-callout');
-        box.setAttribute('role', 'alert');
-        box.className = 'mb-6 rounded-xl border border-[#e5cfa0] bg-[#fbf5e8] px-3 py-2.5 text-sm text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
-        const text = document.createElement('span');
-        text.textContent = 'ยังไม่รู้ผลบันทึกล่าสุด ตรวจผลก่อนสลับบัญชี';
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.setAttribute('data-testid', 'ws-uncertain-check');
-        btn.className = 'ms-3 underline';
-        btn.textContent = 'ตรวจผล';
-        btn.addEventListener('click', () => window.location.reload());
-        box.append(text, ' ', btn);
-        target.prepend(box);
     };
 
     const isSaving = () => livewireInFlight > 0 || $$('[data-loading="true"]').length > 0;
