@@ -1,0 +1,28 @@
+{{-- Negative control for design_check.py: every rule must flag at least one line here. Do not copy into resources. --}}
+<p class="text-text-primary text-red-500">palette</p>
+<p class="text-[#ff0000]">raw</p>
+<flux:badge color="red">flux</flux:badge>
+<p style="color: red">inline</p>
+<p class="sm:p-2">breakpoint</p>
+<div class="shadow-lg!">shadow</div>
+<button type="button">raw control</button>
+<p class="text-[12px]">size</p>
+<svg fill="#ff0000"></svg>
+
+<span class="text-[rgba(0,0,0,.5)] [color:#f00] shadow-red-500 max-xl:hidden shadow-2xs text-[.8rem]"></span>
+<span style='color:#f00'></span>
+<flux:badge color='red'>x</flux:badge>
+<script>el.style.color='#ff0000'</script>
+<span style="font-family:'Sarabun'; color:#fff"></span>
+<span style="color: {{ $a ? '#000' : '#fff' }}"></span>
+<svg><path fill="{{ $a ? '#fff' : 'none' }}"/></svg>
+<script>el.style.background='#ff0000'</script>
+<span class="shadow-[0_0_4px_#000] drop-shadow-lg"></span>
+@style(['color: #fff' => $a])
+<style>.probe { color: #000; }</style>
+<span style="font-size:11px"></span>
+<span class="font-[Arial]"></span>
+<span style="font: 11px Arial"></span>
+<script>el.style.fontSize='11px'</script>
+@style(['display:none' => in_array($x, [1]), 'color: #fff' => $b])
+<span class="drop-shadow-none"></span>

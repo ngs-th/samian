@@ -14,6 +14,11 @@ export default defineConfig({
                     subsets: ['thai', 'latin'],
                     preload: false,
                 }),
+                bunny('Bai Jamjuree', {
+                    weights: [500],
+                    subsets: ['thai', 'latin'],
+                    preload: false,
+                }),
             ],
         }),
         tailwindcss(),

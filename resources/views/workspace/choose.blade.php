@@ -1,5 +1,5 @@
 <div data-testid="ws-choose-page">
-    <flux:card>
+    <flux:card class="dark:bg-surface-raised!">
         <div class="flex flex-col gap-4">
             <flux:heading size="lg" level="1" class="text-center" data-testid="ws-choose-title">เข้าใช้บัญชีไหน</flux:heading>
 

@@ -2,7 +2,7 @@
     <div class="flex flex-col gap-3">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0">
-                <flux:text size="sm" class="text-[#6b7280] dark:text-[#888888]">ลูกค้า ผู้ขาย และคู่ค้าทั้งหมดของบัญชี {{ $tenant->badgeLabel() }}</flux:text>
+                <flux:text size="sm" class="text-text-secondary">ลูกค้า ผู้ขาย และคู่ค้าทั้งหมดของบัญชี {{ $tenant->badgeLabel() }}</flux:text>
             </div>
             @if ($writable)
                 <flux:button variant="primary" icon="plus" wire:click="openCreate" class="shrink-0 self-start" data-testid="counterparty-create-btn">เพิ่ม</flux:button>
@@ -21,7 +21,7 @@
         </div>
 
         @if ($filtersActive)
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6b7280] dark:text-[#888888]">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
                 <span data-testid="counterparty-result-count">แสดง {{ count($items) }} จาก {{ $total }} รายการ</span>
                 <button type="button" wire:click="clearFilters" class="underline" data-testid="counterparty-clear-filters">ล้างตัวกรอง</button>
             </div>
@@ -34,11 +34,11 @@
             <flux:button variant="ghost" size="sm" wire:click="$refresh" class="mt-2" data-testid="counterparties-retry">ลองอีกครั้ง</flux:button>
         </flux:callout>
     @elseif ($all === [])
-        <flux:card class="dark:bg-[#141414]!" data-testid="counterparties-empty">
+        <flux:card class="dark:bg-surface-raised!" data-testid="counterparties-empty">
             <div class="flex flex-col gap-1">
                 <flux:text>ยังไม่มีคู่ค้าในบัญชีนี้</flux:text>
                 @if ($writable)
-                    <flux:subheading size="sm" class="text-[#6b7280] dark:text-[#888888]">เพิ่มลูกค้า ผู้ขาย หรือคู่ค้าเพื่อผูกกับรายการและติดตามยอดค้างในอนาคต</flux:subheading>
+                    <flux:subheading size="sm" class="text-text-secondary">เพิ่มลูกค้า ผู้ขาย หรือคู่ค้าเพื่อผูกกับรายการและติดตามยอดค้างในอนาคต</flux:subheading>
                     <div class="mt-3">
                         <flux:button variant="primary" icon="plus" wire:click="openCreate" data-testid="counterparty-empty-create">เพิ่มคู่ค้าแรก</flux:button>
                     </div>
@@ -46,7 +46,7 @@
             </div>
         </flux:card>
     @elseif ($items === [])
-        <flux:card class="dark:bg-[#141414]!" data-testid="counterparties-filter-empty">
+        <flux:card class="dark:bg-surface-raised!" data-testid="counterparties-filter-empty">
             <flux:text>ไม่พบคู่ค้าตามเงื่อนไขนี้</flux:text>
             <div class="mt-3">
                 <flux:button variant="outline" size="sm" wire:click="clearFilters" data-testid="counterparty-filter-empty-clear">ล้างตัวกรอง</flux:button>
@@ -54,7 +54,7 @@
         </flux:card>
     @else
         {{-- Desktop table (lg and up) --}}
-        <flux:card class="hidden lg:block dark:bg-[#141414]!">
+        <flux:card class="hidden lg:block dark:bg-surface-raised!">
             <flux:table class="w-full" style="table-layout: fixed">
                 <flux:table.columns>
                     <flux:table.column>ชื่อ</flux:table.column>
@@ -68,16 +68,16 @@
                         <flux:table.row wire:key="cp-row-{{ $item->id }}" data-testid="cp-row-{{ $item->id }}" class="cursor-pointer" wire:click="openDetail({{ $item->id }})">
                             <flux:table.cell variant="strong" class="max-w-0">
                                 <span class="flex min-w-0 max-w-full items-baseline gap-1.5">
-                                    <span class="min-w-0 truncate {{ $item->isArchived() ? 'font-normal text-[#6b7280] dark:text-[#888888]' : '' }}" data-testid="cp-name-{{ $item->id }}">{{ $item->name }}</span>
+                                    <span class="min-w-0 truncate {{ $item->isArchived() ? 'font-normal text-text-secondary' : '' }}" data-testid="cp-name-{{ $item->id }}">{{ $item->name }}</span>
                                     @if ($item->isArchived())
-                                        <flux:badge size="sm" color="zinc" variant="outline" class="shrink-0 text-[#52525b] dark:text-[#a1a1aa]" data-testid="cp-archived-badge-{{ $item->id }}">เก็บถาวร</flux:badge>
+                                        <flux:badge size="sm" color="zinc" variant="outline" class="shrink-0 text-text-secondary" data-testid="cp-archived-badge-{{ $item->id }}">เก็บถาวร</flux:badge>
                                     @endif
                                 </span>
-                                <span class="mt-0.5 block truncate text-xs font-normal text-[#6b7280] dark:text-[#888888]">{{ $item->roleLabel() }}@if ($item->taxId) · เลขภาษี {{ $item->taxId }}@endif</span>
+                                <span class="mt-0.5 block truncate text-xs font-normal text-text-secondary">{{ $item->roleLabel() }}@if ($item->taxId) · เลขภาษี {{ $item->taxId }}@endif</span>
                             </flux:table.cell>
-                            <flux:table.cell align="end"><span class="money whitespace-nowrap text-[#6b7280] dark:text-[#888888]" data-testid="cp-owed-to-us-{{ $item->id }}">—</span></flux:table.cell>
-                            <flux:table.cell align="end"><span class="money whitespace-nowrap text-[#6b7280] dark:text-[#888888]" data-testid="cp-owed-by-us-{{ $item->id }}">—</span></flux:table.cell>
-                            <flux:table.cell><span class="text-[#6b7280] dark:text-[#888888]">—</span></flux:table.cell>
+                            <flux:table.cell align="end"><span class="money whitespace-nowrap text-text-secondary" data-testid="cp-owed-to-us-{{ $item->id }}">—</span></flux:table.cell>
+                            <flux:table.cell align="end"><span class="money whitespace-nowrap text-text-secondary" data-testid="cp-owed-by-us-{{ $item->id }}">—</span></flux:table.cell>
+                            <flux:table.cell><span class="text-text-secondary">—</span></flux:table.cell>
                             <flux:table.cell align="end">
                                 <flux:button size="sm" variant="ghost" icon="chevron-right" square wire:click.stop="openDetail({{ $item->id }})" aria-label="ดูรายละเอียด {{ $item->name }}" data-testid="cp-open-{{ $item->id }}" />
                             </flux:table.cell>
@@ -91,26 +91,26 @@
         <div class="flex flex-col gap-3 lg:hidden">
             @foreach ($items as $item)
                 <button type="button" wire:key="cp-card-{{ $item->id }}" wire:click="openDetail({{ $item->id }})" data-testid="cp-card-{{ $item->id }}"
-                    class="flex w-full flex-col gap-2 rounded-xl border border-[#e5e2dd] bg-white p-3 text-start dark:border-[#262626] dark:bg-[#141414]">
+                    class="flex w-full flex-col gap-2 rounded-xl border border-border-subtle bg-surface-raised p-3 text-start">
                     <span class="flex w-full items-start justify-between gap-3">
                         <span class="min-w-0 flex-1">
-                            <span class="block truncate text-sm font-medium {{ $item->isArchived() ? 'text-[#6b7280] dark:text-[#888888]' : '' }}" data-testid="cp-name-mobile-{{ $item->id }}">{{ $item->name }}</span>
+                            <span class="block truncate text-sm font-medium {{ $item->isArchived() ? 'text-text-secondary' : '' }}" data-testid="cp-name-mobile-{{ $item->id }}">{{ $item->name }}</span>
                             @if ($item->taxId)
-                                <span class="mt-0.5 block truncate text-xs text-[#6b7280] dark:text-[#888888]">เลขภาษี {{ $item->taxId }}</span>
+                                <span class="mt-0.5 block truncate text-xs text-text-secondary">เลขภาษี {{ $item->taxId }}</span>
                             @endif
                         </span>
                         <span class="shrink-0">
                             @if ($item->isArchived())
-                                <flux:badge size="sm" color="zinc" variant="outline" class="text-[#52525b]! dark:text-[#d4d4d8]!">เก็บถาวร</flux:badge>
+                                <flux:badge size="sm" color="zinc" variant="outline" class="text-text-primary!">เก็บถาวร</flux:badge>
                             @else
-                                <flux:badge size="sm" color="{{ $item->roleHint === 'vendor' ? 'amber' : ($item->roleHint === 'customer' ? 'sky' : 'zinc') }}" variant="outline" class="text-[#374151]! dark:text-[#d4d4d8]!">{{ $item->roleLabel() }}</flux:badge>
+                                <flux:badge size="sm" color="zinc" variant="outline" class="text-text-primary!">{{ $item->roleLabel() }}</flux:badge>
                             @endif
                         </span>
                     </span>
-                    <span class="grid w-full grid-cols-2 gap-2 text-xs text-[#6b7280] dark:text-[#888888]">
-                        <span>เขาค้างเรา <span class="money block whitespace-nowrap text-sm text-[#1f2937] dark:text-[#cccccc]" data-testid="cp-owed-to-us-mobile-{{ $item->id }}">—</span></span>
-                        <span>เราค้างเขา <span class="money block whitespace-nowrap text-sm text-[#1f2937] dark:text-[#cccccc]" data-testid="cp-owed-by-us-mobile-{{ $item->id }}">—</span></span>
-                        <span class="col-span-2">เอกสารล่าสุด <span class="block text-sm text-[#1f2937] dark:text-[#cccccc]" data-testid="cp-latest-doc-mobile-{{ $item->id }}">—</span></span>
+                    <span class="grid w-full grid-cols-2 gap-2 text-xs text-text-secondary">
+                        <span>เขาค้างเรา <span class="money block whitespace-nowrap text-sm text-text-primary" data-testid="cp-owed-to-us-mobile-{{ $item->id }}">—</span></span>
+                        <span>เราค้างเขา <span class="money block whitespace-nowrap text-sm text-text-primary" data-testid="cp-owed-by-us-mobile-{{ $item->id }}">—</span></span>
+                        <span class="col-span-2">เอกสารล่าสุด <span class="block text-sm text-text-primary" data-testid="cp-latest-doc-mobile-{{ $item->id }}">—</span></span>
                     </span>
                 </button>
             @endforeach
@@ -118,76 +118,76 @@
     @endif
 
     {{-- Detail flyout (W-10): info, net position, timeline, deferred IV button --}}
-    <flux:modal name="counterparty-detail" variant="flyout" position="right" class="w-full max-w-md dark:bg-[#141414]! dark:border-s-[#262626]!" data-testid="cp-detail">
+    <flux:modal name="counterparty-detail" variant="flyout" position="right" class="w-full max-w-md dark:bg-surface-raised! dark:border-s-border-subtle!" data-testid="cp-detail">
         @if ($detail)
             <div class="flex flex-col gap-4" data-testid="cp-detail-body">
                 <div class="pe-8">
                     <flux:subheading size="sm">รายละเอียดคู่ค้า</flux:subheading>
                     <flux:heading size="lg" level="3" class="mt-1 break-words">{{ $detail->name }}</flux:heading>
-                    <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#6b7280] dark:text-[#888888]">
+                    <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
                         <span>{{ $detail->roleLabel() }}</span>
                         @if ($detail->isArchived())
-                            <flux:badge size="sm" color="zinc" variant="outline" class="text-[#52525b]! dark:text-[#d4d4d8]!">เก็บถาวร</flux:badge>
+                            <flux:badge size="sm" color="zinc" variant="outline" class="text-text-primary!">เก็บถาวร</flux:badge>
                         @endif
                     </div>
                 </div>
 
-                <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8">
+                <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm">
                     บัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
                 </div>
 
                 <dl class="grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-2 text-sm">
-                    <dt class="text-[#6b7280] dark:text-[#888888]">เขาค้างเรา</dt><dd class="money text-[#6b7280] dark:text-[#888888]" data-testid="cp-detail-owed-to-us">—</dd>
-                    <dt class="text-[#6b7280] dark:text-[#888888]">เราค้างเขา</dt><dd class="money text-[#6b7280] dark:text-[#888888]" data-testid="cp-detail-owed-by-us">—</dd>
-                    <dt class="text-[#6b7280] dark:text-[#888888]">ยอดสุทธิ</dt><dd class="money text-[#6b7280] dark:text-[#888888]" data-testid="cp-detail-net">—</dd>
-                    <dt class="text-[#6b7280] dark:text-[#888888]">เอกสารล่าสุด</dt><dd class="text-[#6b7280] dark:text-[#888888]">—</dd>
+                    <dt class="text-text-secondary">เขาค้างเรา</dt><dd class="money text-text-secondary" data-testid="cp-detail-owed-to-us">—</dd>
+                    <dt class="text-text-secondary">เราค้างเขา</dt><dd class="money text-text-secondary" data-testid="cp-detail-owed-by-us">—</dd>
+                    <dt class="text-text-secondary">ยอดสุทธิ</dt><dd class="money text-text-secondary" data-testid="cp-detail-net">—</dd>
+                    <dt class="text-text-secondary">เอกสารล่าสุด</dt><dd class="text-text-secondary">—</dd>
                     @if ($detail->taxId)
-                        <dt class="text-[#6b7280] dark:text-[#888888]">เลขประจำตัวผู้เสียภาษี</dt><dd class="break-all">{{ $detail->taxId }}</dd>
+                        <dt class="text-text-secondary">เลขประจำตัวผู้เสียภาษี</dt><dd class="break-all">{{ $detail->taxId }}</dd>
                     @endif
                     @if ($detail->email)
-                        <dt class="text-[#6b7280] dark:text-[#888888]">อีเมล</dt><dd class="break-all">{{ $detail->email }}</dd>
+                        <dt class="text-text-secondary">อีเมล</dt><dd class="break-all">{{ $detail->email }}</dd>
                     @endif
                     @if ($detail->phone)
-                        <dt class="text-[#6b7280] dark:text-[#888888]">โทรศัพท์</dt><dd class="break-all">{{ $detail->phone }}</dd>
+                        <dt class="text-text-secondary">โทรศัพท์</dt><dd class="break-all">{{ $detail->phone }}</dd>
                     @endif
                     @if ($detail->address)
-                        <dt class="text-[#6b7280] dark:text-[#888888]">ที่อยู่</dt><dd class="break-words">{{ $detail->address }}</dd>
+                        <dt class="text-text-secondary">ที่อยู่</dt><dd class="break-words">{{ $detail->address }}</dd>
                     @endif
                     @if ($detail->notes)
-                        <dt class="text-[#6b7280] dark:text-[#888888]">บันทึก</dt><dd class="break-words">{{ $detail->notes }}</dd>
+                        <dt class="text-text-secondary">บันทึก</dt><dd class="break-words">{{ $detail->notes }}</dd>
                     @endif
                 </dl>
 
                 <div>
                     <flux:heading size="base" level="4">ไทม์ไลน์รายการ</flux:heading>
                     @if ($timeline === [])
-                        <flux:text size="sm" class="mt-2 text-[#6b7280] dark:text-[#888888]" data-testid="cp-timeline-empty">ยังไม่มีรายการที่ผูกกับคู่ค้านี้</flux:text>
+                        <flux:text size="sm" class="mt-2 text-text-secondary" data-testid="cp-timeline-empty">ยังไม่มีรายการที่ผูกกับคู่ค้านี้</flux:text>
                     @else
                         <ol class="mt-3 flex flex-col gap-3" data-testid="cp-timeline">
                             @foreach ($timeline as $tx)
                                 @php $neg = $tx->signedSatang < 0; $rev = $tx->isReversed(); @endphp
-                                <li class="flex items-start justify-between gap-3 border-s-2 border-[#e5e2dd] ps-3 dark:border-[#333333]" wire:key="cp-tl-{{ $tx->id }}" data-testid="cp-timeline-item-{{ $tx->id }}">
+                                <li class="flex items-start justify-between gap-3 border-s-2 border-border-subtle ps-3" wire:key="cp-tl-{{ $tx->id }}" data-testid="cp-timeline-item-{{ $tx->id }}">
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            <flux:badge size="sm" color="zinc" variant="outline" class="text-[#374151]! dark:text-[#d4d4d8]!">{{ $tx->kindLabel() }}</flux:badge>
-                                            <span class="text-xs text-[#6b7280] dark:text-[#888888]">{{ \App\Domain\Ledger\Satang::thaiDate($tx->effectiveDate) }}</span>
+                                            <flux:badge size="sm" color="zinc" variant="outline" class="text-text-primary!">{{ $tx->kindLabel() }}</flux:badge>
+                                            <span class="text-xs text-text-secondary">{{ \App\Domain\Ledger\Satang::thaiDate($tx->effectiveDate) }}</span>
                                             @if ($rev)
-                                                <span class="text-xs text-[#6b7280] dark:text-[#888888]">· กลับรายการแล้ว</span>
+                                                <span class="text-xs text-text-secondary">· กลับรายการแล้ว</span>
                                             @endif
                                         </div>
-                                        <div class="mt-1 truncate text-sm {{ $rev ? 'text-[#6b7280] dark:text-[#888888] line-through' : '' }}">{{ $tx->description !== '' ? $tx->description : $tx->kindLabel() }}</div>
-                                        <div class="mt-0.5 truncate text-xs text-[#6b7280] dark:text-[#888888]">{{ $tx->transferRoute() ?? $tx->accountName }}</div>
+                                        <div class="mt-1 truncate text-sm {{ $rev ? 'text-text-secondary line-through' : '' }}">{{ $tx->description !== '' ? $tx->description : $tx->kindLabel() }}</div>
+                                        <div class="mt-0.5 truncate text-xs text-text-secondary">{{ $tx->transferRoute() ?? $tx->accountName }}</div>
                                     </div>
-                                    <span class="money shrink-0 whitespace-nowrap text-sm {{ $neg ? 'text-[#9a5252] dark:text-[#b07878]' : 'text-[#3f7a3f] dark:text-[#6aaa6a]' }}" aria-label="{{ \App\Domain\Ledger\Satang::aria($tx->signedSatang) }}">{{ \App\Domain\Ledger\Satang::signed($tx->signedSatang) }}</span>
+                                    <span class="money shrink-0 whitespace-nowrap text-sm {{ $neg ? 'text-negative' : 'text-positive' }}" aria-label="{{ \App\Domain\Ledger\Satang::aria($tx->signedSatang) }}">{{ \App\Domain\Ledger\Satang::signed($tx->signedSatang) }}</span>
                                 </li>
                             @endforeach
                         </ol>
                     @endif
                 </div>
 
-                <div class="rounded-lg border border-[#e5e2dd] p-3 text-sm dark:border-[#262626]">
+                <div class="rounded-lg border border-border-subtle p-3 text-sm">
                     <flux:button variant="outline" icon="document-plus" disabled class="w-full" data-testid="cp-issue-invoice-btn">ออกใบแจ้งหนี้</flux:button>
-                    <flux:text size="sm" class="mt-2 text-[#6b7280] dark:text-[#888888]">ออกใบแจ้งหนี้และใบเสนอราคาจากคู่ค้านี้จะรองรับในขั้นถัดไป (E05)</flux:text>
+                    <flux:text size="sm" class="mt-2 text-text-secondary">ออกใบแจ้งหนี้และใบเสนอราคาจากคู่ค้านี้จะรองรับในขั้นถัดไป (E05)</flux:text>
                 </div>
 
                 @error('restore')
@@ -219,13 +219,13 @@
     </flux:modal>
 
     {{-- Create / edit modal --}}
-    <flux:modal name="counterparty-form" class="w-full max-w-lg border-t-4 border-t-[#7a6420] dark:border-t-[#aa9a6a] dark:bg-[#141414]!">
+    <flux:modal name="counterparty-form" class="w-full max-w-lg border-t-4 border-t-caution ">
         <form wire:submit="submitForm" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
                 <flux:heading size="lg" level="3" class="mt-1">{{ $editingId !== null ? 'แก้ไขคู่ค้า' : 'เพิ่มคู่ค้า' }}</flux:heading>
             </div>
-            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8">
+            <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm">
                 บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
             </div>
 
@@ -261,18 +261,18 @@
     </flux:modal>
 
     {{-- Archive confirm modal --}}
-    <flux:modal name="counterparty-archive" class="w-full max-w-lg border-t-4 border-t-[#7a6420] dark:border-t-[#aa9a6a] dark:bg-[#141414]!">
+    <flux:modal name="counterparty-archive" class="w-full max-w-lg border-t-4 border-t-caution ">
         <form wire:submit="submitArchive" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
                 <flux:heading size="lg" level="3" class="mt-1">เก็บคู่ค้าเข้าคลัง</flux:heading>
             </div>
-            <div class="rounded-lg bg-black/3 px-3 py-2 text-sm dark:bg-white/8">
+            <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm">
                 บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
             </div>
             <div class="text-sm">
                 <div class="font-medium">{{ $archiveName }}</div>
-                <div class="mt-1 text-[#5c5c5c] dark:text-[#9ca3af]">เก็บถาวรแล้วจะเลือกผูกกับรายการใหม่ไม่ได้ แต่รายการเก่ายังแสดงชื่อเดิมและกู้คืนได้</div>
+                <div class="mt-1 text-text-secondary">เก็บถาวรแล้วจะเลือกผูกกับรายการใหม่ไม่ได้ แต่รายการเก่ายังแสดงชื่อเดิมและกู้คืนได้</div>
             </div>
             <flux:error name="archive" />
             <div class="flex flex-wrap justify-end gap-2">

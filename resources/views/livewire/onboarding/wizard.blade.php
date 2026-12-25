@@ -8,12 +8,12 @@
 
     <div class="mb-5 flex items-center gap-2" aria-hidden="true">
         @foreach ([1, 2, 3] as $n)
-            <div class="h-1 flex-1 rounded-full {{ $n <= $step ? 'bg-[#7a6420] dark:bg-[#aa9a6a]' : 'bg-black/10 dark:bg-white/10' }}"></div>
+            <div class="h-1 flex-1 rounded-full {{ $n <= $step ? 'bg-action' : 'bg-border-subtle' }}"></div>
         @endforeach
     </div>
 
     @if ($step === 1)
-        <flux:card>
+        <flux:card class="dark:bg-surface-raised!">
             <form wire:submit="nextFromType" class="flex flex-col gap-5">
                 <div>
                     <flux:subheading size="sm">ขั้น 1 จาก 3</flux:subheading>
@@ -37,7 +37,7 @@
             </form>
         </flux:card>
     @elseif ($step === 2)
-        <flux:card>
+        <flux:card class="dark:bg-surface-raised!">
             <form wire:submit="completeFirstAccount" class="flex flex-col gap-5">
                 <div>
                     <flux:subheading size="sm">ขั้น 2 จาก 3 · บัญชีเงินจริงอันแรก</flux:subheading>
@@ -65,7 +65,7 @@
             </form>
         </flux:card>
     @else
-        <flux:card>
+        <flux:card class="dark:bg-surface-raised!">
             <div class="flex flex-col gap-5">
                 <div>
                     <flux:subheading size="sm">ขั้น 3 จาก 3 · เชื่อมต่อ (ข้ามได้)</flux:subheading>
@@ -73,7 +73,7 @@
                     <flux:text size="sm" class="mt-1">เชื่อมต่อ AI agent หรือมือถือได้ภายหลังในหน้าตั้งค่า</flux:text>
                 </div>
 
-                <flux:card class="flex items-center justify-between gap-3">
+                <flux:card class="flex items-center justify-between gap-3 dark:bg-surface-overlay!">
                     <div>
                         <flux:heading>เชื่อม AI agent ผ่าน MCP</flux:heading>
                         <flux:subheading size="sm">จะเปิดใช้งานในรอบถัดไป</flux:subheading>
@@ -81,7 +81,7 @@
                     <flux:button variant="outline" size="sm" disabled class="h-auto min-h-10 max-w-full min-w-0 whitespace-normal!">ตั้งค่า</flux:button>
                 </flux:card>
 
-                <flux:card class="flex flex-wrap items-center justify-between gap-3">
+                <flux:card class="flex flex-wrap items-center justify-between gap-3 dark:bg-surface-overlay!">
                     <div>
                         <flux:heading>จับคู่แอปมือถือ</flux:heading>
                         <flux:subheading size="sm">จะเปิดใช้งานในรอบถัดไป</flux:subheading>
