@@ -92,7 +92,7 @@ const activeDialogBody = () => {
         note.setAttribute('role', 'alert');
         note.dataset.storeBusy = outcome;
         // The same caution palette as the uncertain-save callout in the workspace script.
-        note.className = 'mb-3 rounded-md border border-[#e5cfa0] bg-[#fbf5e8] px-3 py-2 text-sm text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
+        note.className = 'mb-3 rounded-md border border-caution bg-surface-raised px-3 py-2 text-sm text-caution';
         note.textContent = text;
         const dialog = activeDialog();
         (activeDialogBody() || host || document.body).prepend(note);
@@ -181,9 +181,9 @@ const activeDialogBody = () => {
         el.setAttribute('aria-live', 'polite');
         el.setAttribute('data-testid', 'workspace-toast');
         const palette = variant === 'info'
-            ? 'border-[#e5e2dd] bg-[#141414] text-[#f9fafb] dark:border-[#333333] dark:bg-[#f9fafb] dark:text-[#141414]'
-            : 'border-[#e5cfa0] bg-[#fbf5e8] text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
-        el.className = `fixed inset-x-0 bottom-20 z-[80] mx-auto w-max max-w-[92vw] rounded-xl border px-4 py-2.5 text-center text-sm shadow-lg md:bottom-8 ${palette}`;
+            ? 'border-border-subtle bg-text-primary text-surface-raised'
+            : 'border-caution bg-surface-raised text-caution';
+        el.className = `fixed inset-x-0 bottom-20 z-[80] mx-auto w-max max-w-[92vw] rounded-xl border px-4 py-2.5 text-center text-sm md:bottom-8 ${palette}`;
         el.textContent = message;
         document.body.appendChild(el);
         window.setTimeout(() => el.remove(), 4000);
@@ -399,7 +399,7 @@ const activeDialogBody = () => {
             const box = document.createElement('div');
             box.setAttribute('data-testid', testid);
             box.setAttribute('role', 'alert');
-            box.className = 'mb-6 rounded-xl border border-[#e5cfa0] bg-[#fbf5e8] px-3 py-2.5 text-sm text-[#7a6420] dark:border-[#5a4d2a] dark:bg-[#221e14] dark:text-[#e5cfa0]';
+            box.className = 'mb-6 rounded-xl border border-caution bg-surface-raised px-3 py-2.5 text-sm text-caution';
             const text = document.createElement('span');
             text.textContent = 'ยังไม่รู้ผลบันทึกล่าสุด ตรวจผลก่อนสลับบัญชี';
             const btn = document.createElement('button');

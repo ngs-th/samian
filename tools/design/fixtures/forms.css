@@ -1,0 +1,2 @@
+/* Negative control for design_check.py: css-color must flag this line. */
+.fixture { color: #fff; }

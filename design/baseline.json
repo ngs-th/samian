@@ -1,0 +1,17 @@
+{
+ "breakpoint": {
+  "js/app.js": 1,
+  "views/layouts/app.blade.php": 6,
+  "views/livewire/ledger/accounts.blade.php": 3,
+  "views/livewire/ledger/allocations.blade.php": 1,
+  "views/livewire/ledger/counterparties.blade.php": 8,
+  "views/livewire/ledger/overview.blade.php": 1,
+  "views/livewire/ledger/settings.blade.php": 3,
+  "views/livewire/ledger/transactions.blade.php": 3,
+  "views/livewire/onboarding/wizard.blade.php": 1
+ },
+ "raw-control": {
+  "views/livewire/ledger/counterparties.blade.php": 2,
+  "views/livewire/ledger/transactions.blade.php": 5
+ }
+}

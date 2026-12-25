@@ -1,0 +1,10 @@
+{{-- Negative control for design_check.py: every rule must flag at least one line here. Do not copy into resources. --}}
+<p class="text-text-primary text-red-500">palette</p>
+<p class="text-[#ff0000]">raw</p>
+<flux:badge color="red">flux</flux:badge>
+<p style="color: red">inline</p>
+<p class="sm:p-2">breakpoint</p>
+<div class="shadow-lg!">shadow</div>
+<button type="button">raw control</button>
+<p class="text-[12px]">size</p>
+<svg fill="#ff0000"></svg>

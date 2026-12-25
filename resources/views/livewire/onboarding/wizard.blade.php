@@ -8,7 +8,7 @@
 
     <div class="mb-5 flex items-center gap-2" aria-hidden="true">
         @foreach ([1, 2, 3] as $n)
-            <div class="h-1 flex-1 rounded-full {{ $n <= $step ? 'bg-[#7a6420] dark:bg-[#aa9a6a]' : 'bg-black/10 dark:bg-white/10' }}"></div>
+            <div class="h-1 flex-1 rounded-full {{ $n <= $step ? 'bg-action' : 'bg-border-subtle' }}"></div>
         @endforeach
     </div>
 

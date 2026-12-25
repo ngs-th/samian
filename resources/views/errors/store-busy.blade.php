@@ -13,7 +13,7 @@
     @vite('resources/css/app.css')
     @fluxAppearance
 </head>
-<body class="flex min-h-screen items-center justify-center bg-[#f9fafb] font-sans text-[15px] leading-[1.65] text-[#1f2937] antialiased dark:bg-[#0f0f0f] dark:text-[#cccccc]">
+<body class="flex min-h-screen items-center justify-center bg-surface-base font-sans text-body leading-[1.65] text-text-primary antialiased">
     <main class="w-full max-w-md px-4 py-10 text-center" data-testid="error-503">
         <div class="mb-6 text-2xl font-semibold">เสมียน</div>
         <flux:card>

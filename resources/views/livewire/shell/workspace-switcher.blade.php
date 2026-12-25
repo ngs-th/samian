@@ -7,7 +7,7 @@
     <flux:dropdown position="bottom" align="start" class="w-full min-w-0" data-testid="ws-desktop-dropdown">
         <flux:button
             variant="outline"
-            class="h-auto min-h-11 w-full min-w-0 justify-between border-[#e5e2dd] bg-white px-3 py-1.5 font-normal dark:border-[#333333] dark:bg-[#141414]"
+            class="h-auto min-h-11 w-full min-w-0 justify-between border-border-control bg-surface-raised px-3 py-1.5 font-normal"
             aria-label="บัญชีที่ใช้อยู่ {{ $currentBadge }} เปิดเมนูสลับบัญชี"
             data-testid="ws-desktop-trigger"
         >
@@ -31,13 +31,13 @@
                             <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-start whitespace-normal">
                                 <span class="w-full break-words whitespace-normal" data-testid="ws-switch-label">{{ $dest['switch_label'] }}</span>
                                 @if ($dest['note'])
-                                    <span class="w-full break-words whitespace-normal text-xs text-[#5c5c5c] dark:text-[#d4d4d8]" data-testid="ws-switch-note">{{ $dest['note'] }}</span>
+                                    <span class="w-full break-words whitespace-normal text-xs text-text-primary" data-testid="ws-switch-note">{{ $dest['note'] }}</span>
                                 @endif
                             </span>
                         </flux:menu.item>
                     </form>
                 @else
-                    <div class="flex min-h-[44px] w-full items-start gap-2 px-2 py-1.5 text-start text-sm text-[#5c5c5c] dark:text-[#d4d4d8]" data-testid="ws-destination-unavailable">
+                    <div class="flex min-h-[44px] w-full items-start gap-2 px-2 py-1.5 text-start text-sm text-text-primary" data-testid="ws-destination-unavailable">
                         <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                             <span class="w-full break-words whitespace-normal">{{ $dest['switch_label'] }}</span>
                             @if ($dest['unavailable_note'])
@@ -57,7 +57,7 @@
 
             <flux:menu.separator />
 
-            <flux:menu.heading><span class="break-all text-[#5c5c5c] dark:text-[#cccccc]" data-testid="ws-desktop-email">{{ $email }}</span></flux:menu.heading>
+            <flux:menu.heading><span class="break-all text-text-primary" data-testid="ws-desktop-email">{{ $email }}</span></flux:menu.heading>
             <flux:menu.item as="button" type="button" icon="moon" x-on:click="$flux.dark = ! $flux.dark" class="min-h-[44px] w-full" data-testid="ws-theme-toggle">
                 <span x-text="$flux.dark ? 'โหมดสว่าง' : 'โหมดมืด'">โหมดมืด</span>
             </flux:menu.item>
@@ -74,17 +74,17 @@
                         <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-start whitespace-normal">
                             <span class="w-full break-words whitespace-normal" data-testid="ws-switch-label">{{ $dest['switch_label'] }}</span>
                             @if ($dest['note'])
-                                <span class="w-full break-words whitespace-normal text-xs text-[#5c5c5c] dark:text-[#d4d4d8]" data-testid="ws-switch-note">{{ $dest['note'] }}</span>
+                                <span class="w-full break-words whitespace-normal text-xs text-text-primary" data-testid="ws-switch-note">{{ $dest['note'] }}</span>
                             @endif
                         </span>
                     </flux:button>
                 </form>
             @else
-                <div class="flex min-h-[44px] h-auto w-full min-w-0 items-start gap-2 rounded-lg border border-dashed border-[#e5e2dd] px-3 py-2 text-start text-sm dark:border-[#262626]" data-testid="ws-destination-unavailable">
+                <div class="flex min-h-[44px] h-auto w-full min-w-0 items-start gap-2 rounded-lg border border-dashed border-border-subtle px-3 py-2 text-start text-sm" data-testid="ws-destination-unavailable">
                     <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                         <span class="w-full break-words whitespace-normal">{{ $dest['switch_label'] }}</span>
                         @if ($dest['unavailable_note'])
-                            <span class="w-full break-words whitespace-normal text-xs text-[#5c5c5c] dark:text-[#d4d4d8]" data-testid="ws-switch-unavailable-note">{{ $dest['unavailable_note'] }}</span>
+                            <span class="w-full break-words whitespace-normal text-xs text-text-primary" data-testid="ws-switch-unavailable-note">{{ $dest['unavailable_note'] }}</span>
                         @endif
                     </span>
                 </div>

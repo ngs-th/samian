@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '../../vendor/livewire/flux/dist/flux.css';
+@import './tokens.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -7,41 +8,6 @@
 @source '../../storage/framework/views/*.php';
 @source '../../vendor/livewire/flux/stubs/resources/views/flux/**/*.blade.php';
 
-@theme {
-    --font-sans: 'Sarabun', ui-sans-serif, system-ui, sans-serif;
-
-    --color-muji-bg: #f9fafb;
-    --color-muji-card: #ffffff;
-    --color-muji-border: #e5e2dd;
-    --color-muji-text: #1f2937;
-    --color-muji-muted: #5c5c5c;
-    --color-muji-dim: #6b7280;
-
-    --color-positive: #3f7a3f;
-    --color-negative: #a33a3a;
-    --color-negative-text: #8f3434;
-    --color-caution: #7a6420;
-    --color-info: #2f5f8a;
-    --color-tenant-personal: #6a8aaa;
-    --color-tenant-company: #aa9a6a;
-}
-
-.dark {
-    --color-muji-bg: #0f0f0f;
-    --color-muji-card: #141414;
-    --color-muji-border: #262626;
-    --color-muji-text: #cccccc;
-    --color-muji-muted: #888888;
-    --color-muji-dim: #8a8a8a;
-
-    --color-positive: #6aaa6a;
-    --color-negative: #aa6a6a;
-    --color-negative-text: #b07878;
-    --color-caution: #aa9a6a;
-    --color-info: #6a8aaa;
-    --color-tenant-personal: #6a8aaa;
-    --color-tenant-company: #aa9a6a;
-}
 
 /*
  * Mobile-First shell: layout, drawer, backdrop, sticky sidebar and responsive
@@ -149,18 +115,33 @@
 }
 html { background-color: var(--color-muji-bg); color: var(--color-muji-text); }
 [data-flux-error] {
-    color: var(--color-red-700);
+    color: var(--color-negative);
 }
-.dark [data-flux-error] {
-    color: var(--color-red-400);
+/* Colour only: Flux borders are below 3:1, and page titles use the display face. */
+:is(input, select, textarea)[data-flux-control]:not([data-invalid]) {
+    border-color: var(--field-border);
+}
+[data-flux-modal] > dialog {
+    background-color: var(--color-surface-overlay);
+}
+h1[data-flux-heading] {
+    font-family: var(--font-display);
+    color: var(--color-text-bright);
+}
+::selection {
+    background-color: var(--color-action);
+    color: var(--color-on-action);
 }
 .money {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-family: var(--font-money);
     font-variant-numeric: tabular-nums;
 }
-.money-hero {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    font-variant-numeric: tabular-nums;
+@layer base {
+    .money-hero {
+        font-family: var(--font-display);
+        font-variant-numeric: tabular-nums;
+        color: var(--color-text-bright);
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after {

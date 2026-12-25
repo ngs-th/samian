@@ -6,9 +6,9 @@
         </div>
         @if (! $tenant->readOnly())
             @if ($pageKey === 'transactions')
-                <flux:button variant="primary" icon="plus" x-data x-on:click="$dispatch('record-open')" kbd="N" data-testid="header-record-btn">บันทึก</flux:button>
+                <flux:button variant="primary" icon="plus" x-data x-on:click="$dispatch('record-open')" kbd="N" class="[&>.text-xs]:text-current!" data-testid="header-record-btn">บันทึก</flux:button>
             @else
-                <flux:button variant="primary" icon="plus" :href="route('tenant.transactions', ['tenant' => $tenant->id, 'open' => 1])" kbd="N" data-testid="header-record-btn">บันทึก</flux:button>
+                <flux:button variant="primary" icon="plus" :href="route('tenant.transactions', ['tenant' => $tenant->id, 'open' => 1])" kbd="N" class="[&>.text-xs]:text-current!" data-testid="header-record-btn">บันทึก</flux:button>
             @endif
         @endif
     </div>
