@@ -77,7 +77,16 @@ For local development you can run `php artisan schedule:work` instead.
 
 ## Upgrading
 
-Run `php artisan migrate --force` before the new code serves requests. Sign-in looks up emails in lowercase, so an account stored with capital letters cannot sign in until the migration has run. If two accounts share one address apart from letter case, the migration stops without changes and names their user ids; resolve them by hand and run it again.
+Keep the app in maintenance mode while the code and the database change, so neither the old code nor the new code serves requests against the other's data:
+
+```bash
+php artisan down
+# switch to the new code and install dependencies
+php artisan migrate --force
+php artisan up
+```
+
+If two accounts share one email address apart from letter case, the migration stops without changes and names their user ids. Keep the app down, resolve them by hand and run the migration again.
 
 ## Contributing
 
