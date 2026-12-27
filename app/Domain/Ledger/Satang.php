@@ -17,6 +17,12 @@ final class Satang
     public const MAX = 999_999_999_999_999;
 
     /**
+     * Largest amount or balance a ledger may store, 2^53 - 1 satang either
+     * side of zero: past it JavaScript-based export tools round (E01-REQ-58).
+     */
+    public const MAX_STORED = 9_007_199_254_740_991;
+
+    /**
      * Parse an exact decimal string with at most 2 decimal places into satang.
      * Empty, malformed, 3+ decimals, or overflow input is rejected with a
      * distinct reason code.

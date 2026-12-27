@@ -690,6 +690,8 @@ final class LedgerWriter
 
     private function updateBucketBalance(Connection $connection, string $tenantId, int $bucketId, int $newBalance): void
     {
+        BalancePolicy::assertStorable($newBalance);
+
         $connection->table('allocation_buckets')
             ->where('tenant_id', $tenantId)
             ->where('id', $bucketId)

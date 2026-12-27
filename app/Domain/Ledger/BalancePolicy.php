@@ -19,6 +19,8 @@ final class BalancePolicy
             throw new LedgerRejectedException('ACCOUNT_TYPE_INVALID', 'ชนิดบัญชีไม่ถูกต้อง');
         }
 
+        self::assertStorable($newBalanceSatang);
+
         if ($type === 'credit_card') {
             if ($newBalanceSatang > 0) {
                 throw new LedgerRejectedException('CARD_OVERPAYMENT', 'ยอดบัตรเครดิตต้องเป็นศูนย์หรือติดลบ (ยอดหนี้)');
@@ -33,6 +35,14 @@ final class BalancePolicy
 
         if ($newBalanceSatang < 0) {
             throw new LedgerRejectedException('NEGATIVE_NOT_ALLOWED', 'บัญชีเงินสดและธนาคารมียอดติดลบไม่ได้');
+        }
+    }
+
+    /** Refuses a balance past the stored limit before anything is written (E01-REQ-58). */
+    public static function assertStorable(int $balanceSatang): void
+    {
+        if ($balanceSatang > Satang::MAX_STORED || $balanceSatang < -Satang::MAX_STORED) {
+            throw new LedgerRejectedException('AMOUNT_OVERFLOW', 'ยอดคงเหลือเกินจำนวนสูงสุดที่รองรับ');
         }
     }
 }

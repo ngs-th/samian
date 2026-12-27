@@ -191,6 +191,11 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
             $this->registry->updateSchemaVersion($row->id, Manifest::SCHEMA_VERSION);
         }
 
+        // A database made or restored before the ledger guards gets them on first use.
+        if (! $degraded && $row->status !== 'suspended') {
+            $this->ensureLedgerGuards($expectedDb);
+        }
+
         return new Tenant(
             id: $row->id,
             type: $row->type,
@@ -203,6 +208,25 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
             protection: (string) $meta['protection'],
             degraded: $degraded,
         );
+    }
+
+    private function ensureLedgerGuards(string $dbPath): void
+    {
+        try {
+            $pdo = $this->open($dbPath, PDO::SQLITE_OPEN_READWRITE);
+
+            if (LedgerSchema::hasGuards($pdo)) {
+                return;
+            }
+
+            $pdo->exec('PRAGMA busy_timeout = 10000');
+            $pdo->exec('BEGIN IMMEDIATE');
+            LedgerSchema::installGuards($pdo);
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) {
+            // Closing the connection rolls back. A busy database is passed on unchanged.
+            throw StoreBusy::isBusy($e) ? $e : new InvalidTenantState('TENANT_SCHEMA_UPGRADE_FAILED');
+        }
     }
 
     /**
