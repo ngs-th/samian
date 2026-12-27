@@ -393,6 +393,8 @@ final class AllocationLedger
 
     private function setBalance(Connection $connection, string $tenantId, int $bucketId, int $balance): void
     {
+        BalancePolicy::assertStorable($balance);
+
         $connection->table('allocation_buckets')
             ->where('tenant_id', $tenantId)
             ->where('id', $bucketId)

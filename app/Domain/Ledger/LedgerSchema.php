@@ -140,6 +140,77 @@ final class LedgerSchema
         $pdo->exec('CREATE INDEX IF NOT EXISTS ledger_write_gates_tenant ON ledger_write_gates (tenant_id, consumed_at)');
 
         self::replaceLedgerTransactionTriggers($pdo);
+        self::installGuards($pdo);
+    }
+
+    /**
+     * Guards added after v5 shipped. They use plain SQLite only, so D1 behaves
+     * the same. CREATE ... IF NOT EXISTS keeps an existing trigger: give a
+     * changed rule a new name.
+     */
+    public static function installGuards(PDO $pdo): void
+    {
+        foreach (self::guards() as $name => $body) {
+            $pdo->exec('CREATE TRIGGER IF NOT EXISTS '.$name.' '.$body);
+        }
+    }
+
+    public static function hasGuards(PDO $pdo): bool
+    {
+        $names = array_keys(self::guards());
+        $stmt = $pdo->prepare('SELECT COUNT(*) FROM sqlite_master WHERE type = \'trigger\' AND name IN ('
+            .implode(',', array_fill(0, count($names), '?')).')');
+        $stmt->execute($names);
+
+        return (int) $stmt->fetchColumn() === count($names);
+    }
+
+    /**
+     * @return array<string, string> trigger name => definition
+     */
+    private static function guards(): array
+    {
+        $guards = [
+            // INSERT OR REPLACE removes the colliding row without firing the delete trigger, so the insert
+            // itself refuses a collision on the primary key or any unique index (E01-REQ-59). A new unique
+            // index on this table belongs here too.
+            'ledger_transactions_guard_replace' => 'BEFORE INSERT ON ledger_transactions
+                WHEN EXISTS (SELECT 1 FROM ledger_transactions WHERE id = NEW.id)
+                  OR EXISTS (SELECT 1 FROM ledger_transactions WHERE tenant_id = NEW.tenant_id AND idempotency_key = NEW.idempotency_key)
+                  OR EXISTS (SELECT 1 FROM ledger_transactions WHERE tenant_id = NEW.tenant_id AND reverses_id = NEW.reverses_id)
+                BEGIN SELECT RAISE(ABORT, \'LEDGER_IMMUTABLE\'); END',
+            // UPDATE OR REPLACE onto another row\'s id would remove that row the same way.
+            'ledger_transactions_guard_id' => 'BEFORE UPDATE ON ledger_transactions
+                WHEN NEW.id IS NOT OLD.id
+                BEGIN SELECT RAISE(ABORT, \'LEDGER_IMMUTABLE\'); END',
+        ];
+
+        // Money stays within ±(2^53 - 1) satang (E01-REQ-58). Entry amounts cannot be updated at all.
+        $money = [
+            'ledger_transactions' => [['amount_satang', 'signed_satang', 'vat_satang', 'wht_satang'], ['insert']],
+            'financial_accounts' => [['balance_satang', 'opening_balance_satang', 'credit_limit_satang'], ['insert', 'update']],
+            'allocation_buckets' => [['balance_satang'], ['insert', 'update']],
+        ];
+
+        foreach ($money as $table => [$columns, $events]) {
+            // The column's INTEGER affinity applies first, so typeof catches other text, fractions and the
+            // REAL that an overflowing sum turns into. NULL passes where the column allows it.
+            $outside = implode(' OR ', array_map(
+                static fn (string $column): string => '(NEW.'.$column.' IS NOT NULL AND (typeof(NEW.'.$column.') <> \'integer\''
+                    .' OR NEW.'.$column.' NOT BETWEEN -'.Satang::MAX_STORED.' AND '.Satang::MAX_STORED.'))',
+                $columns,
+            ));
+
+            foreach ($events as $event) {
+                // Only a write to a money column is checked, so renaming or closing a row never fails on it.
+                $of = $event === 'update' ? ' OF '.implode(', ', $columns) : '';
+                $guards[$table.'_range_'.$event] = 'BEFORE '.strtoupper($event).$of.' ON '.$table.'
+                    WHEN '.$outside.'
+                    BEGIN SELECT RAISE(ABORT, \'SATANG_OUT_OF_RANGE\'); END';
+            }
+        }
+
+        return $guards;
     }
 
     /**
