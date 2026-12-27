@@ -75,6 +75,10 @@ Login and switch counters keep one cache row per counter key, and a new window r
 
 For local development you can run `php artisan schedule:work` instead.
 
+## Upgrading
+
+Run `php artisan migrate --force` before the new code serves requests. Sign-in looks up emails in lowercase, so an account stored with capital letters cannot sign in until the migration has run. If two accounts share one address apart from letter case, the migration stops without changes and names their user ids; resolve them by hand and run it again.
+
 ## Contributing
 
 The project is preparing its contribution guidelines. Until then:
