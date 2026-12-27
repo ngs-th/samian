@@ -614,13 +614,15 @@ final class LedgerWriter
     private function transferLegsOf(Connection $connection, string $tenantId, LedgerTransaction $original): array
     {
         if ($original->kind === LedgerTransaction::KIND_TRANSFER) {
-            $legs = [$original];
             $pair = $this->findTransferLeg($connection, $tenantId, $original);
-            if ($pair !== null) {
-                $legs[] = $pair;
+
+            // One leg alone would move money on one side only, so a transfer without its own
+            // confirmed other leg is refused.
+            if ($pair === null || $pair->isReversed()) {
+                throw new LedgerRejectedException('TRANSFER_PAIR_BROKEN', 'กลับรายการโอนนี้ไม่ได้ เพราะข้อมูลสองขาของรายการไม่ตรงกัน');
             }
 
-            return $legs;
+            return [$original, $pair];
         }
 
         if ($original->isReversal()) {
@@ -645,20 +647,7 @@ final class LedgerWriter
 
     private function findTransferLeg(Connection $connection, string $tenantId, LedgerTransaction $leg): ?LedgerTransaction
     {
-        if ($leg->counterpartAccountId === null) {
-            return null;
-        }
-
-        $row = $connection->table('ledger_transactions')
-            ->where('tenant_id', $tenantId)
-            ->where('kind', LedgerTransaction::KIND_TRANSFER)
-            ->where('account_id', $leg->counterpartAccountId)
-            ->where('counterpart_account_id', $leg->accountId)
-            ->where('amount_satang', $leg->amountSatang)
-            ->where('signed_satang', -$leg->signedSatang)
-            ->whereNull('reverses_id')
-            ->orderByDesc('id')
-            ->first();
+        $row = TransferPair::otherLeg($connection, $tenantId, $leg->id);
 
         return $row !== null ? $this->hydrate($row) : null;
     }
