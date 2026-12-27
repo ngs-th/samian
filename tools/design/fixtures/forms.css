@@ -19,3 +19,4 @@
 @media (40rem <= width) { .probe-range { display: none; } } /* expect: css-breakpoint */
 @media (64rem <= width < 80rem) { .probe-range { display: none; } } /* expect: css-breakpoint */
 @media (40rem >= width) { .probe-range { display: none; } } /* expect: css-breakpoint */
+@variant not-md { .probe-variant { display: none; } } /* expect: css-breakpoint */

@@ -4,6 +4,9 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The design check's rules and fixtures are not screens: keep their classes out of the build. */
+@source not '../../tools/design';
+@source not '../../design';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../../vendor/livewire/flux/stubs/resources/views/flux/**/*.blade.php';

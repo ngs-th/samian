@@ -54,3 +54,8 @@
 <flux:badge {{ $attributes->class('x') }} color="red">x</flux:badge> {{-- expect: flux-color --}}
 <span class="ring-offset-action/30"></span> {{-- expect: token-opacity --}}
 <span class="text-(--color-negative)/30"></span> {{-- expect: token-opacity --}}
+<span class="not-md:hidden"></span> {{-- expect: breakpoint --}}
+<span class="border-bs-red-500"></span> {{-- expect: palette-color --}}
+<span class="border-be-negative/30"></span> {{-- expect: token-opacity --}}
+<span class="text-(--color-text-secondary)/[0.5]"></span> {{-- expect: token-opacity --}}
+<span class="text-[var(--color-info)]/[.3]"></span> {{-- expect: token-opacity --}}

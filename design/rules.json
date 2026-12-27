@@ -15,7 +15,7 @@
     },
     {
       "id": "palette-color",
-      "pattern": "(?<![\\w-])(?:bg|text|border(?:-[tbsexylr])?|ring|divide|from|via|to|fill|stroke|outline|decoration|accent|caret|placeholder|shadow|inset-ring|ring-offset|inset-shadow|drop-shadow)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\b(?:/\\d+)?|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)|\\((?:color:)?--color-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\)",
+      "pattern": "(?<![\\w-])(?:bg|text|border(?:-(?:bs|be|[tbsexylr]))?|ring|divide|from|via|to|fill|stroke|outline|decoration|accent|caret|placeholder|shadow|inset-ring|ring-offset|inset-shadow|drop-shadow)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\b(?:/\\d+)?|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)|\\((?:color:)?--color-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\)",
       "fix": "ใช้ positive, negative, caution หรือ info"
     },
     {
@@ -30,7 +30,7 @@
     },
     {
       "id": "breakpoint",
-      "pattern": "(?<![\\w-])(?:sm|md|xl|2xl|max-sm|max-md|max-lg|max-xl|max-2xl|min-sm|min-md|min-xl|min-2xl|min-\\[[^\\]]+\\]|max-\\[[^\\]]+\\]):[\\w\\[-]+",
+      "pattern": "(?<![\\w-])(?:sm|md|xl|2xl|max-sm|max-md|max-lg|max-xl|max-2xl|min-sm|min-md|min-xl|min-2xl|not-sm|not-md|not-lg|not-xl|not-2xl|min-\\[[^\\]]+\\]|max-\\[[^\\]]+\\]):[\\w\\[-]+",
       "fix": "ใช้จุดเปลี่ยนเดียวคือ lg:"
     },
     {
@@ -38,7 +38,7 @@
       "files": [
         "*.css"
       ],
-      "pattern": "(?i)@media\\b[^{;]*\\(\\s*(?:max-width\\s*:|min-width\\s*:\\s*(?!\\s*64rem\\s*\\))|width\\s*(?:<|>(?!=?\\s*64rem\\b)))|@variant\\s+(?:[^\\s{:]+:)*(?:sm|md|xl|2xl|max-(?:sm|md|lg|xl|2xl)|min-(?:sm|md|xl|2xl)|(?:min|max)-\\[[^\\]]*\\])(?![\\w-])|@media\\b[^{;]*?(?<![\\w-])width\\s*<|@media\\b[^{;]*?(?<![\\w.])(?:[\\d.]+(?:rem|px|em)\\s*>=?\\s*width|(?!64rem)[\\d.]+(?:rem|px|em)\\s*<=?\\s*width)",
+      "pattern": "(?i)@media\\b[^{;]*\\(\\s*(?:max-width\\s*:|min-width\\s*:\\s*(?!\\s*64rem\\s*\\))|width\\s*(?:<|>(?!=?\\s*64rem\\b)))|@variant\\s+(?:[^\\s{:]+:)*(?:sm|md|xl|2xl|max-(?:sm|md|lg|xl|2xl)|min-(?:sm|md|xl|2xl)|not-(?:sm|md|lg|xl|2xl)|(?:min|max)-\\[[^\\]]*\\])(?![\\w-])|@media\\b[^{;]*?(?<![\\w-])width\\s*<|@media\\b[^{;]*?(?<![\\w.])(?:[\\d.]+(?:rem|px|em)\\s*>=?\\s*width|(?!64rem)[\\d.]+(?:rem|px|em)\\s*<=?\\s*width)",
       "fix": "ใช้จุดเปลี่ยนเดียวคือ (min-width: 64rem)"
     },
     {
@@ -64,7 +64,7 @@
     },
     {
       "id": "token-opacity",
-      "pattern": "(?<![\\w-])(?:text|border(?:-[tbsexylr])?|ring|outline|decoration|fill|stroke|divide|placeholder|caret|inset-ring|ring-offset)-(?:(?:\\((?:color:)?--color-[\\w-]+\\)|\\[var\\(--color-[\\w-]+\\)\\])/\\d+|(?:surface-(?:base|raised|overlay|wash)|text-(?:bright|primary|secondary)|border-(?:subtle|control)|positive|negative(?:-text)?|caution|info|tenant-(?:personal|company)|action|on-action|danger|on-danger|accent(?:-content|-foreground)?|muji-[a-z]+|field-border(?:-error)?)/(?:\\d+|\\[[^\\]]+\\]|\\([^)]+\\)))",
+      "pattern": "(?<![\\w-])(?:text|border(?:-(?:bs|be|[tbsexylr]))?|ring|outline|decoration|fill|stroke|divide|placeholder|caret|inset-ring|ring-offset)-(?:(?:\\((?:color:)?--color-[\\w-]+\\)|\\[var\\(--color-[\\w-]+\\)\\])/(?:\\d+|\\[[^\\]]+\\])|(?:surface-(?:base|raised|overlay|wash)|text-(?:bright|primary|secondary)|border-(?:subtle|control)|positive|negative(?:-text)?|caution|info|tenant-(?:personal|company)|action|on-action|danger|on-danger|accent(?:-content|-foreground)?|muji-[a-z]+|field-border(?:-error)?)/(?:\\d+|\\[[^\\]]+\\]|\\([^)]+\\)))",
       "fix": "สีตัวอักษรและเส้นต้องทึบ เพราะ contrast วัดจากสีทึบ"
     },
     {
