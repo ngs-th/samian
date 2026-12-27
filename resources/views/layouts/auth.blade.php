@@ -9,11 +9,11 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @fluxAppearance
 </head>
-<body class="flex min-h-screen items-center justify-center bg-[#f9fafb] font-sans text-[15px] leading-[1.65] text-[#1f2937] antialiased dark:bg-[#0f0f0f] dark:text-[#cccccc]">
+<body class="flex min-h-screen items-center justify-center bg-surface-base font-sans text-body leading-[1.65] text-text-primary antialiased">
     <div class="w-full max-w-sm px-4 py-10">
         <div class="mb-6 text-center">
-            <div class="text-2xl font-semibold text-[#1f2937] dark:text-[#cccccc]">เสมียน</div>
-            <div class="mt-1 text-sm text-[#6b7280] dark:text-[#888888]">สมุดบัญชีที่ AI ช่วยจด แต่คุณเป็นคนเซ็น</div>
+            <div class="text-2xl font-semibold text-text-primary">เสมียน</div>
+            <div class="mt-1 text-sm text-text-secondary">สมุดบัญชีที่ AI ช่วยจด แต่คุณเป็นคนเซ็น</div>
         </div>
         {{ $slot }}
     </div>

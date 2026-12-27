@@ -1,0 +1,113 @@
+{
+  "files": [
+    "*.blade.php",
+    "*.js"
+  ],
+  "ignore": [
+    "\\{\\{--.*?--\\}\\}",
+    "<!--.*?-->"
+  ],
+  "rules": [
+    {
+      "id": "raw-color",
+      "pattern": "[\\w:-]+-\\[(?:#[0-9a-fA-F]{3,8}|(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b|(?:rgba?|hsla?|oklch|oklab|color|color-mix)[(:][^\\]]*)\\](?:/\\d+)?!?|\\[[\\w-]*(?:color|fill|stroke|background)\\s*:\\s*(?:#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\(|oklch\\(|(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
+      "fix": "ใช้สีตามความหมาย เช่น text-text-secondary"
+    },
+    {
+      "id": "palette-color",
+      "pattern": "(?<![\\w-])(?:bg|text|border(?:-(?:bs|be|[tbsexylr]))?|ring|divide|from|via|to|fill|stroke|outline|decoration|accent|caret|placeholder|shadow|inset-ring|ring-offset|inset-shadow|drop-shadow)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\b(?:/\\d+)?|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)|\\((?:color:)?--color-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\)",
+      "fix": "ใช้ positive, negative, caution หรือ info"
+    },
+    {
+      "id": "flux-color",
+      "pattern": "<(?:flux:|x-flux::)[\\w.-]+(?![\\w.-])(?:->|=>|[^>\"']|\"[^\"]*\"|'[^']*')*?\\s:?color=(?:\\\"(?!zinc\\\")[^\\\"]*\\\"|'(?!zinc')[^']*')",
+      "fix": "ใช้ color=zinc แล้วใส่คลาส text-positive, text-negative หรือ text-caution"
+    },
+    {
+      "id": "inline-color",
+      "pattern": "(?:style=\"[^\"]*|style='[^']*|\\.style\\.\\w*(?:[Cc]olor|[Bb]ackground)\\w*\\s*=\\s*[\"'`][^\"'`]*|@style\\((?:[^()]|\\([^()]*\\))*)(?:#[0-9a-fA-F]{3,8}\\b|(?:rgba?|hsla?|oklch|oklab|color|color-mix)\\(|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
+      "fix": "ใช้คลาสหรือ var(--color-...)"
+    },
+    {
+      "id": "breakpoint",
+      "pattern": "(?<![\\w-])(?:sm|md|xl|2xl|max-sm|max-md|max-lg|max-xl|max-2xl|min-sm|min-md|min-xl|min-2xl|not-sm|not-md|not-lg|not-xl|not-2xl|min-\\[[^\\]]+\\]|max-\\[[^\\]]+\\]):[\\w\\[-]+",
+      "fix": "ใช้จุดเปลี่ยนเดียวคือ lg:"
+    },
+    {
+      "id": "css-breakpoint",
+      "files": [
+        "*.css"
+      ],
+      "pattern": "(?i)@media\\b[^{;]*\\(\\s*(?:max-width\\s*:|min-width\\s*:\\s*(?!\\s*64rem\\s*\\))|width\\s*(?:<|>(?!=?\\s*64rem\\b)))|@variant\\s+(?:[^\\s{:]+:)*(?:sm|md|xl|2xl|max-(?:sm|md|lg|xl|2xl)|min-(?:sm|md|xl|2xl)|not-(?:sm|md|lg|xl|2xl)|(?:min|max)-\\[[^\\]]*\\])(?![\\w-])|@media\\b[^{;]*?(?<![\\w-])width\\s*<|@media\\b[^{;]*?(?<![\\w.])(?:[\\d.]+(?:rem|px|em)\\s*>=?\\s*width|(?!64rem)[\\d.]+(?:rem|px|em)\\s*<=?\\s*width)",
+      "fix": "ใช้จุดเปลี่ยนเดียวคือ (min-width: 64rem)"
+    },
+    {
+      "id": "shadow-gradient",
+      "pattern": "(?<![\\w-])(?:(?:inset-|text-)?shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|inner))?(?=[\\s\"'!/;])|(?:inset-|text-)?shadow-[\\[(][^\\])]*[\\])]|drop-shadow(?!-none)(?:-[\\w]+)?|bg-(?:linear|gradient|radial|conic)(?!\\w)[\\w-]*|backdrop-blur[\\w-]*|(?:box|text)-shadow\\s*:(?!\\s*none\\b)|(?:linear|radial|conic)-gradient\\()|\\.style\\.(?:boxShadow|textShadow)\\s*=",
+      "fix": "แยกชั้นด้วยพื้นและเส้น"
+    },
+    {
+      "id": "css-shadow-gradient",
+      "files": [
+        "*.css"
+      ],
+      "allow": [
+        "css/tokens.css"
+      ],
+      "pattern": "(?i)(?:box|text)-shadow\\s*:(?!\\s*none\\b)|(?:linear|radial|conic)-gradient\\(|drop-shadow\\(|backdrop-filter\\s*:(?!\\s*none\\b)",
+      "fix": "แยกชั้นด้วยพื้นและเส้น"
+    },
+    {
+      "id": "callout-tone",
+      "pattern": "<(?:flux:|x-flux::)callout(?![\\w.-])(?:(?!(?:->|=>|[^>\"']|\"[^\"]*\"|'[^']*')*?\\sdata-(?:info|caution|danger)(?![\\w-]))|(?=(?:->|=>|[^>\"']|\"[^\"]*\"|'[^']*')*?\\s:?variant=(?:\"[^\"]*\\bdanger\\b[^\"]*\"|'[^']*\\bdanger\\b[^']*'))(?!(?:->|=>|[^>\"']|\"[^\"]*\"|'[^']*')*?\\sdata-danger\\b))",
+      "fix": "ใส่ data-info, data-caution หรือ data-danger (variant=danger ต้องใส่ data-danger)"
+    },
+    {
+      "id": "token-opacity",
+      "pattern": "(?<![\\w-])(?:text|border(?:-(?:bs|be|[tbsexylr]))?|ring|outline|decoration|fill|stroke|divide|placeholder|caret|inset-ring|ring-offset)-(?:(?:\\((?:color:)?--color-[\\w-]+\\)|\\[var\\(--color-[\\w-]+\\)\\])/(?:\\d+|\\[[^\\]]+\\])|(?:surface-(?:base|raised|overlay|wash)|text-(?:bright|primary|secondary)|border-(?:subtle|control)|positive|negative(?:-text)?|caution|info|tenant-(?:personal|company)|action|on-action|danger|on-danger|accent(?:-content|-foreground)?|muji-[a-z]+|field-border(?:-error)?)/(?:\\d+|\\[[^\\]]+\\]|\\([^)]+\\)))",
+      "fix": "สีตัวอักษรและเส้นต้องทึบ เพราะ contrast วัดจากสีทึบ"
+    },
+    {
+      "id": "css-type",
+      "files": [
+        "*.css"
+      ],
+      "allow": [
+        "css/tokens.css"
+      ],
+      "pattern": "(?i)(?<![\\w-])font-size\\s*:\\s*[\\d.]+(?:px|rem|em|pt|%)|(?<![\\w-])font-family\\s*:(?!\\s*(?:var\\(|inherit\\b))|(?<![\\w-])font\\s*:(?!\\s*(?:inherit\\b|var\\())",
+      "fix": "ใช้ var(--text-...) และ var(--font-...)"
+    },
+    {
+      "id": "raw-control",
+      "pattern": "<(?:button|input(?![^>]*\\stype=[\"']hidden[\"'])|select|textarea|table)\\b|createElement\\(\\s*['\"`](?:button|select|textarea|table)['\"`]",
+      "fix": "ใช้ชิ้นส่วน flux:*"
+    },
+    {
+      "id": "raw-text-size",
+      "pattern": "(?<![\\w-])text-\\[(?:\\d|\\.\\d)[\\w.]*\\]",
+      "fix": "ใช้ text-label หรือ text-body"
+    },
+    {
+      "id": "css-color",
+      "files": [
+        "*.css"
+      ],
+      "allow": [
+        "css/tokens.css"
+      ],
+      "pattern": "(?<![\\w&-])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b|(?<![\\w-])(?:rgba?|hsla?|oklch|oklab)\\(|(?<![\\w-])(?:color|background(?:-color)?|border(?:-[a-z]+)?-color|fill|stroke|outline-color)\\s*:\\s*(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)|var\\(--color-(?:white|black)\\)|color-mix\\(|(?<![\\w-])(?:border(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?|outline|background)\\s*:[^;{}]*(?<![\\w-])(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)(?![\\w.-])",
+      "fix": "ย้ายค่าไป tokens.json"
+    },
+    {
+      "id": "svg-color",
+      "pattern": "\\b(?:fill|stroke|stop-color|flood-color|lighting-color)=(?:\"[^\"]*?|'[^']*?)(?:#[0-9a-fA-F]{3,8}\\b|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
+      "fix": "ใช้ class เช่น fill-current หรือ stroke-text-secondary"
+    },
+    {
+      "id": "raw-type",
+      "pattern": "<style\\b|style=[\"'][^\"']*(?:font-(?:size|family)|\\bfont:)|\\.style\\.font\\w*\\s*=|@style\\((?:[^()]|\\([^()]*\\))*font-(?:size|family)|(?<![\\w-])font-\\[(?!\\d)",
+      "fix": "ใช้ font-display หรือ font-sans และคลาสขนาดตาม token"
+    }
+  ]
+}

@@ -27,7 +27,8 @@ Public repository instructions for contributors and AI coding agents. Keep this 
 - **Money:** store and calculate all monetary, WHT, and VAT amounts as integer **Satang** (`App\Domain\...\Satang` or equivalent). Never use floats for money.
 - **Tenant isolation:** every business record is scoped to one `TenantAccount`, and every query, export, queue job, cache entry, and MCP session must enforce that boundary.
 - **Livewire routes:** register page routes with Livewire 4 `Route::livewire(...)` in `routes/web.php`; do not use `Route::get(..., Component::class)` or Volt.
-- **UI:** use Flux UI components (`<flux:*>`) for all interactive UI. Keep the Muji dark-first palette and Sarabun typography.
+- **UI:** use Flux UI components (`<flux:*>`) for all interactive UI. Keep the Muji dark-first palette, Bai Jamjuree for headings and Sarabun for body text.
+- **Design check:** run `composer design-check` before merging any change to views, CSS or `design/` files.
 - **Money cells:** monospace, tabular numerals, right-aligned, always two decimals (`฿ 10,400.00`); missing tax values display `—`, an explicit zero displays `฿ 0.00`.
 - **Confirmed writes:** AI agents may propose drafts only. Any financial mutation requires explicit user confirmation or a verified one-time write gate (`preflight → gate → store`).
 - **No secret data in logs, telemetry, exports, or MCP payloads.**

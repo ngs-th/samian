@@ -7,12 +7,12 @@
                 <flux:input wire:model="name" label="ชื่อบัญชี" type="text" maxlength="80" autocomplete="off" data-testid="ws-add-name" />
 
                 @if ($addError)
-                    <flux:callout variant="danger" icon="exclamation-triangle" data-testid="ws-add-error">
+                    <flux:callout variant="danger" data-danger icon="exclamation-triangle" data-testid="ws-add-error">
                         <flux:text>{{ $addError }}</flux:text>
                     </flux:callout>
                 @endif
 
-                <flux:callout icon="information-circle" variant="secondary" data-testid="ws-add-notice">
+                <flux:callout data-info icon="information-circle" variant="secondary" data-testid="ws-add-notice">
                     <flux:text>ข้อมูลแยกจากบัญชี {{ $sourceBadge }} สร้างแล้วเปลี่ยนเป็นบัญชี{{ $type === 'company' ? 'ส่วนตัว' : 'บริษัท' }}ไม่ได้</flux:text>
                 </flux:callout>
 

@@ -52,7 +52,11 @@
         ],
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
+            "@design-check",
             "@php artisan test"
+        ],
+        "design-check": [
+            "python3 -I tools/design/design_check.py origin/main"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

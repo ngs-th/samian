@@ -62,7 +62,7 @@ final readonly class Tenant
 
     public function accentColor(): string
     {
-        return $this->isPersonal() ? '#6a8aaa' : '#aa9a6a';
+        return $this->isPersonal() ? 'var(--color-tenant-personal)' : 'var(--color-tenant-company)';
     }
 
     public function typeLabel(): string

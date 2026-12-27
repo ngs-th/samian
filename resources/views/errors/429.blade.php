@@ -8,10 +8,10 @@
     @vite('resources/css/app.css')
     @fluxAppearance
 </head>
-<body class="flex min-h-screen items-center justify-center bg-[#f9fafb] font-sans text-[15px] leading-[1.65] text-[#1f2937] antialiased dark:bg-[#0f0f0f] dark:text-[#cccccc]">
+<body class="flex min-h-screen items-center justify-center bg-surface-base font-sans text-body leading-[1.65] text-text-primary antialiased">
     <main class="w-full max-w-md px-4 py-10 text-center" data-testid="error-429">
         <div class="mb-6 text-2xl font-semibold">เสมียน</div>
-        <flux:card>
+        <flux:card class="dark:bg-surface-raised!">
             <div class="flex flex-col items-center gap-3">
                 <flux:heading size="lg" level="1">ลองหลายครั้งเกินไป</flux:heading>
                 <flux:text data-testid="error-429-message">ลองใหม่ภายหลัง</flux:text>
