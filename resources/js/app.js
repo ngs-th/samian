@@ -438,12 +438,33 @@ const activeDialogBody = () => {
             page.prepend(build('ws-uncertain-callout', 'ws-uncertain-check'));
         }
 
-        if (dialogBody && !dialogBody.querySelector('[data-testid="ws-uncertain-callout-copy"]')) {
-            const copy = build('ws-uncertain-callout-copy', 'ws-uncertain-check-copy');
-            // The copy starts below the dialog's close button.
-            copy.classList.add('mt-8');
-            dialogBody.prepend(copy);
+        let shown = page?.querySelector('[data-testid="ws-uncertain-callout"]');
+
+        if (dialogBody) {
+            // There is one copy. It goes to the dialog on top, and back when that dialog closes.
+            let copy = document.querySelector('[data-testid="ws-uncertain-callout-copy"]');
+
+            if (!copy) {
+                copy = build('ws-uncertain-callout-copy', 'ws-uncertain-check-copy');
+                // The copy starts below the dialog's close button.
+                copy.classList.add('mt-8');
+            }
+
+            if (!dialogBody.contains(copy)) {
+                const under = copy.parentElement;
+                dialogBody.prepend(copy);
+                dialogBody.closest('dialog')?.addEventListener('close', () => {
+                    if (under?.isConnected && dialogBody.contains(copy)) {
+                        under.prepend(copy);
+                    }
+                }, { once: true });
+            }
+
+            shown = copy;
         }
+
+        // It is the only message for this result, so bring it into view: a long dialog or page can hide it.
+        shown?.scrollIntoView({ block: 'nearest' });
     };
 
     const isSaving = () => livewireInFlight > 0 || $$('[data-loading="true"]').length > 0;
