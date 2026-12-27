@@ -75,6 +75,19 @@ Login and switch counters keep one cache row per counter key, and a new window r
 
 For local development you can run `php artisan schedule:work` instead.
 
+## Upgrading
+
+Keep the app in maintenance mode while the code and the database change, so neither the old code nor the new code serves requests against the other's data:
+
+```bash
+php artisan down
+# switch to the new code and install dependencies
+php artisan migrate --force
+php artisan up
+```
+
+If two accounts share one email address apart from letter case, the migration stops without changes and names their user ids. Keep the app down, resolve them by hand and run the migration again.
+
 ## Contributing
 
 The project is preparing its contribution guidelines. Until then:
