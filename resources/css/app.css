@@ -167,6 +167,10 @@ html { background-color: var(--color-muji-bg); color: var(--color-muji-text); }
 [data-flux-callout][data-info] {
     --callout-icon: var(--color-info);
 }
+[data-flux-callout][data-caution] {
+    --callout-icon: var(--color-caution);
+    --callout-border: var(--color-caution);
+}
 [data-flux-callout][data-danger] {
     --callout-icon: var(--color-negative);
     --callout-border: var(--color-negative);

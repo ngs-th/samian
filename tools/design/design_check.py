@@ -24,7 +24,7 @@ NAMED = r"(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)"
 INITIAL_RULES = {
     "raw-color", "palette-color", "flux-color", "inline-color", "breakpoint", "css-breakpoint",
     "shadow-gradient", "raw-control", "raw-text-size", "css-color", "svg-color", "raw-type",
-    "css-shadow-gradient", "callout-tone",
+    "css-shadow-gradient", "callout-tone", "token-opacity", "css-type",
 }
 
 def git(*args):
@@ -76,7 +76,8 @@ def initial_baseline(revision, working, baseline, tmp):
     code, out = run([str(TOOLS / "check_ui.py"), str(working), str(sources), "--save-baseline", str(baseline)])
     if code != 0: raise ValueError(f"cannot scan target resources: {out}")
     counts = json.loads(baseline.read_text())
-    limits = {"breakpoint": 27, "raw-control": 7}
+    # 7 controls in Blade and 1 button that resources/js/app.js already builds.
+    limits = {"breakpoint": 27, "raw-control": 8}
     baseline.write_text(json.dumps({k: counts.get(k, {}) for k in limits}))
     for rule, limit in limits.items():
         if sum(counts.get(rule, {}).values()) > limit:

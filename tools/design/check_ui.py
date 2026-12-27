@@ -14,6 +14,11 @@ def apply_only(text):
         out[m.start(1):m.end(1)] = m[1]
     return "".join(out)
 
+CSS_COMMENT = re.compile(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|/\*.*?\*/""", re.S)
+
+def strip_css_comments(text):
+    return CSS_COMMENT.sub(lambda m: m[1] or re.sub(r"[^\n]", " ", m[0]), text)
+
 def scan(rules, root):
     count, lines, seen = {}, [], 0
     strip = [re.compile(p, re.S) for p in rules.get("ignore", [])]
@@ -27,7 +32,11 @@ def scan(rules, root):
     for f in sorted(todo):
         seen += 1; rel = str(f.relative_to(root)); text = f.read_text(errors="replace")
         for p in strip: text = p.sub(lambda m: "\n" * m[0].count("\n"), text)
-        applied = [(r, apply_only(text)) for r in utility] if f.suffix == ".css" else []
+        applied = []
+        if f.suffix == ".css":
+            text = strip_css_comments(text)
+            args = apply_only(text)
+            applied = [(r, args) for r in utility]
         for r, body in [(r, text) for r in todo[f]] + applied:
             if rel in r.get("allow", []): continue
             for m in re.finditer(r["pattern"], body):

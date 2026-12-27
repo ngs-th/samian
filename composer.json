@@ -52,6 +52,7 @@
         ],
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
+            "@design-check",
             "@php artisan test"
         ],
         "design-check": [

@@ -13,3 +13,9 @@
 .probe-mix { color: color-mix(in oklab, currentColor 50%, transparent); } /* expect: css-color */
 .probe-white { color: var(--color-white); } /* expect: css-color */
 @variant md { .probe-variant { display: none; } } /* expect: css-breakpoint */
+.probe-type { font-size:11px; } /* expect: css-type */
+.probe-border { border: 1px solid red; } /* expect: css-color */
+.probe-apply { @apply bg-(--color-red-500); } /* expect: palette-color */
+@media (40rem <= width) { .probe-range { display: none; } } /* expect: css-breakpoint */
+@media (64rem <= width < 80rem) { .probe-range { display: none; } } /* expect: css-breakpoint */
+@media (40rem >= width) { .probe-range { display: none; } } /* expect: css-breakpoint */

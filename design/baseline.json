@@ -11,6 +11,7 @@
   "views/livewire/onboarding/wizard.blade.php": 1
  },
  "raw-control": {
+  "js/app.js": 1,
   "views/livewire/ledger/counterparties.blade.php": 2,
   "views/livewire/ledger/transactions.blade.php": 5
  }

@@ -9,6 +9,12 @@ FLUX_ALIASES = {
     "--color-accent-foreground": "--color-on-action",
 }
 
+# Required whatever the contrast list says: inputs draw component.field.border.
+REQUIRED_PAIRS = [
+    {"fg": "component.field.border", "bg": f"semantic.color.surface-{name}", "min": 3}
+    for name in ("base", "raised", "overlay")
+]
+
 def load(path):
     data = json.loads(pathlib.Path(path).read_text())
     flat = {}
@@ -72,7 +78,7 @@ def main(src, out):
     css = ["/* GENERATED from tokens.json. Do not edit by hand. */", "@theme static {", *light, *alias, "}", "", ".dark {", *dark, *alias, "}", ""]
     (out / "tokens.css").write_text("\n".join(css))
     rows = ["| เงื่อนไข | โหมด | ได้ | ต้องได้ | ผล |", "|---|---|---|---|---|"]
-    for p in data.get("contrast", []):
+    for p in data.get("contrast", []) + REQUIRED_PAIRS:
         for m in p.get("modes", ["light", "dark"]):
             r = contrast(resolve(flat, p["fg"], m), resolve(flat, p["bg"], m)); ok = r >= p["min"]
             rows.append(f"| `{p['fg']}` บน `{p['bg']}` | {m} | {r:.2f} | {p['min']} | {'ผ่าน' if ok else 'ไม่ผ่าน'} |")

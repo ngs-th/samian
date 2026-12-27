@@ -15,12 +15,12 @@
     },
     {
       "id": "palette-color",
-      "pattern": "(?<![\\w-])(?:bg|text|border(?:-[tbsexylr])?|ring|divide|from|via|to|fill|stroke|outline|decoration|accent|caret|placeholder|shadow)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\b(?:/\\d+)?|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)|\\(--color-(?:white|black)\\)",
+      "pattern": "(?<![\\w-])(?:bg|text|border(?:-[tbsexylr])?|ring|divide|from|via|to|fill|stroke|outline|decoration|accent|caret|placeholder|shadow|inset-ring|ring-offset|inset-shadow|drop-shadow)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\b(?:/\\d+)?|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)|\\((?:color:)?--color-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\)",
       "fix": "ใช้ positive, negative, caution หรือ info"
     },
     {
       "id": "flux-color",
-      "pattern": "<flux:[\\w.]+\\b(?:[^>]|->)*?\\s:?color=(?:\\\"(?!zinc\\\")[^\\\"]*\\\"|'(?!zinc')[^']*')",
+      "pattern": "<(?:flux:|x-flux::)[\\w.-]+(?![\\w.-])(?:->|=>|[^>\"']|\"[^\"]*\"|'[^']*')*?\\s:?color=(?:\\\"(?!zinc\\\")[^\\\"]*\\\"|'(?!zinc')[^']*')",
       "fix": "ใช้ color=zinc แล้วใส่คลาส text-positive, text-negative หรือ text-caution"
     },
     {
@@ -30,7 +30,7 @@
     },
     {
       "id": "breakpoint",
-      "pattern": "(?<![\\w-])(?:sm|md|xl|2xl|max-sm|max-md|max-lg|max-xl|max-2xl|min-\\[[^\\]]+\\]|max-\\[[^\\]]+\\]):[\\w\\[-]+",
+      "pattern": "(?<![\\w-])(?:sm|md|xl|2xl|max-sm|max-md|max-lg|max-xl|max-2xl|min-sm|min-md|min-xl|min-2xl|min-\\[[^\\]]+\\]|max-\\[[^\\]]+\\]):[\\w\\[-]+",
       "fix": "ใช้จุดเปลี่ยนเดียวคือ lg:"
     },
     {
@@ -38,7 +38,7 @@
       "files": [
         "*.css"
       ],
-      "pattern": "(?i)@media\\b[^{;]*\\(\\s*(?:max-width\\s*:|min-width\\s*:\\s*(?!\\s*64rem\\s*\\))|width\\s*[<>])|@variant\\s+(?:sm|md|xl|2xl|max-(?:sm|md|lg|xl|2xl))(?![\\w-])",
+      "pattern": "(?i)@media\\b[^{;]*\\(\\s*(?:max-width\\s*:|min-width\\s*:\\s*(?!\\s*64rem\\s*\\))|width\\s*(?:<|>(?!=?\\s*64rem\\b)))|@variant\\s+(?:[^\\s{:]+:)*(?:sm|md|xl|2xl|max-(?:sm|md|lg|xl|2xl)|min-(?:sm|md|xl|2xl)|(?:min|max)-\\[[^\\]]*\\])(?![\\w-])|@media\\b[^{;]*?(?<![\\w-])width\\s*<|@media\\b[^{;]*?(?<![\\w.])(?:[\\d.]+(?:rem|px|em)\\s*>=?\\s*width|(?!64rem)[\\d.]+(?:rem|px|em)\\s*<=?\\s*width)",
       "fix": "ใช้จุดเปลี่ยนเดียวคือ (min-width: 64rem)"
     },
     {
@@ -59,12 +59,28 @@
     },
     {
       "id": "callout-tone",
-      "pattern": "<(?:flux:|x-flux::)callout(?![\\w.-])(?:(?!(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\\sdata-(?:info|danger)\\b)|(?=(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\\s:?variant=(?:\"[^\"]*\\bdanger\\b[^\"]*\"|'[^']*\\bdanger\\b[^']*'))(?!(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\\sdata-danger\\b))",
-      "fix": "ใส่ data-info หรือ data-danger (variant=danger ต้องใส่ data-danger)"
+      "pattern": "<(?:flux:|x-flux::)callout(?![\\w.-])(?:(?!(?:->|=>|[^>\"']|\"[^\"]*\"|'[^']*')*?\\sdata-(?:info|caution|danger)(?![\\w-]))|(?=(?:->|=>|[^>\"']|\"[^\"]*\"|'[^']*')*?\\s:?variant=(?:\"[^\"]*\\bdanger\\b[^\"]*\"|'[^']*\\bdanger\\b[^']*'))(?!(?:->|=>|[^>\"']|\"[^\"]*\"|'[^']*')*?\\sdata-danger\\b))",
+      "fix": "ใส่ data-info, data-caution หรือ data-danger (variant=danger ต้องใส่ data-danger)"
+    },
+    {
+      "id": "token-opacity",
+      "pattern": "(?<![\\w-])(?:text|border(?:-[tbsexylr])?|ring|outline|decoration|fill|stroke|divide|placeholder|caret|inset-ring|ring-offset)-(?:(?:\\((?:color:)?--color-[\\w-]+\\)|\\[var\\(--color-[\\w-]+\\)\\])/\\d+|(?:surface-(?:base|raised|overlay|wash)|text-(?:bright|primary|secondary)|border-(?:subtle|control)|positive|negative(?:-text)?|caution|info|tenant-(?:personal|company)|action|on-action|danger|on-danger|accent(?:-content|-foreground)?|muji-[a-z]+|field-border(?:-error)?)/(?:\\d+|\\[[^\\]]+\\]|\\([^)]+\\)))",
+      "fix": "สีตัวอักษรและเส้นต้องทึบ เพราะ contrast วัดจากสีทึบ"
+    },
+    {
+      "id": "css-type",
+      "files": [
+        "*.css"
+      ],
+      "allow": [
+        "css/tokens.css"
+      ],
+      "pattern": "(?i)(?<![\\w-])font-size\\s*:\\s*[\\d.]+(?:px|rem|em|pt|%)|(?<![\\w-])font-family\\s*:(?!\\s*(?:var\\(|inherit\\b))|(?<![\\w-])font\\s*:(?!\\s*(?:inherit\\b|var\\())",
+      "fix": "ใช้ var(--text-...) และ var(--font-...)"
     },
     {
       "id": "raw-control",
-      "pattern": "<(?:button|input(?![^>]*type=\"hidden\")|select|textarea|table)\\b",
+      "pattern": "<(?:button|input(?![^>]*\\stype=[\"']hidden[\"'])|select|textarea|table)\\b|createElement\\(\\s*['\"`](?:button|select|textarea|table)['\"`]",
       "fix": "ใช้ชิ้นส่วน flux:*"
     },
     {
@@ -80,7 +96,7 @@
       "allow": [
         "css/tokens.css"
       ],
-      "pattern": "(?<![\\w&-])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b|(?<![\\w-])(?:rgba?|hsla?|oklch|oklab)\\(|(?<![\\w-])(?:color|background(?:-color)?|border(?:-[a-z]+)?-color|fill|stroke|outline-color)\\s*:\\s*(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)|var\\(--color-(?:white|black)\\)|color-mix\\(",
+      "pattern": "(?<![\\w&-])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b|(?<![\\w-])(?:rgba?|hsla?|oklch|oklab)\\(|(?<![\\w-])(?:color|background(?:-color)?|border(?:-[a-z]+)?-color|fill|stroke|outline-color)\\s*:\\s*(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)|var\\(--color-(?:white|black)\\)|color-mix\\(|(?<![\\w-])(?:border(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?|outline|background)\\s*:[^;{}]*(?<![\\w-])(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)(?![\\w.-])",
       "fix": "ย้ายค่าไป tokens.json"
     },
     {

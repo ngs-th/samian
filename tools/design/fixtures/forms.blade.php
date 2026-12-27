@@ -44,3 +44,13 @@
 <span class="text-(--color-white)"></span> {{-- expect: palette-color --}}
 <x-flux::callout>x</x-flux::callout> {{-- expect: callout-tone --}}
 <flux:callout data-info :variant="'danger'">x</flux:callout> {{-- expect: callout-tone --}}
+<flux:badge :href="route('x', ['t' => $t->id])" color="red">x</flux:badge> {{-- expect: flux-color --}}
+<x-flux::badge color="red">x</x-flux::badge> {{-- expect: flux-color --}}
+<span class="bg-(--color-red-500)"></span> {{-- expect: palette-color --}}
+<span class="inset-ring-red-500"></span> {{-- expect: palette-color --}}
+<span class="text-negative/30"></span> {{-- expect: token-opacity --}}
+<span class="min-md:flex"></span> {{-- expect: breakpoint --}}
+<script>document.createElement('button')</script> {{-- expect: raw-control --}}
+<flux:badge {{ $attributes->class('x') }} color="red">x</flux:badge> {{-- expect: flux-color --}}
+<span class="ring-offset-action/30"></span> {{-- expect: token-opacity --}}
+<span class="text-(--color-negative)/30"></span> {{-- expect: token-opacity --}}
