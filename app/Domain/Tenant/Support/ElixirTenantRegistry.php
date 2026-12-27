@@ -134,6 +134,8 @@ final class ElixirTenantRegistry implements TenantRegistry
             name: (string) $row->name,
             status: (string) $row->status,
             dbPath: $row->db_path !== null ? (string) $row->db_path : null,
+            // Without it every workspace open looks outdated and rewrites the central row (E01-REQ-60).
+            schemaVersion: $row->schema_version !== null ? (string) $row->schema_version : null,
         );
     }
 }
