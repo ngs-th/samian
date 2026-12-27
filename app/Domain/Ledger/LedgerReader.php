@@ -205,20 +205,18 @@ final class LedgerReader
 
     private function findTransferLeg(Connection $connection, string $tenantId, LedgerTransaction $leg): ?LedgerTransaction
     {
-        if ($leg->counterpartAccountId === null) {
-            return null;
+        if ($leg->reversesId === null) {
+            $row = TransferPair::otherLeg($connection, $tenantId, $leg->id);
+
+            return $row !== null ? $this->hydrate($row) : null;
         }
 
-        $row = $connection->table('ledger_transactions')
+        // A reversal leg's other leg is the reversal of the original's other leg.
+        $original = TransferPair::otherLeg($connection, $tenantId, $leg->reversesId);
+        $row = $original === null ? null : $connection->table('ledger_transactions')
             ->where('tenant_id', $tenantId)
-            ->where('kind', $leg->kind)
-            ->where('account_id', $leg->counterpartAccountId)
-            ->where('counterpart_account_id', $leg->accountId)
-            ->where('amount_satang', $leg->amountSatang)
-            ->where('signed_satang', -$leg->signedSatang)
-            ->when($leg->reversesId !== null, fn ($q) => $q->where('reverses_id', $leg->reversesId))
-            ->whereNull('idempotency_key')
-            ->orderByDesc('id')
+            ->where('kind', LedgerTransaction::KIND_REVERSAL)
+            ->where('reverses_id', $original->id)
             ->first();
 
         return $row !== null ? $this->hydrate($row) : null;
