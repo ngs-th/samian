@@ -193,14 +193,18 @@ final class LedgerSchema
         ];
 
         foreach ($money as $table => [$columns, $events]) {
-            // CAST also catches text and the REAL that an overflowing sum turns into. NULL passes.
+            // The column's INTEGER affinity applies first, so typeof catches other text, fractions and the
+            // REAL that an overflowing sum turns into. NULL passes where the column allows it.
             $outside = implode(' OR ', array_map(
-                static fn (string $column): string => 'CAST(NEW.'.$column.' AS NUMERIC) NOT BETWEEN -'.Satang::MAX_STORED.' AND '.Satang::MAX_STORED,
+                static fn (string $column): string => '(NEW.'.$column.' IS NOT NULL AND (typeof(NEW.'.$column.') <> \'integer\''
+                    .' OR NEW.'.$column.' NOT BETWEEN -'.Satang::MAX_STORED.' AND '.Satang::MAX_STORED.'))',
                 $columns,
             ));
 
             foreach ($events as $event) {
-                $guards[$table.'_range_'.$event] = 'BEFORE '.strtoupper($event).' ON '.$table.'
+                // Only a write to a money column is checked, so renaming or closing a row never fails on it.
+                $of = $event === 'update' ? ' OF '.implode(', ', $columns) : '';
+                $guards[$table.'_range_'.$event] = 'BEFORE '.strtoupper($event).$of.' ON '.$table.'
                     WHEN '.$outside.'
                     BEGIN SELECT RAISE(ABORT, \'SATANG_OUT_OF_RANGE\'); END';
             }
