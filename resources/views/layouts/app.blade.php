@@ -148,7 +148,7 @@
     <flux:main container id="main-content" class="max-w-[1200px]! px-4! pt-6! pb-24! md:px-8! md:pt-8! md:pb-10!">
         @if ($workspaceSwitchError !== null)
             <div data-testid="workspace-switch-error">
-                <flux:callout variant="danger" icon="exclamation-triangle" class="mb-6 [--callout-heading:var(--color-text-bright)]! [--callout-text:var(--color-text-primary)]!" heading="{{ $workspaceSwitchError }}">
+                <flux:callout variant="danger" data-danger icon="exclamation-triangle" class="mb-6" heading="{{ $workspaceSwitchError }}">
                     <div class="mt-2">
                         <flux:button size="sm" variant="outline" icon="arrow-path" x-data x-on:click="$dispatch('workspace-retry')" data-testid="workspace-switch-retry">ลองอีกครั้ง</flux:button>
                     </div>
@@ -157,14 +157,14 @@
         @endif
 
         @if ($tenant->isSuspended())
-            <flux:callout variant="warning" icon="exclamation-triangle" heading="บัญชีนี้ถูกพักการใช้งานชั่วคราว" class="mb-6 [--callout-heading:var(--color-text-bright)]! [--callout-text:var(--color-text-primary)]!" data-testid="suspended-banner">
+            <flux:callout variant="warning" icon="exclamation-triangle" heading="บัญชีนี้ถูกพักการใช้งานชั่วคราว" class="mb-6" data-testid="suspended-banner">
                 <flux:text>บัญชี {{ $tenant->badgeLabel() }} อยู่ระหว่างพักการใช้งาน แก้ไขรายการไม่ได้ แต่ส่งออกข้อมูลได้ตามปกติ</flux:text>
                 <div class="mt-2">
                     <flux:button size="sm" variant="outline" icon="arrow-down-tray" :href="route('tenant.settings', ['tenant' => $tenant->id])" data-testid="banner-export-link">ส่งออกข้อมูล</flux:button>
                 </div>
             </flux:callout>
         @elseif ($tenant->readOnly())
-            <flux:callout variant="warning" icon="exclamation-triangle" heading="โหมดอ่านอย่างเดียว" class="mb-6 [--callout-heading:var(--color-text-bright)]! [--callout-text:var(--color-text-primary)]!" data-testid="readonly-banner">
+            <flux:callout variant="warning" icon="exclamation-triangle" heading="โหมดอ่านอย่างเดียว" class="mb-6" data-testid="readonly-banner">
                 <flux:text>บัญชีนี้อยู่ในโหมดอ่านอย่างเดียวชั่วคราว ส่งออกข้อมูลได้ตามปกติ</flux:text>
                 <div class="mt-2">
                     <flux:button size="sm" variant="outline" icon="arrow-down-tray" :href="route('tenant.settings', ['tenant' => $tenant->id])" data-testid="banner-export-link">ส่งออกข้อมูล</flux:button>

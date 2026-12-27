@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find screen code that bypasses the design system.
 usage: python3 -I check_ui.py <rules.json> <source_dir> [--save-baseline FILE | --baseline FILE]
-Without a baseline: exit 1 on any finding. With one: exit 1 when a rule has more findings than before, so files may move or split.
+Without a baseline: exit 1 on any finding. With one: exit 1 when a rule gains findings in any file.
 In CI read the baseline from the TARGET branch, never from the change under review. Exit 2 when no file was scanned."""
 import json, re, sys, pathlib
 
@@ -31,12 +31,13 @@ def main(a):
         pathlib.Path(a[3]).write_text(json.dumps(count, indent=1, sort_keys=True) + "\n"); return 0
     if len(a) == 4 and a[2] == "--baseline":
         base = json.loads(pathlib.Path(a[3]).read_text()); bad = 0
-        for rid, n in total.items():
-            old = base.get(rid, {}); o = sum(old.values())
-            if n <= o: continue
-            bad = 1; print(f"WORSE [{rid}] {o} -> {n}")
-            for i, rel, l in lines:
-                if i == rid and count[rid][rel] > old.get(rel, 0): print("  ", l)
+        for rid, files in count.items():
+            for rel, n in files.items():
+                old = base.get(rid, {}).get(rel, 0)
+                if n <= old: continue
+                bad = 1; print(f"WORSE [{rid}] {rel}: {old} -> {n}")
+                for rule, path, line in lines:
+                    if rule == rid and path == rel: print("  ", line)
         print("FAIL" if bad else "PASS"); return bad
     print("\n".join(l for *_, l in lines)); return 1 if lines else 0
 

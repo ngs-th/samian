@@ -15,7 +15,7 @@
     },
     {
       "id": "palette-color",
-      "pattern": "(?<![\\w-])(?:bg|text|border(?:-[tbsexylr])?|ring|divide|from|via|to|fill|stroke|outline|decoration|accent|caret|placeholder|shadow)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|pink|rose|zinc|gray|slate|neutral|stone)-\\d{2,3}|white|black)\\b(?:/\\d+)?|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|pink|rose|zinc|gray|slate|neutral|stone)-\\d+\\)",
+      "pattern": "(?<![\\w-])(?:bg|text|border(?:-[tbsexylr])?|ring|divide|from|via|to|fill|stroke|outline|decoration|accent|caret|placeholder|shadow)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\b(?:/\\d+)?|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)",
       "fix": "ใช้ positive, negative, caution หรือ info"
     },
     {
@@ -25,13 +25,21 @@
     },
     {
       "id": "inline-color",
-      "pattern": "(?:style=\"[^\"]*|style='[^']*|\\.style\\.\\w*(?:[Cc]olor|[Bb]ackground)\\w*\\s*=\\s*[\"'`][^\"'`]*|@style\\((?:[^()]|\\([^()]*\\))*)(?:#[0-9a-fA-F]{3,8}\\b|rgba?\\(|hsla?\\(|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
+      "pattern": "(?:style=\"[^\"]*|style='[^']*|\\.style\\.\\w*(?:[Cc]olor|[Bb]ackground)\\w*\\s*=\\s*[\"'`][^\"'`]*|@style\\((?:[^()]|\\([^()]*\\))*)(?:#[0-9a-fA-F]{3,8}\\b|(?:rgba?|hsla?|oklch|oklab|color)\\(|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
       "fix": "ใช้คลาสหรือ var(--color-...)"
     },
     {
       "id": "breakpoint",
       "pattern": "(?<![\\w-])(?:sm|md|xl|2xl|max-sm|max-md|max-lg|max-xl|max-2xl|min-\\[[^\\]]+\\]|max-\\[[^\\]]+\\]):[\\w\\[-]+",
       "fix": "ใช้จุดเปลี่ยนเดียวคือ lg:"
+    },
+    {
+      "id": "css-breakpoint",
+      "files": [
+        "*.css"
+      ],
+      "pattern": "(?i)@media\\b[^{;]*\\(\\s*(?:max-width\\s*:|min-width\\s*:\\s*(?!\\s*64rem\\s*\\))|width\\s*[<>])",
+      "fix": "ใช้จุดเปลี่ยนเดียวคือ (min-width: 64rem)"
     },
     {
       "id": "shadow-gradient",
@@ -56,7 +64,7 @@
       "allow": [
         "css/tokens.css"
       ],
-      "pattern": "(?<![\\w&-])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b|(?<![\\w-])(?:rgba?|hsla?|oklch|oklab)\\(|(?<![\\w-])(?:color|background(?:-color)?|border(?:-[a-z]+)?-color|fill|stroke|outline-color)\\s*:\\s*(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|pink|rose|zinc|gray|slate|neutral|stone)-\\d+\\)",
+      "pattern": "(?<![\\w&-])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b|(?<![\\w-])(?:rgba?|hsla?|oklch|oklab)\\(|(?<![\\w-])(?:color|background(?:-color)?|border(?:-[a-z]+)?-color|fill|stroke|outline-color)\\s*:\\s*(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)",
       "fix": "ย้ายค่าไป tokens.json"
     },
     {

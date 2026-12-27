@@ -37,14 +37,14 @@
             @endif
 
             @if ($exportError !== null)
-                <flux:callout variant="danger" icon="exclamation-triangle" heading="สร้างไฟล์ส่งออกไม่สำเร็จ" class="[--callout-heading:var(--color-text-bright)]! [--callout-text:var(--color-text-primary)]!" data-testid="export-error">
+                <flux:callout variant="danger" data-danger icon="exclamation-triangle" heading="สร้างไฟล์ส่งออกไม่สำเร็จ" data-testid="export-error">
                     <flux:text class="text-text-primary!">{{ $exportError }}</flux:text>
                     <div class="mt-2">
                         <flux:button size="sm" variant="outline" icon="arrow-path" wire:click="createExport" data-testid="export-retry-btn">ลองอีกครั้ง</flux:button>
                     </div>
                 </flux:callout>
             @elseif ($failed !== null)
-                <flux:callout variant="danger" icon="exclamation-triangle" heading="สร้างไฟล์ส่งออกไม่สำเร็จ" class="[--callout-heading:var(--color-text-bright)]! [--callout-text:var(--color-text-primary)]!" data-testid="export-error">
+                <flux:callout variant="danger" data-danger icon="exclamation-triangle" heading="สร้างไฟล์ส่งออกไม่สำเร็จ" data-testid="export-error">
                     <flux:text class="text-text-primary!">{{ $failed['error'] ?? 'สร้างไฟล์ส่งออกไม่สำเร็จ ข้อมูลของคุณไม่ได้รับผลกระทบ' }}</flux:text>
                     <div class="mt-2">
                         <flux:button size="sm" variant="outline" icon="arrow-path" wire:click="retryExport('{{ $failed['reference'] }}')" data-testid="export-retry-btn">ลองอีกครั้ง</flux:button>

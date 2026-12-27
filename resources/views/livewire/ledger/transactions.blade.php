@@ -51,7 +51,7 @@
 
     <div wire:loading.remove.delay.short>
         @if ($readError !== null)
-            <flux:callout variant="danger" icon="exclamation-triangle" heading="โหลดรายการไม่สำเร็จ" data-testid="transactions-error">
+            <flux:callout variant="danger" data-danger icon="exclamation-triangle" heading="โหลดรายการไม่สำเร็จ" data-testid="transactions-error">
                 <flux:text>{{ $readError }}</flux:text>
                 <flux:button variant="ghost" size="sm" wire:click="$refresh" class="mt-2">ลองอีกครั้ง</flux:button>
             </flux:callout>
@@ -184,7 +184,7 @@
                     @if ($d->counterpartyName)
                         <dt class="text-text-secondary">คู่ค้า</dt><dd data-testid="tx-detail-counterparty">{{ $d->counterpartyName }}</dd>
                     @endif
-                    <dt class="text-text-secondary">ยอด</dt><dd><span class="money whitespace-nowrap {{ $d->signedSatang < 0 ? 'text-negative' : 'text-positive' }}">{{ \App\Domain\Ledger\Satang::signed($d->signedSatang) }}</span></dd>
+                    <dt class="text-text-secondary">ยอด</dt><dd><span class="money whitespace-nowrap {{ $d->isReversed() ? 'line-through text-text-secondary' : ($d->signedSatang < 0 ? 'text-negative' : 'text-positive') }}">{{ \App\Domain\Ledger\Satang::signed($d->signedSatang) }}</span></dd>
                     <dt class="text-text-secondary">วันที่มีผล</dt><dd>{{ \App\Domain\Ledger\Satang::thaiDate($d->effectiveDate) }}</dd>
                     @if ($d->bucketName)
                         <dt class="text-text-secondary">กระเป๋าจัดสรร</dt><dd>{{ $d->bucketName }}</dd>
@@ -275,7 +275,7 @@
                 </flux:callout>
             @endif
             @error('record')
-                <flux:callout variant="danger" icon="exclamation-triangle" data-testid="record-error-callout">
+                <flux:callout variant="danger" data-danger icon="exclamation-triangle" data-testid="record-error-callout">
                     <flux:text>{{ $message }}</flux:text>
                 </flux:callout>
             @enderror

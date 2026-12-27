@@ -4,14 +4,14 @@
 usage: python3 -I tools/design/design_check.py <target-ref>   (default: origin/main)
 
 1. Fails when the target ref does not exist.
-2. Reads design/rules.json and design/baseline.json from the TARGET ref, never from the working tree.
-   If the target has no design files yet (first introduction), it says so and uses the working tree.
+2. Checks both target and working rules against the TARGET baseline.
+   On first introduction, derive only the approved legacy exceptions from target resources.
 3. Runs check_ui.py on resources against that baseline (fails when a rule rises above it).
 4. Compares contrast pairs with the target's design/tokens.json: a pair must not be removed or have its minimum lowered.
 5. Regenerates tokens.css from tokens.json in a temp dir: fails on a contrast pair below its minimum,
    and fails when resources/css/tokens.css differs from the generated file (drift).
 6. Fails when Tenant::accentColor() returns anything other than CSS variable names.
-7. Negative control: every rule must flag at least one line in tools/design/fixtures.
+7. Every rule must flag a fixture. The application must import tokens after Flux.
 """
 import json, pathlib, re, subprocess, sys, tempfile
 
@@ -19,52 +19,128 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools" / "design"
 NAMED = r"(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)"
 
-def git_show(ref, path):
-    r = subprocess.run(["git", "show", f"{ref}:{path}"], capture_output=True, text=True, cwd=ROOT)
-    return r.stdout if r.returncode == 0 else None
+# On the first merge there is no target ruleset to enforce these IDs yet.
+INITIAL_RULES = {
+    "raw-color", "palette-color", "flux-color", "inline-color", "breakpoint", "css-breakpoint",
+    "shadow-gradient", "raw-control", "raw-text-size", "css-color", "svg-color", "raw-type",
+}
 
-def ref_exists(ref):
-    r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], capture_output=True, cwd=ROOT)
-    return r.returncode == 0
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True, cwd=ROOT, check=True).stdout
+
+def check_imports():
+    css = (ROOT / "resources/css/app.css").read_text()
+    css = re.sub(r"/\*.*?\*/", " ", css, flags=re.S)
+    # Only unconditional imports in the stylesheet preamble are effective.
+    imports = []
+    while match := re.match(r"""\s*@import\s+(['"])([^'"]+)\1\s*;""", css):
+        imports.append(match[2])
+        css = css[match.end():]
+    flux = "../../vendor/livewire/flux/dist/flux.css"
+    tokens = "./tokens.css"
+    return imports.count(flux) == imports.count(tokens) == 1 and imports.index(flux) < imports.index(tokens)
 
 def run(args):
     r = subprocess.run([sys.executable, "-I", *args], capture_output=True, text=True, cwd=ROOT)
     return r.returncode, (r.stdout + r.stderr).strip()
 
+def initial_baseline(revision, working, baseline, tmp):
+    # No checked-in baseline yet. Only pre-existing controls and breakpoints
+    # may survive, in the same files. Never trust counts from the proposed PR.
+    sources = tmp / "resources"
+    for name in git("ls-tree", "-r", "--name-only", revision, "--", "resources").splitlines():
+        if not name.endswith((".blade.php", ".js")): continue
+        dest = tmp / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(git("show", f"{revision}:{name}"))
+    code, out = run([str(TOOLS / "check_ui.py"), str(working), str(sources), "--save-baseline", str(baseline)])
+    if code != 0: raise ValueError(f"cannot scan target resources: {out}")
+    counts = json.loads(baseline.read_text())
+    limits = {"breakpoint": 27, "raw-control": 7}
+    baseline.write_text(json.dumps({k: counts.get(k, {}) for k in limits}))
+    for rule, limit in limits.items():
+        if sum(counts.get(rule, {}).values()) > limit:
+            raise ValueError(f"target exceeds initial {rule} allowance of {limit}")
+
 def pairs(text):
     return {(p["fg"], p["bg"]): (p["min"], set(p.get("modes", ["light", "dark"]))) for p in json.loads(text).get("contrast", [])}
 
 def main(ref):
-    if not ref_exists(ref):
-        print(f"FAIL unknown target ref: {ref}"); return 1
-    failures = []
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix="design-check-"))
-    rules = git_show(ref, "design/rules.json")
-    base = git_show(ref, "design/baseline.json")
-    if rules is None or base is None:
-        print(f"NOTE {ref} has no design/rules.json or baseline.json yet: first introduction, using the working tree")
-        rules = (ROOT / "design/rules.json").read_text(); base = (ROOT / "design/baseline.json").read_text()
-    (tmp / "rules.json").write_text(rules); (tmp / "baseline.json").write_text(base)
+    with tempfile.TemporaryDirectory(prefix="design-check-") as directory:
+        try:
+            return check(ref, pathlib.Path(directory))
+        except subprocess.CalledProcessError as e:
+            print(f"FAIL git {e.cmd[1]} for {ref}: {e.stderr.strip()}")
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print(f"FAIL design input: {e}")
+        return 1
 
-    code, out = run([str(TOOLS / "check_ui.py"), str(tmp / "rules.json"), "resources", "--baseline", str(tmp / "baseline.json")])
-    print(out)
-    if code != 0: failures.append("check_ui: violations above the target baseline")
+def check(ref, tmp):
+    failures = []
+    revision = git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").strip()
+    paths = ["design/rules.json", "design/baseline.json", "design/tokens.json"]
+    present = set(git("ls-tree", "--name-only", revision, "--", *paths).splitlines())
+    working = ROOT / "design/rules.json"
+    baseline = tmp / "baseline.json"
+    target_tokens = None
+    required = INITIAL_RULES
+    rulesets = [working]
+    if not present:
+        print(f"NOTE {ref} has no design files yet: first introduction, scanning target resources")
+        initial_baseline(revision, working, baseline, tmp)
+    elif present != set(paths):
+        print(f"FAIL incomplete design files in {ref}: {sorted(set(paths) - present)}")
+        return 1
+    else:
+        target = tmp / "rules.json"
+        target.write_text(git("show", f"{revision}:design/rules.json"))
+        baseline.write_text(git("show", f"{revision}:design/baseline.json"))
+        target_tokens = git("show", f"{revision}:design/tokens.json")
+        required = {r["id"] for r in json.loads(target.read_text())["rules"]}
+        if target.read_text() != working.read_text():
+            rulesets.insert(0, target)
+
+    ids = [r["id"] for r in json.loads(working.read_text())["rules"]]
+    if len(ids) != len(set(ids)): failures.append("duplicate rule ID")
+    if missing := sorted(required - set(ids)):
+        failures.append(f"rules removed: {missing}")
+
+    scanner = str(TOOLS / "check_ui.py")
+    for rules in rulesets:
+        label = "working" if rules == working else "target"
+        code, out = run([scanner, str(rules), "resources", "--baseline", str(baseline)])
+        print(label, out)
+        if code != 0: failures.append(f"{label} check_ui: scan failed or violations above the target baseline")
+
+        code, out = run([scanner, str(rules), str(TOOLS / "fixtures")])
+        # Without a baseline the scanner exits 1 and names each violation.
+        hits = set(re.findall(r"^([^:\n]+):(\d+) \[([\w-]+)\]", out, re.M))
+        if code != 1 or not hits:
+            failures.append(f"{label} fixture scan failed: {out}")
+            continue
+        rule_ids = {r["id"] for r in json.loads(rules.read_text())["rules"]}
+        flagged = {rid for _, _, rid in hits}
+        if rules == working:
+            forms = TOOLS / "fixtures/forms.blade.php"
+            for line, example in enumerate(forms.read_text().splitlines(), 1):
+                for rid in re.findall(r"expect: ([\w-]+)", example):
+                    if (forms.name, str(line), rid) not in hits:
+                        failures.append(f"{rid} missed {forms.name}:{line}")
+        print(label, "negative control: rules flagged in fixtures:", len(flagged & rule_ids), "of", len(rule_ids))
+        if missing := sorted(rule_ids - flagged):
+            failures.append(f"{label} rules that did not flag their fixture: {missing}")
+
     current_base = tmp / "current-baseline.json"
-    code, out = run([str(TOOLS / "check_ui.py"), str(tmp / "rules.json"), "resources", "--save-baseline", str(current_base)])
+    code, out = run([scanner, str(working), "resources", "--save-baseline", str(current_base)])
     if code != 0 or not current_base.exists():
         failures.append("check_ui: could not record the current counts")
     elif json.loads(current_base.read_text()) != json.loads((ROOT / "design/baseline.json").read_text()):
         failures.append("design/baseline.json differs from the current counts: lower it when a count drops, never raise it")
 
-    code, out = run([str(TOOLS / "check_ui.py"), str(tmp / "rules.json"), str(TOOLS / "fixtures")])
-    rule_ids = set(re.findall(r'"id":\s*"([^"]+)"', rules))
-    flagged = set(re.findall(r"\[([\w-]+)\]", out))
-    missing = sorted(rule_ids - flagged)
-    print("negative control: rules flagged in fixtures:", len(flagged & rule_ids), "of", len(rule_ids))
-    if missing: failures.append(f"negative control: rules that did not flag their fixture: {missing}")
+    if not check_imports():
+        failures.append("resources/css/app.css must import ./tokens.css once after Flux")
 
     current_tokens = (ROOT / "design/tokens.json").read_text()
-    target_tokens = git_show(ref, "design/tokens.json")
     if target_tokens is None:
         print(f"NOTE {ref} has no design/tokens.json yet: contrast minimums are not compared")
     else:

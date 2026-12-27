@@ -7,7 +7,7 @@
                 <flux:input wire:model="name" label="ชื่อบัญชี" type="text" maxlength="80" autocomplete="off" data-testid="ws-add-name" />
 
                 @if ($addError)
-                    <flux:callout variant="danger" icon="exclamation-triangle" data-testid="ws-add-error">
+                    <flux:callout variant="danger" data-danger icon="exclamation-triangle" data-testid="ws-add-error">
                         <flux:text>{{ $addError }}</flux:text>
                     </flux:callout>
                 @endif

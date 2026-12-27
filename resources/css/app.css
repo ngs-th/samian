@@ -123,17 +123,54 @@ html { background-color: var(--color-muji-bg); color: var(--color-muji-text); }
 [data-flux-sidebar-group] > div:first-child:not(:only-child) {
     color: var(--color-text-secondary);
 }
-/* Colour only: Flux borders are below 3:1, and page titles use the display face. */
-:is(input, select, textarea)[data-flux-control]:not([data-invalid]) {
-    border-color: var(--field-border);
+@layer components {
+    :is(input, select, textarea)[data-flux-control]:not([data-invalid], :disabled) {
+        border-color: var(--field-border);
+    }
+    :is(input, select, textarea)[data-flux-control]:focus-visible {
+        outline: 2px solid var(--color-action);
+        outline-offset: 2px;
+    }
 }
-[data-flux-modal] > dialog {
+@layer utilities {
+    /* Flux adds plain border utilities. Fall back to the component border at
+       the same specificity, so focus and other state utilities still win. */
+    :where(input, select, textarea)[data-flux-control]:where(:not([data-invalid], :disabled)) {
+        border-color: revert-layer;
+    }
+}
+.dark :is(input, select, textarea)[data-flux-control]:not(:disabled) {
+    background-color: var(--color-surface-raised);
+}
+[data-flux-modal] > dialog,
+[data-flux-menu] {
     background-color: var(--color-surface-overlay);
 }
-/* Flux inputs in dark dialogs are white/10 over surface-overlay (rgb 48,48,50),
-   which puts the placeholder at 4.23:1 (E01-REQ-52). Use the raised surface. */
-.dark [data-flux-modal] > dialog :is(input, select, textarea)[data-flux-control]:not(:disabled) {
-    background-color: var(--color-surface-raised);
+[data-flux-menu-heading] {
+    color: var(--color-text-secondary);
+}
+[data-flux-menu-item] {
+    color: var(--color-text-primary);
+}
+[data-flux-menu-item][data-active] {
+    background-color: var(--color-surface-wash);
+    color: var(--color-text-bright);
+}
+/* Reserve amber for unconfirmed entries. Flux text inside a callout
+   has its own colour and does not inherit the callout text variable. */
+[data-flux-callout] {
+    --callout-background: var(--color-surface-raised);
+    --callout-border: var(--color-border-control);
+    --callout-heading: var(--color-text-bright);
+    --callout-text: var(--color-text-primary);
+    --callout-icon: var(--color-info);
+}
+[data-flux-callout][data-danger] {
+    --callout-icon: var(--color-negative);
+    --callout-border: var(--color-negative);
+}
+[data-flux-callout] [data-flux-text] {
+    color: var(--callout-text);
 }
 h1[data-flux-heading] {
     font-family: var(--font-display);
@@ -154,7 +191,7 @@ h1[data-flux-heading] {
         color: var(--color-text-bright);
         line-height: 2.25rem;
     }
-    @media (min-width: 40rem) {
+    @media (min-width: 64rem) {
         .money-hero {
             line-height: 2.5rem;
         }

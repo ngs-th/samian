@@ -29,7 +29,7 @@
     </div>
 
     @if ($readError !== null)
-        <flux:callout variant="danger" icon="exclamation-triangle" heading="โหลดรายการไม่สำเร็จ" data-testid="counterparties-error">
+        <flux:callout variant="danger" data-danger icon="exclamation-triangle" heading="โหลดรายการไม่สำเร็จ" data-testid="counterparties-error">
             <flux:text>{{ $readError }}</flux:text>
             <flux:button variant="ghost" size="sm" wire:click="$refresh" class="mt-2" data-testid="counterparties-retry">ลองอีกครั้ง</flux:button>
         </flux:callout>
@@ -70,7 +70,7 @@
                                 <span class="flex min-w-0 max-w-full items-baseline gap-1.5">
                                     <span class="min-w-0 truncate {{ $item->isArchived() ? 'font-normal text-text-secondary' : '' }}" data-testid="cp-name-{{ $item->id }}">{{ $item->name }}</span>
                                     @if ($item->isArchived())
-                                        <flux:badge size="sm" color="zinc" variant="outline" class="shrink-0 text-text-secondary" data-testid="cp-archived-badge-{{ $item->id }}">เก็บถาวร</flux:badge>
+                                        <flux:badge size="sm" color="zinc" variant="outline" class="shrink-0 border border-current! bg-transparent! text-text-secondary!" data-testid="cp-archived-badge-{{ $item->id }}">เก็บถาวร</flux:badge>
                                     @endif
                                 </span>
                                 <span class="mt-0.5 block truncate text-xs font-normal text-text-secondary">{{ $item->roleLabel() }}@if ($item->taxId) · เลขภาษี {{ $item->taxId }}@endif</span>
@@ -101,7 +101,7 @@
                         </span>
                         <span class="shrink-0">
                             @if ($item->isArchived())
-                                <flux:badge size="sm" color="zinc" variant="outline" class="text-text-primary!">เก็บถาวร</flux:badge>
+                                <flux:badge size="sm" color="zinc" variant="outline" class="border border-current! bg-transparent! text-text-secondary!">เก็บถาวร</flux:badge>
                             @else
                                 <flux:badge size="sm" color="zinc" variant="outline" class="text-text-primary!">{{ $item->roleLabel() }}</flux:badge>
                             @endif
@@ -127,7 +127,7 @@
                     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
                         <span>{{ $detail->roleLabel() }}</span>
                         @if ($detail->isArchived())
-                            <flux:badge size="sm" color="zinc" variant="outline" class="text-text-primary!">เก็บถาวร</flux:badge>
+                            <flux:badge size="sm" color="zinc" variant="outline" class="border border-current! bg-transparent! text-text-secondary!">เก็บถาวร</flux:badge>
                         @endif
                     </div>
                 </div>
@@ -178,7 +178,7 @@
                                         <div class="mt-1 truncate text-sm {{ $rev ? 'text-text-secondary line-through' : '' }}">{{ $tx->description !== '' ? $tx->description : $tx->kindLabel() }}</div>
                                         <div class="mt-0.5 truncate text-xs text-text-secondary">{{ $tx->transferRoute() ?? $tx->accountName }}</div>
                                     </div>
-                                    <span class="money shrink-0 whitespace-nowrap text-sm {{ $neg ? 'text-negative' : 'text-positive' }}" aria-label="{{ \App\Domain\Ledger\Satang::aria($tx->signedSatang) }}">{{ \App\Domain\Ledger\Satang::signed($tx->signedSatang) }}</span>
+                                    <span class="money shrink-0 whitespace-nowrap text-sm {{ $rev ? 'line-through text-text-secondary' : ($neg ? 'text-negative' : 'text-positive') }}" aria-label="{{ \App\Domain\Ledger\Satang::aria($tx->signedSatang) }}">{{ \App\Domain\Ledger\Satang::signed($tx->signedSatang) }}</span>
                                 </li>
                             @endforeach
                         </ol>
@@ -191,7 +191,7 @@
                 </div>
 
                 @error('restore')
-                    <flux:callout variant="danger" icon="exclamation-triangle" data-testid="cp-restore-error">
+                    <flux:callout variant="danger" data-danger icon="exclamation-triangle" data-testid="cp-restore-error">
                         <flux:text>{{ $message }}</flux:text>
                     </flux:callout>
                 @enderror
@@ -230,7 +230,7 @@
             </div>
 
             @error('form')
-                <flux:callout variant="danger" icon="exclamation-triangle" data-testid="cp-form-error-callout">
+                <flux:callout variant="danger" data-danger icon="exclamation-triangle" data-testid="cp-form-error-callout">
                     <flux:text>{{ $message }}</flux:text>
                 </flux:callout>
             @enderror

@@ -2,3 +2,5 @@
 .fixture { color: #fff; }
 
 .probe-css { color: red; background: rgba(0, 0, 0, .5); outline-color: #fff8; }
+
+@media (min-width: 40rem) { .fixture { display: block; } }

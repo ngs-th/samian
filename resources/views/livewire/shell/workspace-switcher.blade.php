@@ -18,7 +18,7 @@
             <flux:icon name="chevron-down" variant="micro" class="size-3.5 shrink-0" aria-hidden="true" />
         </flux:button>
 
-        <flux:menu class="w-[calc(100vw-2rem)] max-w-sm dark:bg-surface-overlay!">
+        <flux:menu class="w-[calc(100vw-2rem)] max-w-sm">
             <flux:menu.heading>กำลังใช้ {{ $currentBadge }}</flux:menu.heading>
             <flux:menu.separator />
 
@@ -31,17 +31,17 @@
                             <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-start whitespace-normal">
                                 <span class="w-full break-words whitespace-normal" data-testid="ws-switch-label">{{ $dest['switch_label'] }}</span>
                                 @if ($dest['note'])
-                                    <span class="w-full break-words whitespace-normal text-xs text-text-primary" data-testid="ws-switch-note">{{ $dest['note'] }}</span>
+                                    <span class="w-full break-words whitespace-normal text-xs text-text-secondary" data-testid="ws-switch-note">{{ $dest['note'] }}</span>
                                 @endif
                             </span>
                         </flux:menu.item>
                     </form>
                 @else
-                    <div class="flex min-h-[44px] w-full items-start gap-2 px-2 py-1.5 text-start text-sm text-text-primary" data-testid="ws-destination-unavailable">
+                    <div class="flex min-h-[44px] w-full items-start gap-2 px-2 py-1.5 text-start text-sm" data-testid="ws-destination-unavailable">
                         <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                             <span class="w-full break-words whitespace-normal text-text-secondary">{{ $dest['switch_label'] }}</span>
                             @if ($dest['unavailable_note'])
-                                <span class="w-full break-words whitespace-normal text-xs" data-testid="ws-switch-unavailable-note">{{ $dest['unavailable_note'] }}</span>
+                                <span class="w-full break-words whitespace-normal text-xs text-text-secondary" data-testid="ws-switch-unavailable-note">{{ $dest['unavailable_note'] }}</span>
                             @endif
                         </span>
                     </div>
@@ -57,7 +57,7 @@
 
             <flux:menu.separator />
 
-            <flux:menu.heading><span class="break-all text-text-primary" data-testid="ws-desktop-email">{{ $email }}</span></flux:menu.heading>
+            <flux:menu.heading><span class="break-all text-text-secondary" data-testid="ws-desktop-email">{{ $email }}</span></flux:menu.heading>
             <flux:menu.item as="button" type="button" icon="moon" x-on:click="$flux.dark = ! $flux.dark" class="min-h-[44px] w-full" data-testid="ws-theme-toggle">
                 <span x-text="$flux.dark ? 'โหมดสว่าง' : 'โหมดมืด'">โหมดมืด</span>
             </flux:menu.item>
@@ -70,11 +70,11 @@
                 <form method="POST" action="{{ route('tenant.switch', ['tenant' => $tenant->id]) }}" data-ws-switch-form data-target="{{ $dest['id'] }}">
                     @csrf
                     <input type="hidden" name="target" value="{{ $dest['id'] }}">
-                    <flux:button as="button" type="submit" variant="outline" icon="{{ $dest['icon'] }}" class="min-h-[44px] h-auto w-full! min-w-0 justify-start py-2 text-start [&>[data-flux-icon]]:mt-1 whitespace-normal!" data-testid="ws-switch-item" data-target-id="{{ $dest['id'] }}" aria-label="{{ $dest['switch_label'] }}">
+                    <flux:button as="button" type="submit" variant="outline" icon="{{ $dest['icon'] }}" class="min-h-[44px] h-auto w-full! min-w-0 justify-start dark:bg-surface-overlay! dark:hover:bg-surface-wash! py-2 text-start [&>[data-flux-icon]]:mt-1 whitespace-normal!" data-testid="ws-switch-item" data-target-id="{{ $dest['id'] }}" aria-label="{{ $dest['switch_label'] }}">
                         <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-start whitespace-normal">
                             <span class="w-full break-words whitespace-normal" data-testid="ws-switch-label">{{ $dest['switch_label'] }}</span>
                             @if ($dest['note'])
-                                <span class="w-full break-words whitespace-normal text-xs text-text-primary" data-testid="ws-switch-note">{{ $dest['note'] }}</span>
+                                <span class="w-full break-words whitespace-normal text-xs text-text-secondary" data-testid="ws-switch-note">{{ $dest['note'] }}</span>
                             @endif
                         </span>
                     </flux:button>
@@ -84,7 +84,7 @@
                     <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                         <span class="w-full break-words whitespace-normal text-text-secondary">{{ $dest['switch_label'] }}</span>
                         @if ($dest['unavailable_note'])
-                            <span class="w-full break-words whitespace-normal text-xs text-text-primary" data-testid="ws-switch-unavailable-note">{{ $dest['unavailable_note'] }}</span>
+                            <span class="w-full break-words whitespace-normal text-xs text-text-secondary" data-testid="ws-switch-unavailable-note">{{ $dest['unavailable_note'] }}</span>
                         @endif
                     </span>
                 </div>

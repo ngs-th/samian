@@ -26,3 +26,10 @@
 <script>el.style.fontSize='11px'</script>
 @style(['display:none' => in_array($x, [1]), 'color: #fff' => $b])
 <span class="drop-shadow-none"></span>
+
+<span class="text-fuchsia-500"></span> {{-- expect: palette-color --}}
+<span class="text-mauve-500"></span> {{-- expect: palette-color --}}
+<span class="text-olive-500"></span> {{-- expect: palette-color --}}
+<span class="text-mist-500"></span> {{-- expect: palette-color --}}
+<span class="text-taupe-500"></span> {{-- expect: palette-color --}}
+<span style="color:oklch(60% 0.2 30)"></span> {{-- expect: inline-color --}}
