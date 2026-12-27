@@ -54,10 +54,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ));
 
         // A session write refused inside a request, such as a destroy during login, logout or regenerate.
-        // Nothing was stored, unless the account row was written first (Register), which keeps it UNKNOWN.
+        // Nothing was stored, unless the account rows were written first (Register), which makes it CREATED.
         $exceptions->render(fn (SessionNotSaved $e, Request $request) => StoreRefusal::respond(
             $request,
-            $request->attributes->get(StoreOutcome::ACCOUNT_CREATED) === true ? StoreOutcome::Unknown : StoreOutcome::NotDone,
+            $request->attributes->get(StoreOutcome::ACCOUNT_CREATED) === true ? StoreOutcome::Created : StoreOutcome::NotDone,
             $e,
         ));
 

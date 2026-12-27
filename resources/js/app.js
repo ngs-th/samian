@@ -18,9 +18,18 @@
 // The topmost open dialog, or null. A message put anywhere else sits behind the modal backdrop and
 // cannot be seen (E01-S11 TEA P1).
 const activeDialog = () => {
-    const dialogs = document.querySelectorAll('dialog[open]');
+    const dialogs = Array.from(document.querySelectorAll('dialog[open]')).reverse();
 
-    return dialogs[dialogs.length - 1] || null;
+    // Document order is not stacking order: with one dialog over another, the one on top is the one
+    // that receives a hit at its own centre.
+    const onTop = dialogs.find((dialog) => {
+        const box = dialog.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+
+        return hit !== null && dialog.contains(hit);
+    });
+
+    return onTop || dialogs[0] || null;
 };
 
 // The form of the topmost open dialog (or the dialog itself). Null when no dialog is open.
@@ -88,6 +97,14 @@ const activeDialogBody = () => {
 
         clearStoreBusy();
 
+        // A workspace page shows its own callout, with ตรวจผล, for a write with an unknown result, and
+        // cancels this event. One unknown result shows one callout, never two.
+        const event = new CustomEvent('samian:store-busy', { cancelable: true, detail: { outcome, request } });
+
+        if (!document.dispatchEvent(event)) {
+            return;
+        }
+
         const note = document.createElement('p');
         note.setAttribute('role', 'alert');
         note.dataset.storeBusy = outcome;
@@ -95,6 +112,13 @@ const activeDialogBody = () => {
         note.className = 'mb-3 rounded-md border border-caution bg-surface-raised px-3 py-2 text-sm text-caution';
         note.textContent = text;
         const dialog = activeDialog();
+
+        // In a dialog the message starts below the close button.
+        if (dialog) {
+            note.classList.add('mt-8');
+            dialog.addEventListener('close', () => note.classList.remove('mt-8'), { once: true });
+        }
+
         (activeDialogBody() || host || document.body).prepend(note);
 
         if (dialog) {
@@ -111,8 +135,6 @@ const activeDialogBody = () => {
 
         // A modal or a long page can hide the note; bring it into view.
         note.scrollIntoView({ block: 'nearest' });
-
-        return outcome;
     };
 
     // Only the store's own 503 page is handled here. Maintenance mode and abort(503) keep Livewire's default.
@@ -145,8 +167,7 @@ const activeDialogBody = () => {
                 return;
             }
 
-            const outcome = showStoreBusy(request, responseBody);
-            document.dispatchEvent(new CustomEvent('samian:store-busy', { detail: { outcome, request } }));
+            showStoreBusy(request, responseBody);
         });
     });
 })();
@@ -399,16 +420,16 @@ const activeDialogBody = () => {
             const box = document.createElement('div');
             box.setAttribute('data-testid', testid);
             box.setAttribute('role', 'alert');
-            box.className = 'mb-6 rounded-xl border border-caution bg-surface-raised px-3 py-2.5 text-sm text-caution';
+            box.className = 'mb-6 flex scroll-mt-20 flex-wrap items-center gap-x-3 rounded-xl border border-caution bg-surface-raised px-3 py-2.5 text-sm text-caution';
             const text = document.createElement('span');
             text.textContent = 'ยังไม่รู้ผลบันทึกล่าสุด ตรวจผลก่อนสลับบัญชี';
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.setAttribute('data-testid', checkId);
-            btn.className = 'ms-3 underline';
+            btn.className = 'inline-flex min-h-11 min-w-11 items-center underline lg:min-h-0';
             btn.textContent = 'ตรวจผล';
             btn.addEventListener('click', () => window.location.reload());
-            box.append(text, ' ', btn);
+            box.append(text, btn);
 
             return box;
         };
@@ -417,10 +438,36 @@ const activeDialogBody = () => {
             page.prepend(build('ws-uncertain-callout', 'ws-uncertain-check'));
         }
 
-        if (dialogBody && !dialogBody.querySelector('[data-testid="ws-uncertain-callout-copy"]')) {
-            dialogBody.prepend(build('ws-uncertain-callout-copy', 'ws-uncertain-check-copy'));
+        let shown = page?.querySelector('[data-testid="ws-uncertain-callout"]');
+
+        if (dialogBody) {
+            // There is one copy, in the dialog on top.
+            let copy = document.querySelector('[data-testid="ws-uncertain-callout-copy"]');
+
+            if (!copy) {
+                copy = build('ws-uncertain-callout-copy', 'ws-uncertain-check-copy');
+                // The copy starts below the dialog's close button.
+                copy.classList.add('mt-8');
+            }
+
+            if (!dialogBody.contains(copy)) {
+                dialogBody.prepend(copy);
+            }
+
+            shown = copy;
         }
+
+        // It is the only message for this result, so bring it into view: a long dialog or page can hide it.
+        shown?.scrollIntoView({ block: 'nearest' });
     };
+
+    // A dialog that closes hands the copy to the dialog now on top, if one is still open (E01-S13).
+    document.addEventListener('close', (event) => {
+        const copy = document.querySelector('[data-testid="ws-uncertain-callout-copy"]');
+        if (copy && event.target instanceof HTMLDialogElement && event.target.contains(copy)) {
+            activeDialogBody()?.prepend(copy);
+        }
+    }, true);
 
     const isSaving = () => livewireInFlight > 0 || $$('[data-loading="true"]').length > 0;
 
@@ -623,7 +670,8 @@ const activeDialogBody = () => {
     };
 
     // A 503 from the central store (E01-REQ-40) ends in the store-busy listener below.
-    document.addEventListener('samian:store-busy', ({ detail }) => {
+    document.addEventListener('samian:store-busy', (event) => {
+        const { detail } = event;
         // Only a write whose outcome is unknown needs the uncertain callout (the same rule as a 5xx write).
         let readOnly = true;
 
@@ -634,6 +682,7 @@ const activeDialogBody = () => {
         }
 
         if (detail.outcome === 'unknown' && !readOnly) {
+            event.preventDefault();
             saveUncertain = true;
             showUncertainCallout();
         }
