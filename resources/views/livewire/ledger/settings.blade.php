@@ -13,7 +13,7 @@
                 <flux:button variant="primary" icon="arrow-down-tray" wire:click="createExport" wire:loading.attr="disabled" class="h-auto! max-w-full! shrink-0 self-start whitespace-normal! py-2!" data-testid="export-create-btn">สร้างไฟล์ส่งออก</flux:button>
             </div>
 
-            <flux:callout icon="information-circle" variant="secondary" data-testid="export-availability-note">
+            <flux:callout data-info icon="information-circle" variant="secondary" data-testid="export-availability-note">
                 <flux:text size="sm">ส่งออกได้เสมอ แม้โควตา AI หมดหรือบัญชีอยู่ในโหมดอ่านอย่างเดียว</flux:text>
             </flux:callout>
 

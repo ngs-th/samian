@@ -92,7 +92,7 @@
         </div>
     @endif
 
-    <flux:modal name="account-create" class="w-full max-w-lg border-t-4 border-t-caution">
+    <flux:modal name="account-create" class="w-full max-w-lg border-t-4 border-t-caution!">
         <form wire:submit="submitCreate" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
@@ -133,7 +133,7 @@
         </form>
     </flux:modal>
 
-    <flux:modal name="account-rename" class="w-full max-w-lg border-t-4 border-t-caution">
+    <flux:modal name="account-rename" class="w-full max-w-lg border-t-4 border-t-caution!">
         <form wire:submit="submitRename" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
@@ -160,7 +160,7 @@
         </form>
     </flux:modal>
 
-    <flux:modal name="account-close" class="w-full max-w-lg border-t-4 border-t-caution">
+    <flux:modal name="account-close" class="w-full max-w-lg border-t-4 border-t-caution!">
         <form wire:submit="submitClose" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>

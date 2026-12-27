@@ -219,7 +219,7 @@
     </flux:modal>
 
     {{-- Create / edit modal --}}
-    <flux:modal name="counterparty-form" class="w-full max-w-lg border-t-4 border-t-caution ">
+    <flux:modal name="counterparty-form" class="w-full max-w-lg border-t-4 border-t-caution! ">
         <form wire:submit="submitForm" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
@@ -261,7 +261,7 @@
     </flux:modal>
 
     {{-- Archive confirm modal --}}
-    <flux:modal name="counterparty-archive" class="w-full max-w-lg border-t-4 border-t-caution ">
+    <flux:modal name="counterparty-archive" class="w-full max-w-lg border-t-4 border-t-caution! ">
         <form wire:submit="submitArchive" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>

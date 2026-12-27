@@ -25,7 +25,7 @@
                     <flux:radio value="company" icon="building-office" label="บริษัท / ฟรีแลนซ์" description="รายรับ เอกสาร ภาษี" />
                 </flux:radio.group>
 
-                <flux:callout icon="information-circle" variant="secondary">
+                <flux:callout data-info icon="information-circle" variant="secondary">
                     <flux:text>ประเภทบัญชีถูกกำหนดตอนสมัครแล้ว และเปลี่ยนภายหลังไม่ได้</flux:text>
                 </flux:callout>
 

@@ -3,6 +3,12 @@
 usage: python3 -I build_tokens.py <tokens.json> <out_dir>   exit 1 when a reference or contrast pair fails"""
 import json, re, sys, pathlib
 
+FLUX_ALIASES = {
+    "--color-accent": "--color-action",
+    "--color-accent-content": "--color-action",
+    "--color-accent-foreground": "--color-on-action",
+}
+
 def load(path):
     data = json.loads(pathlib.Path(path).read_text())
     flat = {}
@@ -41,9 +47,14 @@ def main(src, out):
     data, flat = load(src); out = pathlib.Path(out); fails = []
     for n, t in flat.items():
         if not t.get("$description"): fails.append(f"no description: {n}")
-        if n.startswith("component.") and not raw(t, "light").startswith("{"):
+        if n.startswith("component.") and not all(raw(t, m).startswith("{") for m in ("light", "dark")):
             fails.append(f"component token must point to another token: {n}")
-        for m in ("light", "dark"): resolve(flat, n, m)
+        for m in ("light", "dark"):
+            value = resolve(flat, n, m)
+            # Contrast is computed from RGB only, so alpha or short hex must never get through.
+            colour = n.startswith(("primitive.", "semantic.color.")) or value.startswith("#")
+            if colour and not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+                fails.append(f"colour must be opaque #rrggbb: {n} {m} {value!r}")
     used = [n for n in flat if not n.startswith("primitive.")]
     light, dark = [], []
     for n in used:
@@ -53,6 +64,10 @@ def main(src, out):
     defined_css = {css_name(n) for n in used}
     for k, v in data.get("aliases", {}).items():
         if v not in defined_css: fails.append(f"alias {k} points to an undefined variable {v}")
+    for k, v in FLUX_ALIASES.items():
+        if data.get("aliases", {}).get(k) != v: fails.append(f"alias {k} must point to {v}")
+    for k in data.get("aliases", {}):
+        if k in defined_css: fails.append(f"alias {k} must not overwrite a token variable")
     alias = [f"    {k}: var({v});" for k, v in data.get("aliases", {}).items()]
     css = ["/* GENERATED from tokens.json. Do not edit by hand. */", "@theme static {", *light, *alias, "}", "", ".dark {", *dark, *alias, "}", ""]
     (out / "tokens.css").write_text("\n".join(css))

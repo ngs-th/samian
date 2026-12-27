@@ -5,6 +5,15 @@ Without a baseline: exit 1 on any finding. With one: exit 1 when a rule gains fi
 In CI read the baseline from the TARGET branch, never from the change under review. Exit 2 when no file was scanned."""
 import json, re, sys, pathlib
 
+APPLY = re.compile(r"@apply\s+([^;{}]+)")
+
+def apply_only(text):
+    """Blank everything except @apply arguments, keeping line numbers."""
+    out = list(re.sub(r"[^\n]", " ", text))
+    for m in APPLY.finditer(text):
+        out[m.start(1):m.end(1)] = m[1]
+    return "".join(out)
+
 def scan(rules, root):
     count, lines, seen = {}, [], 0
     strip = [re.compile(p, re.S) for p in rules.get("ignore", [])]
@@ -12,12 +21,16 @@ def scan(rules, root):
     for r in rules["rules"]:
         for g in r.get("files", rules["files"]):
             for f in root.rglob(g): todo.setdefault(f, []).append(r)
+    # A rule without its own "files" is a utility-class rule.
+    utility = [r for r in rules["rules"] if "files" not in r]
+    for f in root.rglob("*.css"): todo.setdefault(f, [])
     for f in sorted(todo):
         seen += 1; rel = str(f.relative_to(root)); text = f.read_text(errors="replace")
         for p in strip: text = p.sub(lambda m: "\n" * m[0].count("\n"), text)
-        for r in todo[f]:
+        applied = [(r, apply_only(text)) for r in utility] if f.suffix == ".css" else []
+        for r, body in [(r, text) for r in todo[f]] + applied:
             if rel in r.get("allow", []): continue
-            for m in re.finditer(r["pattern"], text):
+            for m in re.finditer(r["pattern"], body):
                 count.setdefault(r["id"], {}); count[r["id"]][rel] = count[r["id"]].get(rel, 0) + 1
                 lines.append((r["id"], rel, f"{rel}:{text.count(chr(10), 0, m.start()) + 1} [{r['id']}] {' '.join(m[0].split())[:70]} -> {r['fix']}"))
     return count, lines, seen

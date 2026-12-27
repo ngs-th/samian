@@ -231,7 +231,7 @@
     </flux:modal>
 
     {{-- Reverse confirm modal --}}
-    <flux:modal name="tx-reverse" class="w-full max-w-lg border-t-4 border-t-caution">
+    <flux:modal name="tx-reverse" class="w-full max-w-lg border-t-4 border-t-caution!">
         <form wire:submit="submitReverse" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
@@ -259,7 +259,7 @@
     </flux:modal>
 
     {{-- W-05 record form --}}
-    <flux:modal name="record-entry" class="w-full max-w-lg border-t-4 border-t-caution">
+    <flux:modal name="record-entry" class="w-full max-w-lg border-t-4 border-t-caution!">
         <form wire:submit="submitRecord" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
@@ -270,7 +270,7 @@
             </div>
 
             @if (! $writable)
-                <flux:callout variant="warning" icon="exclamation-triangle" data-testid="record-readonly-callout">
+                <flux:callout data-info variant="warning" icon="exclamation-triangle" data-testid="record-readonly-callout">
                     <flux:text>บัญชีนี้อยู่ในโหมดอ่านอย่างเดียว บันทึกรายการไม่ได้</flux:text>
                 </flux:callout>
             @endif

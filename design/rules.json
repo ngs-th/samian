@@ -10,12 +10,12 @@
   "rules": [
     {
       "id": "raw-color",
-      "pattern": "[\\w:-]+-\\[(?:#[0-9a-fA-F]{3,8}|(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b|(?:rgba?|hsla?|oklch|oklab|color)[(:][^\\]]*)\\](?:/\\d+)?!?|\\[[\\w-]*(?:color|fill|stroke|background)\\s*:\\s*(?:#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\(|oklch\\(|(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
+      "pattern": "[\\w:-]+-\\[(?:#[0-9a-fA-F]{3,8}|(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b|(?:rgba?|hsla?|oklch|oklab|color|color-mix)[(:][^\\]]*)\\](?:/\\d+)?!?|\\[[\\w-]*(?:color|fill|stroke|background)\\s*:\\s*(?:#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\(|oklch\\(|(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
       "fix": "ใช้สีตามความหมาย เช่น text-text-secondary"
     },
     {
       "id": "palette-color",
-      "pattern": "(?<![\\w-])(?:bg|text|border(?:-[tbsexylr])?|ring|divide|from|via|to|fill|stroke|outline|decoration|accent|caret|placeholder|shadow)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\b(?:/\\d+)?|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)",
+      "pattern": "(?<![\\w-])(?:bg|text|border(?:-[tbsexylr])?|ring|divide|from|via|to|fill|stroke|outline|decoration|accent|caret|placeholder|shadow)-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d{2,3}|white|black)\\b(?:/\\d+)?|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)|\\(--color-(?:white|black)\\)",
       "fix": "ใช้ positive, negative, caution หรือ info"
     },
     {
@@ -25,7 +25,7 @@
     },
     {
       "id": "inline-color",
-      "pattern": "(?:style=\"[^\"]*|style='[^']*|\\.style\\.\\w*(?:[Cc]olor|[Bb]ackground)\\w*\\s*=\\s*[\"'`][^\"'`]*|@style\\((?:[^()]|\\([^()]*\\))*)(?:#[0-9a-fA-F]{3,8}\\b|(?:rgba?|hsla?|oklch|oklab|color)\\(|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
+      "pattern": "(?:style=\"[^\"]*|style='[^']*|\\.style\\.\\w*(?:[Cc]olor|[Bb]ackground)\\w*\\s*=\\s*[\"'`][^\"'`]*|@style\\((?:[^()]|\\([^()]*\\))*)(?:#[0-9a-fA-F]{3,8}\\b|(?:rgba?|hsla?|oklch|oklab|color|color-mix)\\(|\\b(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b)",
       "fix": "ใช้คลาสหรือ var(--color-...)"
     },
     {
@@ -38,13 +38,29 @@
       "files": [
         "*.css"
       ],
-      "pattern": "(?i)@media\\b[^{;]*\\(\\s*(?:max-width\\s*:|min-width\\s*:\\s*(?!\\s*64rem\\s*\\))|width\\s*[<>])",
+      "pattern": "(?i)@media\\b[^{;]*\\(\\s*(?:max-width\\s*:|min-width\\s*:\\s*(?!\\s*64rem\\s*\\))|width\\s*[<>])|@variant\\s+(?:sm|md|xl|2xl|max-(?:sm|md|lg|xl|2xl))(?![\\w-])",
       "fix": "ใช้จุดเปลี่ยนเดียวคือ (min-width: 64rem)"
     },
     {
       "id": "shadow-gradient",
-      "pattern": "(?<![\\w-])(?:shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl))?(?=[\\s\"'!/])|shadow-\\[[^\\]]*\\]|drop-shadow(?!-none)(?:-[\\w]+)?|bg-(?:linear|gradient)-[\\w-]+|backdrop-blur[\\w-]*)",
+      "pattern": "(?<![\\w-])(?:(?:inset-|text-)?shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|inner))?(?=[\\s\"'!/;])|(?:inset-|text-)?shadow-[\\[(][^\\])]*[\\])]|drop-shadow(?!-none)(?:-[\\w]+)?|bg-(?:linear|gradient|radial|conic)(?!\\w)[\\w-]*|backdrop-blur[\\w-]*|(?:box|text)-shadow\\s*:(?!\\s*none\\b)|(?:linear|radial|conic)-gradient\\()|\\.style\\.(?:boxShadow|textShadow)\\s*=",
       "fix": "แยกชั้นด้วยพื้นและเส้น"
+    },
+    {
+      "id": "css-shadow-gradient",
+      "files": [
+        "*.css"
+      ],
+      "allow": [
+        "css/tokens.css"
+      ],
+      "pattern": "(?i)(?:box|text)-shadow\\s*:(?!\\s*none\\b)|(?:linear|radial|conic)-gradient\\(|drop-shadow\\(|backdrop-filter\\s*:(?!\\s*none\\b)",
+      "fix": "แยกชั้นด้วยพื้นและเส้น"
+    },
+    {
+      "id": "callout-tone",
+      "pattern": "<(?:flux:|x-flux::)callout(?![\\w.-])(?:(?!(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\\sdata-(?:info|danger)\\b)|(?=(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\\s:?variant=(?:\"[^\"]*\\bdanger\\b[^\"]*\"|'[^']*\\bdanger\\b[^']*'))(?!(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\\sdata-danger\\b))",
+      "fix": "ใส่ data-info หรือ data-danger (variant=danger ต้องใส่ data-danger)"
     },
     {
       "id": "raw-control",
@@ -64,7 +80,7 @@
       "allow": [
         "css/tokens.css"
       ],
-      "pattern": "(?<![\\w&-])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b|(?<![\\w-])(?:rgba?|hsla?|oklch|oklab)\\(|(?<![\\w-])(?:color|background(?:-color)?|border(?:-[a-z]+)?-color|fill|stroke|outline-color)\\s*:\\s*(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)",
+      "pattern": "(?<![\\w&-])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b|(?<![\\w-])(?:rgba?|hsla?|oklch|oklab)\\(|(?<![\\w-])(?:color|background(?:-color)?|border(?:-[a-z]+)?-color|fill|stroke|outline-color)\\s*:\\s*(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)\\b|var\\(--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|zinc|gray|slate|neutral|stone|mauve|olive|mist|taupe)-\\d+\\)|var\\(--color-(?:white|black)\\)|color-mix\\(",
       "fix": "ย้ายค่าไป tokens.json"
     },
     {

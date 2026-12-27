@@ -4,3 +4,12 @@
 .probe-css { color: red; background: rgba(0, 0, 0, .5); outline-color: #fff8; }
 
 @media (min-width: 40rem) { .fixture { display: block; } }
+
+.probe-apply { @apply text-red-500; } /* expect: palette-color */
+.probe-apply { @apply md:p-2; } /* expect: breakpoint */
+.probe-apply { @apply shadow-lg; } /* expect: shadow-gradient */
+.probe-shadow { box-shadow: 0 0 4px currentColor; } /* expect: css-shadow-gradient */
+.probe-gradient { background-image: radial-gradient(currentColor, transparent); } /* expect: css-shadow-gradient */
+.probe-mix { color: color-mix(in oklab, currentColor 50%, transparent); } /* expect: css-color */
+.probe-white { color: var(--color-white); } /* expect: css-color */
+@variant md { .probe-variant { display: none; } } /* expect: css-breakpoint */

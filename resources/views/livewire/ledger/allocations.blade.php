@@ -5,7 +5,7 @@
                 <flux:button variant="primary" icon="plus" wire:click="openCreate" data-testid="create-bucket-btn">เพิ่มกระเป๋า</flux:button>
             </div>
         @endif
-        <flux:callout icon="information-circle" variant="secondary">
+        <flux:callout data-info icon="information-circle" variant="secondary">
             <flux:text size="sm">กระเป๋าคือ "แผนการใช้เงิน" ไม่ใช่เงินอีกก้อน ยอดเงินจริงไม่เปลี่ยนเมื่อแบ่งเงิน</flux:text>
         </flux:callout>
     </div>
@@ -40,7 +40,7 @@
     </div>
 
     @if ($overAllocated > 0)
-        <flux:callout variant="warning" icon="exclamation-triangle" data-testid="over-allocated-warning">
+        <flux:callout data-info variant="warning" icon="exclamation-triangle" data-testid="over-allocated-warning">
             <flux:text size="sm">จัดสรรเกินเงินจริง <span class="money font-medium">{{ \App\Domain\Ledger\Satang::hero($overAllocated) }}</span> · ยอดกระเป๋ารวมมากกว่ายอดเงินจริงในบัญชี ควรดึงคืนก่อนบันทึกรายจ่ายใหม่</flux:text>
         </flux:callout>
     @endif
@@ -162,7 +162,7 @@
     @endif
 
     {{-- Create modal --}}
-    <flux:modal name="bucket-create" class="w-full max-w-lg border-t-4 border-t-caution">
+    <flux:modal name="bucket-create" class="w-full max-w-lg border-t-4 border-t-caution!">
         <form wire:submit="submitCreate" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
@@ -185,7 +185,7 @@
     </flux:modal>
 
     {{-- Rename modal --}}
-    <flux:modal name="bucket-rename" class="w-full max-w-lg border-t-4 border-t-caution">
+    <flux:modal name="bucket-rename" class="w-full max-w-lg border-t-4 border-t-caution!">
         <form wire:submit="submitRename" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
@@ -210,7 +210,7 @@
     </flux:modal>
 
     {{-- Archive modal --}}
-    <flux:modal name="bucket-archive" class="w-full max-w-lg border-t-4 border-t-caution">
+    <flux:modal name="bucket-archive" class="w-full max-w-lg border-t-4 border-t-caution!">
         <form wire:submit="submitArchive" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
@@ -238,7 +238,7 @@
     </flux:modal>
 
     {{-- Funding modal (allocate / withdraw) --}}
-    <flux:modal name="bucket-funding" class="w-full max-w-lg border-t-4 border-t-caution">
+    <flux:modal name="bucket-funding" class="w-full max-w-lg border-t-4 border-t-caution!">
         <form wire:submit="submitFunding" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
@@ -268,7 +268,7 @@
     </flux:modal>
 
     {{-- Move modal --}}
-    <flux:modal name="bucket-move" class="w-full max-w-lg border-t-4 border-t-caution">
+    <flux:modal name="bucket-move" class="w-full max-w-lg border-t-4 border-t-caution!">
         <form wire:submit="submitMove" class="flex flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>

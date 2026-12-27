@@ -33,3 +33,14 @@
 <span class="text-mist-500"></span> {{-- expect: palette-color --}}
 <span class="text-taupe-500"></span> {{-- expect: palette-color --}}
 <span style="color:oklch(60% 0.2 30)"></span> {{-- expect: inline-color --}}
+<span class="shadow-inner"></span> {{-- expect: shadow-gradient --}}
+<span class="inset-shadow-sm"></span> {{-- expect: shadow-gradient --}}
+<span class="bg-radial"></span> {{-- expect: shadow-gradient --}}
+<span style="box-shadow: 0 0 4px currentColor"></span> {{-- expect: shadow-gradient --}}
+<flux:callout variant="warning">x</flux:callout> {{-- expect: callout-tone --}}
+<flux:callout variant="danger" data-info :heading="$a->b">x</flux:callout> {{-- expect: callout-tone --}}
+<span style="color: color-mix(in oklab, currentColor 20%, transparent)"></span> {{-- expect: inline-color --}}
+<span class="bg-[color-mix(in_oklab,currentColor,transparent)]"></span> {{-- expect: raw-color --}}
+<span class="text-(--color-white)"></span> {{-- expect: palette-color --}}
+<x-flux::callout>x</x-flux::callout> {{-- expect: callout-tone --}}
+<flux:callout data-info :variant="'danger'">x</flux:callout> {{-- expect: callout-tone --}}

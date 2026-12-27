@@ -11,7 +11,8 @@ usage: python3 -I tools/design/design_check.py <target-ref>   (default: origin/m
 5. Regenerates tokens.css from tokens.json in a temp dir: fails on a contrast pair below its minimum,
    and fails when resources/css/tokens.css differs from the generated file (drift).
 6. Fails when Tenant::accentColor() returns anything other than CSS variable names.
-7. Every rule must flag a fixture. The application must import tokens after Flux.
+7. Every rule must flag a fixture. The application must import tokens after Flux
+   and must not redeclare token variables.
 """
 import json, pathlib, re, subprocess, sys, tempfile
 
@@ -23,6 +24,7 @@ NAMED = r"(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)"
 INITIAL_RULES = {
     "raw-color", "palette-color", "flux-color", "inline-color", "breakpoint", "css-breakpoint",
     "shadow-gradient", "raw-control", "raw-text-size", "css-color", "svg-color", "raw-type",
+    "css-shadow-gradient", "callout-tone",
 }
 
 def git(*args):
@@ -39,6 +41,24 @@ def check_imports():
     flux = "../../vendor/livewire/flux/dist/flux.css"
     tokens = "./tokens.css"
     return imports.count(flux) == imports.count(tokens) == 1 and imports.index(flux) < imports.index(tokens)
+
+def redeclared_tokens(generated):
+    """Token values are set in tokens.css only; contrast is checked there."""
+    names = set(re.findall(r"(--[\w-]+)\s*:", generated))
+    # Strings are matched first so that "/*" inside a glob does not start a comment.
+    comments = re.compile(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|/\*.*?\*/|\{\{--.*?--\}\}""", re.S)
+    found = []
+    for f in sorted((ROOT / "resources").rglob("*")):
+        rel = f.relative_to(ROOT).as_posix()
+        if not f.name.endswith((".css", ".blade.php", ".js")) or rel == "resources/css/tokens.css":
+            continue
+        text = comments.sub(lambda m: m[1] or " ", f.read_text(errors="replace"))
+        for name in sorted(names):
+            n = re.escape(name) + r"(?![\w-])"
+            # name: value, 'name': value (style objects) and setProperty(name, value)
+            if re.search(rf"""(?<![\w-]){n}['"`]?\s*:|setProperty\(\s*['"`]{n}""", text):
+                found.append(f"{rel} redeclares {name}")
+    return found
 
 def run(args):
     r = subprocess.run([sys.executable, "-I", *args], capture_output=True, text=True, cwd=ROOT)
@@ -77,7 +97,12 @@ def main(ref):
 
 def check(ref, tmp):
     failures = []
-    revision = git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").strip()
+    try:
+        revision = git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").strip()
+    except subprocess.CalledProcessError:
+        print(f"DESIGN CHECK FAIL\n - target ref {ref} is not available, nothing was compared. "
+              "Fetch it first (git fetch origin main; a shallow CI checkout needs full history).")
+        return 1
     paths = ["design/rules.json", "design/baseline.json", "design/tokens.json"]
     present = set(git("ls-tree", "--name-only", revision, "--", *paths).splitlines())
     working = ROOT / "design/rules.json"
@@ -121,11 +146,11 @@ def check(ref, tmp):
         rule_ids = {r["id"] for r in json.loads(rules.read_text())["rules"]}
         flagged = {rid for _, _, rid in hits}
         if rules == working:
-            forms = TOOLS / "fixtures/forms.blade.php"
-            for line, example in enumerate(forms.read_text().splitlines(), 1):
-                for rid in re.findall(r"expect: ([\w-]+)", example):
-                    if (forms.name, str(line), rid) not in hits:
-                        failures.append(f"{rid} missed {forms.name}:{line}")
+            for forms in (TOOLS / "fixtures/forms.blade.php", TOOLS / "fixtures/forms.css"):
+                for line, example in enumerate(forms.read_text().splitlines(), 1):
+                    for rid in re.findall(r"expect: ([\w-]+)", example):
+                        if (forms.name, str(line), rid) not in hits:
+                            failures.append(f"{rid} missed {forms.name}:{line}")
         print(label, "negative control: rules flagged in fixtures:", len(flagged & rule_ids), "of", len(rule_ids))
         if missing := sorted(rule_ids - flagged):
             failures.append(f"{label} rules that did not flag their fixture: {missing}")
@@ -156,6 +181,8 @@ def check(ref, tmp):
     generated = (tmp / "tokens.css").read_text() if (tmp / "tokens.css").exists() else ""
     current = (ROOT / "resources/css/tokens.css").read_text()
     if generated != current: failures.append("drift: resources/css/tokens.css differs from tokens.json (regenerate)")
+
+    failures.extend(redeclared_tokens(current))
 
     tenant = (ROOT / "app/Domain/Tenant/Tenant.php").read_text()
     defined = set(re.findall(r"(--[\w-]+)\s*:", current))

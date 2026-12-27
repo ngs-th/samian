@@ -163,6 +163,8 @@ html { background-color: var(--color-muji-bg); color: var(--color-muji-text); }
     --callout-border: var(--color-border-control);
     --callout-heading: var(--color-text-bright);
     --callout-text: var(--color-text-primary);
+}
+[data-flux-callout][data-info] {
     --callout-icon: var(--color-info);
 }
 [data-flux-callout][data-danger] {
