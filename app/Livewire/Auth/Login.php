@@ -7,7 +7,7 @@ use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\WorkspaceEntryResolver;
 use App\Domain\Tenant\Support\WorkspaceSession;
 use App\Models\User;
-use App\Support\ThrottleReservation;
+use App\Support\CredentialThrottle;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -45,48 +45,11 @@ final class Login extends Component
             'password.required' => 'กรุณากรอกรหัสผ่าน',
         ]);
 
-        [$emailKey, $ipKey] = $this->throttleKeys();
-        $limits = config('samian.login_throttle');
-        $decay = (int) $limits['decay_seconds'];
+        // Count before the credential check, with the limits the registration form
+        // also uses. Known and unknown emails get the same message.
+        $slots = CredentialThrottle::take($this->email, (string) request()->ip());
 
-        // Count before the credential check: every request that reaches the
-        // check takes its slot on both counters first, so parallel requests
-        // cannot all reach it (E01-REQ-35). Known and unknown emails get the same
-        // message.
-        //
-        // A locked email takes no IP slot (E01-REQ-39). Once its counter is
-        // already full, refuse on a plain read before the per-IP slot is taken,
-        // so a locked address does not use up the IP limit of other users. A
-        // request that arrives while the counter is still below its limit takes
-        // its IP slot as usual, and a busy read decides nothing; the locked
-        // reservation below still has the final say.
-        if (ThrottleReservation::alreadyFull($emailKey, (int) $limits['per_email_and_ip'])) {
-            $this->addError('email', self::LOCKED_MESSAGE);
-
-            return;
-        }
-
-        // The per-IP slot is taken first (E01-REQ-39). An address already over
-        // its IP limit gets no email counter at all, so random emails from one
-        // address can add at most the per-IP limit of new email rows per window.
-        $ipSlot = ThrottleReservation::reserve($ipKey, $decay);
-
-        if ($ipSlot->exceeds((int) $limits['per_ip'])) {
-            ThrottleReservation::release($ipSlot);
-            $this->addError('email', self::LOCKED_MESSAGE);
-
-            return;
-        }
-
-        $emailSlot = ThrottleReservation::reserve($emailKey, $decay);
-
-        if ($emailSlot->exceeds((int) $limits['per_email_and_ip'])) {
-            // Refused before any check, so this attempt is not counted. Give back
-            // only this request's own slots, and only in the window they were
-            // taken in (E01-REQ-35). A slot from a window that has ended stays
-            // counted there and never lowers the new window.
-            ThrottleReservation::release($emailSlot);
-            ThrottleReservation::release($ipSlot);
+        if ($slots === null) {
             $this->addError('email', self::LOCKED_MESSAGE);
 
             return;
@@ -99,13 +62,7 @@ final class Login extends Component
             return;
         }
 
-        // A correct password gives back only the slots this request took, in the
-        // window they were taken in. The email counter is shared by case variants
-        // (the key is lowercased but the lookup is not), so clearing it would let
-        // one account's success reset another account's failures (E01-REQ-35).
-        // Failures only count.
-        ThrottleReservation::release($emailSlot);
-        ThrottleReservation::release($ipSlot);
+        CredentialThrottle::giveBack($slots);
 
         // A malformed stored epoch fails closed and is never reset (E01-REQ-34).
         if (WorkspaceSession::isMalformed(request()->session())) {
@@ -190,23 +147,6 @@ final class Login extends Component
     {
         return view('livewire.auth.login')
             ->layout('layouts.auth', ['title' => 'เข้าสู่ระบบ · เสมียน']);
-    }
-
-    /**
-     * Hashed keys: the normalized email plus IP, and the IP alone. Keys never
-     * hold a plain email address.
-     *
-     * @return array{0: string, 1: string}
-     */
-    private function throttleKeys(): array
-    {
-        $email = Str::lower(trim($this->email));
-        $ip = (string) request()->ip();
-
-        return [
-            'login:email-ip:'.hash('sha256', $email.'|'.$ip),
-            'login:ip:'.hash('sha256', $ip),
-        ];
     }
 
     /**

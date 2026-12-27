@@ -93,6 +93,27 @@ final class TenantProvisioning
         }
     }
 
+    /**
+     * Removes a workspace row whose provisioning never finished, under the same
+     * lock as provisioning. A provisioned row is left alone.
+     */
+    public function discardUnfinished(Tenant $unfinished, int $ownerId): void
+    {
+        $lock = Cache::lock('tenant-provision:'.$ownerId.':'.$unfinished->type, self::LOCK_SECONDS);
+
+        try {
+            $lock->block(self::LOCK_WAIT_SECONDS, function () use ($unfinished, $ownerId): void {
+                $fresh = $this->registry->find($unfinished->id);
+
+                if ($fresh !== null && $fresh->dbPath === null && $this->registry->ownerOf($fresh->id) === $ownerId) {
+                    $this->cleanup($fresh);
+                }
+            });
+        } catch (LockTimeoutException) {
+            throw new InvalidTenantState('TENANT_PROVISION_BUSY');
+        }
+    }
+
     private function recoverLocked(Tenant $existing, int $ownerId): Tenant
     {
         $fresh = $this->registry->find($existing->id);

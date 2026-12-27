@@ -90,8 +90,9 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
             $manifest = Manifest::forTenant($tenant);
             $this->writeManifest($manifestPath, $manifest);
 
+            // The last central write. A stall before it leaves a row without a path, which a later attempt
+            // finishes; the row already carries the schema version from create().
             $this->registry->updatePath($tenant->id, $dbPath);
-            $this->registry->updateSchemaVersion($tenant->id, Manifest::SCHEMA_VERSION);
         } catch (Throwable $e) {
             $this->removeUnfinished($tenant->id);
 

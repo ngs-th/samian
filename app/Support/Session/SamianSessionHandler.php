@@ -62,17 +62,14 @@ final class SamianSessionHandler extends DatabaseSessionHandler
         return $this->updateKnownRow($sessionId, $known, $payload, $data);
     }
 
+    /** Removing a session is a critical write too: one retry on a busy store, then refused (E01-REQ-50). */
     public function destroy($sessionId): bool
     {
-        try {
-            return parent::destroy($sessionId);
-        } catch (Throwable $e) {
-            if (! StoreBusy::isBusy($e)) {
-                throw $e;
-            }
+        $this->attemptWrite(fn (): int => $this->getQuery()->where('id', $sessionId)->delete());
 
-            throw new SessionNotSaved('session destroy refused: store busy', previous: $e);
-        }
+        unset($this->known[$sessionId]);
+
+        return true;
     }
 
     private function insertNewRow(string $sessionId, array $payload, string $data): bool

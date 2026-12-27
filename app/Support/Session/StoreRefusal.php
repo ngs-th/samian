@@ -20,6 +20,11 @@ final class StoreRefusal
     {
         $request->attributes->set(StoreOutcome::REFUSED, true);
 
+        // A refused logout left the stored session as it was, at whatever step it stopped (E01-REQ-50).
+        if ($request->routeIs('logout') && $request->attributes->get(StoreOutcome::SIGNED_OUT) !== true) {
+            $outcome = StoreOutcome::StillSignedIn;
+        }
+
         // Only the class is logged. The cause's message can carry SQL with session values.
         Log::warning('store refused a request', [
             'outcome' => $outcome->value,

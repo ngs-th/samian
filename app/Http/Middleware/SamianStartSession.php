@@ -7,12 +7,14 @@ use App\Support\Session\StoreOutcome;
 use App\Support\Session\StoreUnavailable;
 use App\Support\StoreBusy;
 use Closure;
+use Illuminate\Cache\DatabaseLock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -94,6 +96,14 @@ final class SamianStartSession extends StartSession
         try {
             $this->saveSession($request);
         } catch (SessionNotSaved $e) {
+            // Logout already removed the stored session. Only the new anonymous one is lost, and the next
+            // request makes another, so the logout stands (E01-REQ-50).
+            if ($request->attributes->get(StoreOutcome::SIGNED_OUT) === true) {
+                Log::info('session save skipped after logout');
+
+                return $response;
+            }
+
             throw new StoreUnavailable($this->outcome($request, $before, $this->sessionState($request)), $e);
         }
 
@@ -114,7 +124,11 @@ final class SamianStartSession extends StartSession
     private function releaseLock($lock): void
     {
         try {
-            $lock->release();
+            // DatabaseLock::release() reports a busy store as success outside a transaction, which would
+            // hide the failure. Inside a transaction the error comes through.
+            $lock instanceof DatabaseLock
+                ? DB::connection($lock->getConnectionName())->transaction(fn () => $lock->release())
+                : $lock->release();
         } catch (Throwable $e) {
             if (! StoreBusy::isBusy($e)) {
                 throw $e;
@@ -145,10 +159,10 @@ final class SamianStartSession extends StartSession
      */
     private function outcome(Request $request, array $before, array $after): StoreOutcome
     {
-        // The account row was written before the session was saved, so a login
+        // The account rows were written before the session was saved, so a login
         // message would wrongly suggest nothing was created (E01-S11 review).
         if ($request->attributes->get(StoreOutcome::ACCOUNT_CREATED) === true) {
-            return StoreOutcome::Unknown;
+            return StoreOutcome::Created;
         }
 
         if (! $before['loggedIn'] && $after['loggedIn']) {

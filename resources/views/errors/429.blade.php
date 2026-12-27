@@ -15,7 +15,7 @@
             <div class="flex flex-col items-center gap-3">
                 <flux:heading size="lg" level="1">ลองหลายครั้งเกินไป</flux:heading>
                 <flux:text data-testid="error-429-message">ลองใหม่ภายหลัง</flux:text>
-                <flux:button variant="primary" :href="url('/')" class="mt-2" data-testid="error-429-action">กลับไปหน้าแรก</flux:button>
+                <flux:button variant="primary" :href="url('/')" class="mt-2 min-h-11 lg:min-h-10" data-testid="error-429-action">กลับไปหน้าแรก</flux:button>
             </div>
         </flux:card>
     </main>
