@@ -12,8 +12,10 @@ use App\Support\Session\StoreOutcome;
 use App\Support\Session\StoreUnavailable;
 use App\Support\StoreBusy;
 use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
@@ -35,6 +37,11 @@ final class Register extends Component
     private const TAKEN_MESSAGE = 'อีเมลนี้ถูกใช้งานแล้ว';
 
     private const FAILED_MESSAGE = 'สร้างบัญชีไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+
+    /** Longer than any one registration, so a live request never loses its turn. */
+    private const LOCK_SECONDS = 60;
+
+    private const LOCK_WAIT_SECONDS = 12;
 
     public function register(TenantProvisioning $provisioning, TenantRegistry $registry): void
     {
@@ -68,10 +75,33 @@ final class Register extends Component
             'password.confirmed' => 'รหัสผ่านยืนยันไม่ตรงกัน',
         ]);
 
+        // One registration per email at a time: a second request must not build a workspace for a user
+        // that this one is about to remove, or a second one beside it. The file store does not use the
+        // central store, so a stall cannot leave this lock held.
+        $lock = Cache::store('file')->lock('register:'.hash('sha256', mb_strtolower($this->email)), self::LOCK_SECONDS);
+
+        try {
+            $lock->block(self::LOCK_WAIT_SECONDS, function () use ($provisioning, $registry): void {
+                $this->registerInTurn($provisioning, $registry);
+            });
+        } catch (LockTimeoutException $e) {
+            throw new StoreUnavailable(StoreOutcome::NotDone, $e);
+        }
+    }
+
+    private function registerInTurn(TenantProvisioning $provisioning, TenantRegistry $registry): void
+    {
         $name = trim($this->tenant_name);
         $existing = User::query()->where('email', $this->email)->first();
 
         if ($existing !== null) {
+            // Checked again here: the request before this one may have just finished the workspace.
+            if ($this->hasSubaccount($registry, (int) $existing->id)) {
+                $this->addError('email', self::TAKEN_MESSAGE);
+
+                return;
+            }
+
             $this->finishRegistration($existing, $name, $provisioning, $registry);
 
             return;
@@ -143,11 +173,10 @@ final class Register extends Component
         CredentialThrottle::giveBack($slots);
 
         try {
-            // An unfinished workspace of the other type would stay beside the new one and never open.
+            // A row without files holds nothing. It would keep the name typed the first time, or stay
+            // beside the new workspace and never open.
             foreach ($registry->forOwner((int) $user->id) as $unfinished) {
-                if ($unfinished->type !== $this->tenant_type) {
-                    $provisioning->discardUnfinished($unfinished, (int) $user->id);
-                }
+                $provisioning->discardUnfinished($unfinished, (int) $user->id);
             }
 
             $tenant = $provisioning->provisionOwner($this->tenant_type, $name, (int) $user->id);
@@ -162,6 +191,7 @@ final class Register extends Component
             return;
         }
 
+        $user->name = $name;
         $this->signIn($user, $tenant);
     }
 

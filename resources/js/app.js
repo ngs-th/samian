@@ -420,7 +420,7 @@ const activeDialogBody = () => {
             const box = document.createElement('div');
             box.setAttribute('data-testid', testid);
             box.setAttribute('role', 'alert');
-            box.className = 'mb-6 flex flex-wrap items-center gap-x-3 rounded-xl border border-caution bg-surface-raised px-3 py-2.5 text-sm text-caution';
+            box.className = 'mb-6 flex scroll-mt-20 flex-wrap items-center gap-x-3 rounded-xl border border-caution bg-surface-raised px-3 py-2.5 text-sm text-caution';
             const text = document.createElement('span');
             text.textContent = 'ยังไม่รู้ผลบันทึกล่าสุด ตรวจผลก่อนสลับบัญชี';
             const btn = document.createElement('button');
@@ -441,7 +441,7 @@ const activeDialogBody = () => {
         let shown = page?.querySelector('[data-testid="ws-uncertain-callout"]');
 
         if (dialogBody) {
-            // There is one copy. It goes to the dialog on top, and back when that dialog closes.
+            // There is one copy, in the dialog on top.
             let copy = document.querySelector('[data-testid="ws-uncertain-callout-copy"]');
 
             if (!copy) {
@@ -451,13 +451,7 @@ const activeDialogBody = () => {
             }
 
             if (!dialogBody.contains(copy)) {
-                const under = copy.parentElement;
                 dialogBody.prepend(copy);
-                dialogBody.closest('dialog')?.addEventListener('close', () => {
-                    if (under?.isConnected && dialogBody.contains(copy)) {
-                        under.prepend(copy);
-                    }
-                }, { once: true });
             }
 
             shown = copy;
@@ -466,6 +460,14 @@ const activeDialogBody = () => {
         // It is the only message for this result, so bring it into view: a long dialog or page can hide it.
         shown?.scrollIntoView({ block: 'nearest' });
     };
+
+    // A dialog that closes hands the copy to the dialog now on top, if one is still open (E01-S13).
+    document.addEventListener('close', (event) => {
+        const copy = document.querySelector('[data-testid="ws-uncertain-callout-copy"]');
+        if (copy && event.target instanceof HTMLDialogElement && event.target.contains(copy)) {
+            activeDialogBody()?.prepend(copy);
+        }
+    }, true);
 
     const isSaving = () => livewireInFlight > 0 || $$('[data-loading="true"]').length > 0;
 
