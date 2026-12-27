@@ -66,10 +66,10 @@ final class CredentialThrottle
 
     /**
      * A correct password gives back only the slots this request took, in the
-     * window they were taken in. The email counter is shared by case variants
-     * (the key is lowercased but the lookup is not), so clearing it would let
-     * one account's success reset another account's failures (E01-REQ-35).
-     * Failures only count.
+     * window they were taken in. The counter is not cleared: the key lowercases
+     * more than the account lookup does (non-ASCII letters too), so clearing it
+     * would let one account's success reset another account's failures
+     * (E01-REQ-35). Failures only count.
      *
      * @param  list<ThrottleSlot>  $slots
      */

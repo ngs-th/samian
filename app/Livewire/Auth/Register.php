@@ -51,6 +51,8 @@ final class Register extends Component
             return;
         }
 
+        $this->email = User::normalizeEmail($this->email);
+
         $this->validate([
             'tenant_name' => ['required', 'string', 'max:80'],
             'tenant_type' => ['required', Rule::in(['personal', 'company'])],
@@ -78,7 +80,7 @@ final class Register extends Component
         // One registration per email at a time: a second request must not build a workspace for a user
         // that this one is about to remove, or a second one beside it. The file store does not use the
         // central store, so a stall cannot leave this lock held.
-        $lock = Cache::store('file')->lock('register:'.hash('sha256', mb_strtolower($this->email)), self::LOCK_SECONDS);
+        $lock = Cache::store('file')->lock('register:'.hash('sha256', $this->email), self::LOCK_SECONDS);
 
         try {
             $lock->block(self::LOCK_WAIT_SECONDS, function () use ($provisioning, $registry): void {

@@ -36,6 +36,8 @@ final class Login extends Component
             return;
         }
 
+        $this->email = User::normalizeEmail($this->email);
+
         $this->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
