@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-5 wrap-anywhere [&_[data-flux-button]]:min-h-11 [&_[data-flux-button]]:max-w-full [&_[data-flux-button]]:whitespace-normal!" data-testid="counterparties-surface">
+<div class="flex flex-col gap-5 wrap-anywhere [&_button]:min-h-11 [&_button]:min-w-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_[data-flux-button]]:max-w-full [&_[data-flux-button]]:whitespace-normal!" data-testid="counterparties-surface">
     <div class="flex flex-col gap-3">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0">
@@ -121,9 +121,9 @@
     <flux:modal name="counterparty-detail" variant="flyout" position="right" class="w-full max-w-full! lg:max-w-md! p-4! wrap-anywhere dark:bg-surface-raised! dark:border-s-border-subtle!" data-testid="cp-detail">
         @if ($detail)
             <div class="flex flex-col gap-4" data-testid="cp-detail-body">
-                <div class="pe-8">
+                <div class="pe-12">
                     <flux:subheading size="sm">รายละเอียดคู่ค้า</flux:subheading>
-                    <flux:heading size="lg" level="3" class="mt-1 wrap-anywhere">{{ $detail->name }}</flux:heading>
+                    <flux:heading tabindex="-1" autofocus size="lg" level="3" class="mt-1 wrap-anywhere">{{ $detail->name }}</flux:heading>
                     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
                         <span>{{ $detail->roleLabel() }}</span>
                         @if ($detail->isArchived())
@@ -223,7 +223,7 @@
     {{-- Create / edit modal --}}
     <flux:modal name="counterparty-form" class="w-full max-w-lg border-t-4 border-t-caution! ">
         <form wire:submit="submitForm" class="flex flex-col gap-4">
-            <div>
+            <div class="pe-12">
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
                 <flux:heading size="lg" level="3" class="mt-1">{{ $editingId !== null ? 'แก้ไขคู่ค้า' : 'เพิ่มคู่ค้า' }}</flux:heading>
             </div>
@@ -265,7 +265,7 @@
     {{-- Archive confirm modal --}}
     <flux:modal name="counterparty-archive" class="w-full max-w-lg border-t-4 border-t-caution! ">
         <form wire:submit="submitArchive" class="flex flex-col gap-4">
-            <div>
+            <div class="pe-12">
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
                 <flux:heading size="lg" level="3" class="mt-1">เก็บคู่ค้าเข้าคลัง</flux:heading>
             </div>

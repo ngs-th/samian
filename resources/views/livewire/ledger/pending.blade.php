@@ -1,4 +1,4 @@
-<div class="flex min-w-0 flex-col gap-5 wrap-anywhere [&_ui-radio]:scroll-mt-32 [&_button]:scroll-mt-32 [&_input]:scroll-mt-32 [&_[data-flux-button]]:min-h-11 [&_[data-flux-button]]:h-auto! [&_[data-flux-button]]:max-w-full [&_[data-flux-button]]:whitespace-normal! [&_[data-flux-button]]:py-2" data-testid="pending-surface" x-data
+<div class="flex min-w-0 flex-col gap-5 wrap-anywhere [&_ui-radio]:scroll-mt-32 [&_button]:scroll-mt-32 [&_input]:scroll-mt-32 [&_[data-flux-button]]:min-h-11 [&_button]:min-w-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_[data-flux-button]]:h-auto! [&_[data-flux-button]]:max-w-full [&_[data-flux-button]]:whitespace-normal! [&_[data-flux-button]]:py-2" data-testid="pending-surface" x-data
     x-on:pending-invalid="$nextTick(() => $el.querySelector('dialog[open] [name=' + $event.detail.field + ']')?.focus())"
     x-on:pending-saved="$nextTick(() => $el.querySelector('[data-testid=pending-detail-status]')?.focus())">
     @if ($saved_message && ! $detail)
@@ -65,10 +65,10 @@
     @else
         <flux:table class="w-full whitespace-normal! wrap-anywhere [&_td]:px-1! [&_th]:px-1!" data-testid="pending-list">
             <flux:table.columns>
-                <flux:table.column class="w-1/2 lg:w-1/4">คู่ค้า / อ้างอิง</flux:table.column>
+                <flux:table.column class="lg:w-1/4">คู่ค้า / อ้างอิง</flux:table.column>
                 <flux:table.column class="hidden lg:table-cell">ครบกำหนด</flux:table.column>
                 <flux:table.column align="end" class="hidden lg:table-cell">ยอดเต็ม</flux:table.column>
-                <flux:table.column align="end">คงค้าง</flux:table.column>
+                <flux:table.column align="end" class="hidden lg:table-cell">คงค้าง</flux:table.column>
                 <flux:table.column class="hidden lg:table-cell">สถานะ</flux:table.column>
             </flux:table.columns>
             <flux:table.rows>
@@ -78,13 +78,21 @@
                     @endphp
                     <flux:table.row wire:key="pi-row-{{ $item->id }}" data-testid="pending-row-{{ $item->id }}">
                         <flux:table.cell variant="strong">
-                            <flux:button variant="ghost" wire:click="openDetail({{ $item->id }})" class="justify-start! px-0! text-start underline wrap-anywhere" data-testid="pending-name-{{ $item->id }}">{{ $item->counterpartyName }}</flux:button>
+                            <div class="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                                <flux:button variant="ghost" wire:click="openDetail({{ $item->id }})" class="min-w-11 justify-start! px-0! text-start underline wrap-anywhere" data-testid="pending-name-{{ $item->id }}">{{ $item->counterpartyName }}</flux:button>
+                                <span class="ms-auto min-w-0 text-end lg:hidden" data-testid="pending-remaining-mobile-{{ $item->id }}">
+                                    <span class="sr-only">คงค้าง</span>
+                                    <x-pending-amount :satang="$item->status === 'cancelled' ? null : $item->remainingSatang()" />
+                                </span>
+                            </div>
                             @if ($item->referenceCode !== '')<div class="text-sm">{{ $item->referenceCode }}</div>@endif
                             <div class="lg:hidden text-sm text-text-secondary">ครบกำหนด {{ $satang::thaiDate($item->dueDate) }} · {{ $status }}</div>
                         </flux:table.cell>
                         <flux:table.cell class="hidden lg:table-cell">{{ $satang::thaiDate($item->dueDate) }}</flux:table.cell>
-                        <flux:table.cell align="end" class="hidden lg:table-cell money">{{ $satang::hero($item->amountSatang) }}</flux:table.cell>
-                        <flux:table.cell align="end" class="money align-top" data-testid="pending-remaining-{{ $item->id }}">{{ $item->status === 'cancelled' ? '—' : $satang::hero($item->remainingSatang()) }}</flux:table.cell>
+                        <flux:table.cell align="end" class="hidden lg:table-cell"><x-pending-amount :satang="$item->amountSatang" /></flux:table.cell>
+                        <flux:table.cell align="end" class="hidden lg:table-cell align-top" data-testid="pending-remaining-{{ $item->id }}">
+                            <x-pending-amount :satang="$item->status === 'cancelled' ? null : $item->remainingSatang()" />
+                        </flux:table.cell>
                         <flux:table.cell class="hidden lg:table-cell" data-testid="pending-status-{{ $item->id }}">{{ $status }}</flux:table.cell>
                     </flux:table.row>
                 @endforeach
@@ -98,7 +106,7 @@
             <flux:button wire:click="$refresh">ลองอีกครั้ง</flux:button>
         @elseif ($detail)
             <div class="flex flex-col gap-4">
-                <div class="pe-8">
+                <div class="pe-12">
                     <flux:subheading size="sm">{{ $detail->directionLabel() }} · ครบกำหนด {{ $satang::thaiDate($detail->dueDate) }}</flux:subheading>
                     <flux:heading tabindex="-1" autofocus size="lg" level="3" class="mt-1 wrap-anywhere">{{ $detail->counterpartyName }}</flux:heading>
                     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
@@ -166,7 +174,7 @@
 
     <flux:modal name="pending-form" variant="flyout" class="w-full max-w-full! lg:max-w-lg! p-4! border-t-4 border-t-caution!" data-testid="pending-form">
         <form wire:submit="submitForm" class="flex flex-col gap-4">
-            <div>
+            <div class="pe-12">
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
                 <flux:heading tabindex="-1" autofocus size="lg" level="3" class="mt-1">{{ $editing ? 'แก้ไขรายการค้าง' : 'เพิ่มรายการค้าง' }}</flux:heading>
             </div>
@@ -203,14 +211,15 @@
 
             <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close><flux:button variant="ghost" type="button">ยกเลิก</flux:button></flux:modal.close>
-                <flux:button type="submit" variant="primary" :disabled="! $writable" data-testid="pending-form-submit">ยืนยันบันทึก</flux:button>
+                <span role="status" wire:loading wire:target="submitForm">กำลังบันทึก</span>
+                <flux:button type="submit" wire:loading.attr="disabled" wire:target="submitForm" variant="primary" :disabled="! $writable" data-testid="pending-form-submit">ยืนยันบันทึก</flux:button>
             </div>
         </form>
     </flux:modal>
 
     <flux:modal name="pending-cancel" variant="flyout" class="w-full max-w-full! lg:max-w-lg! p-4! border-t-4 border-t-caution!" data-testid="pending-cancel">
         <form wire:submit="submitCancel" class="flex flex-col gap-4">
-            <div>
+            <div class="pe-12">
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
                 <flux:heading tabindex="-1" autofocus size="lg" level="3" class="mt-1">ยกเลิกรายการนี้</flux:heading>
             </div>
@@ -228,14 +237,15 @@
             <flux:error name="cancel" />
             <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close><flux:button variant="ghost" type="button">ไม่ยกเลิก</flux:button></flux:modal.close>
-                <flux:button type="submit" variant="primary" :disabled="! $writable" data-testid="pending-cancel-submit">ยืนยันยกเลิกรายการ</flux:button>
+                <span role="status" wire:loading wire:target="submitCancel">กำลังบันทึก</span>
+                <flux:button type="submit" wire:loading.attr="disabled" wire:target="submitCancel" variant="primary" :disabled="! $writable" data-testid="pending-cancel-submit">ยืนยันยกเลิกรายการ</flux:button>
             </div>
         </form>
     </flux:modal>
 
     <flux:modal name="pending-settle" variant="flyout" class="w-full max-w-full! lg:max-w-lg! p-4! border-t-4 border-t-caution!" data-testid="pending-settle">
         <form wire:submit="submitSettle" class="flex flex-col gap-4">
-            <div>
+            <div class="pe-12">
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
                 <flux:heading tabindex="-1" autofocus size="lg" level="3" class="mt-1">{{ $settling?->direction === 'payable' ? 'บันทึกจ่าย' : 'บันทึกรับชำระ' }}</flux:heading>
             </div>

@@ -183,7 +183,10 @@ final class LedgerWriter
 
             $account = $this->requireActiveAccount($connection, $tenant->id, $prepared['account_id']);
             $bucket = $prepared['bucket_id'] !== null ? $this->requireActiveBucket($connection, $tenant->id, $prepared['bucket_id']) : null;
-            $counterparty = $prepared['counterparty_id'] !== null ? $this->requireActiveCounterparty($connection, $tenant->id, $prepared['counterparty_id']) : null;
+            // Only a verified, existing pending item supplies its own counterparty link.
+            $counterparty = $prepared['counterparty_id'] !== null
+                ? $this->requireCounterparty($connection, $tenant->id, $prepared['counterparty_id'], existingLink: $itemId !== null)
+                : null;
 
             $signed = $prepared['kind'] === LedgerTransaction::KIND_INCOME ? $prepared['amount_satang'] : -$prepared['amount_satang'];
 
@@ -896,7 +899,7 @@ final class LedgerWriter
         );
     }
 
-    private function requireActiveCounterparty(Connection $connection, string $tenantId, int $counterpartyId): Counterparty
+    private function requireCounterparty(Connection $connection, string $tenantId, int $counterpartyId, bool $existingLink): Counterparty
     {
         if (! $connection->getSchemaBuilder()->hasTable('counterparties')) {
             throw new LedgerRejectedException('COUNTERPARTY_NOT_FOUND', 'ไม่พบคู่ค้านี้ในบัญชีของคุณ');
@@ -911,7 +914,7 @@ final class LedgerWriter
             throw new LedgerRejectedException('COUNTERPARTY_NOT_FOUND', 'ไม่พบคู่ค้านี้ในบัญชีของคุณ');
         }
 
-        if ((string) $row->status === 'archived') {
+        if (! $existingLink && (string) $row->status === 'archived') {
             throw new LedgerRejectedException('COUNTERPARTY_ARCHIVED', 'คู่ค้านี้เก็บถาวรแล้ว เลือกผูกกับรายการใหม่ไม่ได้');
         }
 
