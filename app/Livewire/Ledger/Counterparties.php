@@ -5,6 +5,7 @@ namespace App\Livewire\Ledger;
 use App\Domain\Ledger\Counterparty;
 use App\Domain\Ledger\CounterpartyLedger;
 use App\Domain\Ledger\Exceptions\LedgerRejectedException;
+use App\Domain\Ledger\Satang;
 use App\Domain\Tenant\Support\TenantContext;
 use App\Domain\Tenant\Tenant;
 use App\Livewire\Concerns\StaleGuard;
@@ -238,11 +239,13 @@ final class Counterparties extends Component
         $ledger = app(CounterpartyLedger::class);
         $readError = null;
         $all = [];
+        $balances = [];
         $writable = false;
 
         try {
             $writable = $ledger->writable();
             $all = $ledger->all();
+            $balances = $ledger->pendingBalances();
         } catch (\Throwable) {
             $readError = 'โหลดรายการไม่สำเร็จ ข้อมูลของคุณไม่ได้รับผลกระทบ';
         }
@@ -253,11 +256,13 @@ final class Counterparties extends Component
         $tab = in_array($this->tab, ['all', 'debtor', 'creditor'], true) ? $this->tab : 'all';
         $filtersActive = $q !== '' || $tab !== 'all';
 
-        $items = array_values(array_filter($all, function (Counterparty $c) use ($q, $tab): bool {
-            if ($tab === 'debtor' && ! in_array($c->roleHint, ['customer', 'both'], true)) {
+        $items = array_values(array_filter($all, function (Counterparty $c) use ($q, $tab, $balances): bool {
+            $owedToUs = (int) ($balances[$c->id]['receivable'] ?? 0);
+            $owedByUs = (int) ($balances[$c->id]['payable'] ?? 0);
+            if ($tab === 'debtor' && $owedToUs <= 0) {
                 return false;
             }
-            if ($tab === 'creditor' && ! in_array($c->roleHint, ['vendor', 'both'], true)) {
+            if ($tab === 'creditor' && $owedByUs <= 0) {
                 return false;
             }
             if ($q === '') {
@@ -301,6 +306,8 @@ final class Counterparties extends Component
             'total' => count($all),
             'detail' => $detail,
             'timeline' => $timeline,
+            'balances' => $balances,
+            'satang' => Satang::class,
             'editing' => $editing,
             'formRole' => in_array($this->role_hint, Counterparty::ROLES, true) ? $this->role_hint : 'general',
         ]);

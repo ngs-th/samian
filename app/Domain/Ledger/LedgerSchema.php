@@ -5,8 +5,8 @@ namespace App\Domain\Ledger;
 use PDO;
 
 /**
- * v5 tenant ledger schema installed for new tenants and upgraded in place
- * from v4 (E02-REQ-01). Every business row carries tenant_id so queries are
+ * v6 tenant ledger schema installed for new tenants and upgraded in place
+ * from v4 or v5 (E02-REQ-22). Every business row carries tenant_id so queries are
  * scoped per tenant. Confirmed ledger entries stay immutable through triggers.
  */
 final class LedgerSchema
@@ -139,6 +139,7 @@ final class LedgerSchema
 
         $pdo->exec('CREATE INDEX IF NOT EXISTS ledger_write_gates_tenant ON ledger_write_gates (tenant_id, consumed_at)');
 
+        self::installPendingTables($pdo);
         self::replaceLedgerTransactionTriggers($pdo);
         self::installGuards($pdo);
     }
@@ -264,5 +265,47 @@ final class LedgerSchema
               OR NEW.confirmed_at IS NOT OLD.confirmed_at
               OR NEW.created_at IS NOT OLD.created_at
             BEGIN SELECT RAISE(ABORT, \'LEDGER_IMMUTABLE\'); END');
+    }
+
+    public static function installPendingTables(PDO $pdo): void
+    {
+        $limit = Satang::MAX_STORED;
+        $pdo->exec(<<<SQL
+            CREATE TABLE IF NOT EXISTS pending_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tenant_id TEXT NOT NULL,
+                direction TEXT NOT NULL CHECK (direction IN ('receivable','payable')),
+                counterparty_id INTEGER,
+                amount_satang INTEGER NOT NULL CHECK (typeof(amount_satang) = 'integer' AND amount_satang BETWEEN 1 AND $limit),
+                settled_satang INTEGER NOT NULL DEFAULT 0 CHECK (typeof(settled_satang) = 'integer' AND settled_satang BETWEEN 0 AND amount_satang),
+                expected_wht_satang INTEGER CHECK (expected_wht_satang IS NULL OR (typeof(expected_wht_satang) = 'integer' AND expected_wht_satang >= 0 AND expected_wht_satang < amount_satang)),
+                due_date TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                description TEXT NOT NULL DEFAULT '',
+                reference_code TEXT,
+                source TEXT DEFAULT 'manual' CHECK (source IN ('manual','recurring_auto','document')),
+                recurring_bill_id INTEGER, period_year INTEGER, period_month INTEGER,
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                CHECK (status = 'cancelled' OR (status = 'pending' AND settled_satang = 0)
+                    OR (status = 'partially_settled' AND settled_satang > 0 AND settled_satang < amount_satang)
+                    OR (status = 'settled' AND settled_satang = amount_satang))
+            )
+        SQL);
+        $pdo->exec('CREATE INDEX IF NOT EXISTS pending_items_tenant_open ON pending_items (tenant_id, status, due_date)');
+        $pdo->exec('CREATE INDEX IF NOT EXISTS pending_items_tenant_counterparty ON pending_items (tenant_id, counterparty_id)');
+        $pdo->exec(<<<SQL
+            CREATE TABLE IF NOT EXISTS pending_settlements (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tenant_id TEXT NOT NULL, pending_item_id INTEGER NOT NULL, transaction_id INTEGER NOT NULL,
+                cash_satang INTEGER NOT NULL CHECK (typeof(cash_satang) = 'integer' AND cash_satang BETWEEN 1 AND $limit),
+                wht_satang INTEGER NOT NULL DEFAULT 0 CHECK (typeof(wht_satang) = 'integer' AND wht_satang BETWEEN 0 AND $limit - cash_satang),
+                vat_satang INTEGER CHECK (vat_satang IS NULL OR (typeof(vat_satang) = 'integer' AND vat_satang >= 0 AND vat_satang < cash_satang + wht_satang)),
+                effective_date TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed','reversed')),
+                idempotency_key TEXT NOT NULL, created_at TEXT NOT NULL,
+                UNIQUE (tenant_id, idempotency_key), UNIQUE (tenant_id, transaction_id)
+            )
+        SQL);
+        $pdo->exec('CREATE INDEX IF NOT EXISTS pending_settlements_tenant_item ON pending_settlements (tenant_id, pending_item_id)');
     }
 }

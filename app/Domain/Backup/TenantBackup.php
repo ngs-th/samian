@@ -39,6 +39,8 @@ final class TenantBackup
         'ledger_idempotency',
         'tenant_settings',
         'counterparties',
+        'pending_items',
+        'pending_settlements',
     ];
 
     public function __construct(
@@ -467,7 +469,7 @@ final class TenantBackup
             // Hash every table touched by writable tenant data so any post-snapshot
             // mutation (including settings updates within the same timestamp) is
             // detected without trusting the sidecar manifest alone.
-            foreach (['financial_accounts', 'allocation_buckets', 'ledger_transactions', 'ledger_write_gates', 'ledger_idempotency', 'tenant_settings', 'counterparties'] as $table) {
+            foreach (self::COUNT_TABLES as $table) {
                 $marker['digest_'.$table] = $has($table)
                     ? hash('sha256', json_encode($pdo->query('SELECT * FROM "'.$table.'" ORDER BY rowid')->fetchAll(PDO::FETCH_ASSOC), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR))
                     : '';

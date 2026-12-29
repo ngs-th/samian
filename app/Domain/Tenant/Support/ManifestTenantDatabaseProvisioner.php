@@ -38,9 +38,14 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
 
             $manifest = $this->readManifest($manifestPath);
             Manifest::verifyVersion($manifest, $tenant->id);
+            Manifest::verifyProtection($manifest);
             $meta = $this->readMeta($dbPath);
             $this->assertMetaMatches($meta, $tenant->id);
+            if ($tenant->isSuspended()) {
+                return $this->hydrate($tenant, $manifest, $meta, true);
+            }
             $manifest = $this->upgradeIfNeeded($manifestPath, $dbPath, $manifest, $tenant->id);
+            $meta = $this->readMeta($dbPath);
 
             if ($tenant->dbPath !== $dbPath) {
                 $this->registry->updatePath($tenant->id, $dbPath);
@@ -177,9 +182,9 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
         // still resolves; a genuinely unknown/corrupt schema version below
         // fails closed instead of silently degrading forever.
         if ($row->status !== 'suspended'
-            && in_array($manifestVersion, ['4', Manifest::SCHEMA_VERSION], true)
-            && in_array($dbVersion, ['4', Manifest::SCHEMA_VERSION], true)
-            && ($manifestVersion === '4' || $dbVersion === '4')) {
+            && in_array($manifestVersion, ['4', '5', Manifest::SCHEMA_VERSION], true)
+            && in_array($dbVersion, ['4', '5', Manifest::SCHEMA_VERSION], true)
+            && ($manifestVersion !== Manifest::SCHEMA_VERSION || $dbVersion !== Manifest::SCHEMA_VERSION)) {
             $manifest = $this->upgradeIfNeeded($manifestPath, $expectedDb, $manifest, $row->id);
             $meta = $this->readMeta($expectedDb);
         }
@@ -239,7 +244,7 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
     }
 
     /**
-     * Upgrade a v4 tenant database + manifest + central registry marker to
+     * Upgrade a v4 or v5 tenant database + manifest + central registry marker to
      * the current schema. Already-current files are untouched; any unknown
      * schema version fails closed before a single byte is written.
      *
@@ -267,7 +272,10 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
             return $manifest;
         }
 
-        if ($dbVersion === '4') {
+        if (! in_array($dbVersion, ['4', '5', Manifest::SCHEMA_VERSION], true) || ! in_array($manifestVersion, ['4', '5', Manifest::SCHEMA_VERSION], true)) {
+            throw new InvalidTenantState('TENANT_SCHEMA_UNSUPPORTED');
+        }
+        if ($dbVersion !== Manifest::SCHEMA_VERSION) {
             $this->upgrader->upgrade($dbPath);
         }
 
