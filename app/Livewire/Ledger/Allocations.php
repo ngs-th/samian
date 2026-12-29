@@ -6,10 +6,13 @@ use App\Domain\Ledger\AllocationBucket;
 use App\Domain\Ledger\AllocationLedger;
 use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\Satang;
+use App\Domain\Ledger\WriteRequests;
 use App\Domain\Tenant\Support\TenantContext;
+use App\Livewire\Concerns\ReportsMoneyOutcome;
 use App\Livewire\Concerns\StaleGuard;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -19,7 +22,7 @@ use Livewire\Component;
  */
 final class Allocations extends Component
 {
-    use StaleGuard;
+    use ReportsMoneyOutcome, StaleGuard;
 
     public string $name = '';
 
@@ -31,10 +34,18 @@ final class Allocations extends Component
 
     public ?int $archivingId = null;
 
+    #[Locked]
+    public string $fundingRequest = '';
+
+    #[Locked]
+    public string $moveRequest = '';
+
+    #[Locked]
     public ?int $fundingId = null;
 
     public string $funding_amount = '';
 
+    #[Locked]
     public string $funding_direction = 'allocate';
 
     public string $move_from = '';
@@ -145,36 +156,28 @@ final class Allocations extends Component
             return;
         }
 
+        $this->fundingRequest = $this->issueRequest();
         $this->fundingId = $bucketId;
         $this->funding_direction = $direction;
         $this->funding_amount = '';
         $this->dispatch('modal-show', name: 'bucket-funding');
     }
 
-    public function submitFunding(AllocationLedger $ledger): void
+    public function submitFunding(mixed $request_id = null): void
     {
-        $this->resetErrorBag();
-        $this->resetValidation();
-
-        if ($this->fundingId === null) {
-            return;
+        $ledger = app(AllocationLedger::class);
+        $actor = (int) auth()->id();
+        $bucket = (int) $this->fundingId;
+        if ($this->writeMoney($request_id, $this->fundingRequest,
+            fn () => $ledger->prepareChange($this->funding_direction, $bucket, null, $this->funding_amount, $actor),
+            fn () => $this->funding_direction === 'withdraw'
+                ? $ledger->withdraw($bucket, $this->funding_amount, $request_id, $actor)
+                : $ledger->allocate($bucket, $this->funding_amount, $request_id, $actor),
+            fn () => 'funding_amount')) {
+            $this->dispatch('modal-close', name: 'bucket-funding');
+            $this->fundingId = null;
+            $this->funding_amount = '';
         }
-
-        try {
-            $bucket = $this->funding_direction === 'withdraw'
-                ? $ledger->withdraw($this->fundingId, $this->funding_amount)
-                : $ledger->allocate($this->fundingId, $this->funding_amount);
-        } catch (LedgerRejectedException $e) {
-            $this->addError('funding_amount', $e->getMessage());
-
-            return;
-        }
-
-        $this->dispatch('modal-close', name: 'bucket-funding');
-        $this->fundingId = null;
-        $this->funding_amount = '';
-        $label = $this->funding_direction === 'withdraw' ? 'ดึงคืนจาก ' : 'จัดสรรเข้า ';
-        $this->toast($label.$bucket->name.' แล้ว', 'บันทึกเข้าบัญชี '.$ledger->tenant()->badgeLabel());
     }
 
     public function openMove(): void
@@ -184,46 +187,39 @@ final class Allocations extends Component
         $this->move_from = '';
         $this->move_to = '';
         $this->moving_amount = '';
+        $this->moveRequest = $this->issueRequest();
         $this->dispatch('modal-show', name: 'bucket-move');
     }
 
-    public function submitMove(AllocationLedger $ledger): void
+    public function submitMove(mixed $request_id = null): void
     {
-        $this->resetErrorBag();
-        $this->resetValidation();
-
-        $fromEmpty = trim($this->move_from) === '';
-        $toEmpty = trim($this->move_to) === '';
-
-        if ($fromEmpty || $toEmpty) {
-            if ($fromEmpty) {
-                $this->addError('move_from', 'กรุณาเลือกกระเป๋าต้นทาง');
-            }
-            if ($toEmpty) {
-                $this->addError('move_to', 'กรุณาเลือกกระเป๋าปลายทาง');
-            }
-
-            return;
+        $ledger = app(AllocationLedger::class);
+        $actor = (int) auth()->id();
+        $from = (int) $this->move_from;
+        $to = (int) $this->move_to;
+        if ($this->writeMoney($request_id, $this->moveRequest,
+            fn () => $ledger->prepareChange('move', $from, $to, $this->moving_amount, $actor),
+            fn () => $ledger->move($from, $to, $this->moving_amount, $request_id, $actor),
+            $this->moveErrorField(...))) {
+            $this->dispatch('modal-close', name: 'bucket-move');
+            $this->move_from = $this->move_to = $this->moving_amount = '';
         }
+    }
 
-        try {
-            $ledger->move((int) $this->move_from, (int) $this->move_to, $this->moving_amount);
-        } catch (LedgerRejectedException $e) {
-            $this->addError($this->moveErrorField($e->reason), $e->getMessage());
-
-            return;
+    public function closeMoneyForm(string $id): void
+    {
+        if ($id !== '' && $id === $this->moveRequest) {
+            $this->moveRequest = $this->move_from = $this->move_to = $this->moving_amount = '';
+        } elseif ($id !== '' && $id === $this->fundingRequest) {
+            $this->fundingRequest = $this->funding_amount = '';
+            $this->fundingId = null;
         }
-
-        $this->dispatch('modal-close', name: 'bucket-move');
-        $this->move_from = '';
-        $this->move_to = '';
-        $this->moving_amount = '';
-        $this->toast('ย้ายเงินระหว่างกระเป๋าแล้ว', 'บันทึกเข้าบัญชี '.$ledger->tenant()->badgeLabel());
     }
 
     private function moveErrorField(string $reason): string
     {
         return match ($reason) {
+            'BUCKET_REQUIRED' => $this->move_from === '' ? 'move_from' : 'move_to',
             'ALLOCATION_SAME_BUCKET', 'BUCKET_NOT_FOUND', 'BUCKET_ARCHIVED' => 'move_to',
             default => 'moving_amount',
         };
@@ -287,7 +283,14 @@ final class Allocations extends Component
                 : 0;
         }
 
+        try {
+            $history = app(WriteRequests::class)->recent($tenant, true)['changes'];
+        } catch (\Throwable) {
+            $history = null;
+        }
+
         return view('livewire.ledger.allocations', [
+            'history' => $history,
             'tenant' => $tenant,
             'readOnly' => (bool) $tenant->readOnly(),
             'buckets' => $buckets,

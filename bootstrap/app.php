@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Middleware\EnsureTenantBound;
+use App\Http\Middleware\NoStoreWriteOutcome;
 use App\Http\Middleware\RejectCrossOriginWrites;
 use App\Http\Middleware\ReserveRateLimit;
 use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\SamianStartSession;
+use App\Http\Middleware\VerifyWriteToken;
 use App\Support\Session\SessionNotSaved;
 use App\Support\Session\StoreOutcome;
 use App\Support\Session\StoreRefusal;
@@ -13,6 +15,7 @@ use App\Support\StoreBusy;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 
@@ -23,6 +26,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(NoStoreWriteOutcome::class);
+        $middleware->replaceInGroup('web', PreventRequestForgery::class, VerifyWriteToken::class);
+        $middleware->trimStrings(except: ['request_id', 'tenant_id']);
+
         // Refuses a request with a 503 when the central store cannot finish it (E01-REQ-40).
         $middleware->replaceInGroup('web', StartSession::class, SamianStartSession::class);
 

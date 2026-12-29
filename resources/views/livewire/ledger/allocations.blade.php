@@ -161,6 +161,27 @@
         @endif
     @endif
 
+    <section class="mt-6 min-w-0 wrap-anywhere" data-testid="allocation-history">
+        <flux:heading level="2">ประวัติจัดสรรล่าสุด</flux:heading>
+        @if ($history === null)
+            <flux:text>โหลดรายการไม่สำเร็จ ลองอีกครั้ง</flux:text>
+        @elseif (! $history)
+            <flux:text>ยังไม่มีรายการ</flux:text>
+        @else
+            <ol class="divide-y divide-border-subtle">
+                @foreach ($history as $change)
+                    <li class="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                        <span>
+                            <time datetime="{{ $change['at'] }}">{{ str_replace('T', ' ', substr($change['at'], 0, 16)) }}</time>
+                            · {{ $change['label'] }}
+                        </span>
+                        <span class="money text-end [overflow-wrap:normal]">{{ str_replace(',', ",\u{200B}", $change['amount']) }}</span>
+                    </li>
+                @endforeach
+            </ol>
+        @endif
+    </section>
+
     {{-- Create modal --}}
     <flux:modal name="bucket-create" class="w-full max-w-lg border-t-4 border-t-caution!">
         <form wire:submit="submitCreate" class="flex flex-col gap-4">
@@ -239,7 +260,9 @@
 
     {{-- Funding modal (allocate / withdraw) --}}
     <flux:modal name="bucket-funding" class="w-full max-w-lg border-t-4 border-t-caution!">
-        <form wire:submit="submitFunding" class="flex flex-col gap-4">
+        <form data-money="submitFunding" data-request="{{ $fundingRequest }}" data-ws-draft x-on:submit.prevent class="flex flex-col gap-4">
+            <x-write-outcome />
+            <div data-money-fields class="flex min-w-0 flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
                 <flux:heading size="lg" level="3" class="mt-1">{{ $funding_direction === 'withdraw' ? 'ดึงคืนจากกระเป๋า' : 'จัดสรรเงินเข้ากระเป๋า' }}</flux:heading>
@@ -262,14 +285,17 @@
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
-                <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
+                <flux:button type="submit" variant="primary" :disabled="$tenant->readOnly() || $fundingRequest === ''">ยืนยันบันทึก</flux:button>
+            </div>
             </div>
         </form>
     </flux:modal>
 
     {{-- Move modal --}}
     <flux:modal name="bucket-move" class="w-full max-w-lg border-t-4 border-t-caution!">
-        <form wire:submit="submitMove" class="flex flex-col gap-4">
+        <form data-money="submitMove" data-request="{{ $moveRequest }}" data-ws-draft x-on:submit.prevent class="flex flex-col gap-4">
+            <x-write-outcome />
+            <div data-money-fields class="flex min-w-0 flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
                 <flux:heading size="lg" level="3" class="mt-1">ย้ายเงินระหว่างกระเป๋า</flux:heading>
@@ -299,7 +325,8 @@
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
-                <flux:button type="submit" variant="primary">ยืนยันบันทึก</flux:button>
+                <flux:button type="submit" variant="primary" :disabled="$tenant->readOnly() || $moveRequest === ''">ยืนยันบันทึก</flux:button>
+            </div>
             </div>
         </form>
     </flux:modal>

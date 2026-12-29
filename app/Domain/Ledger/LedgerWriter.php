@@ -91,6 +91,7 @@ final class LedgerWriter
      */
     public function recordIncomeExpense(array $input, string $idempotencyKey, string $gateToken, int $actorId): array
     {
+        WriteRequests::validate($idempotencyKey);
         $prepared = $this->prepareIncomeExpense($input, $actorId);
 
         return $this->runInWriterTransaction(function (Connection $connection, Tenant $tenant) use ($prepared, $idempotencyKey, $gateToken, $actorId): array {
@@ -174,6 +175,7 @@ final class LedgerWriter
      */
     public function recordTransfer(array $input, string $idempotencyKey, string $gateToken, int $actorId): array
     {
+        WriteRequests::validate($idempotencyKey);
         $prepared = $this->prepareTransfer($input, $actorId);
 
         return $this->runInWriterTransaction(function (Connection $connection, Tenant $tenant) use ($prepared, $idempotencyKey, $gateToken, $actorId): array {
@@ -287,6 +289,7 @@ final class LedgerWriter
      */
     public function reverseTransaction(int $transactionId, string $idempotencyKey, string $gateToken, int $actorId, string $effectiveDate): array
     {
+        WriteRequests::validate($idempotencyKey);
         $prepared = $this->prepareReversal($transactionId, $effectiveDate, $actorId);
 
         return $this->runInWriterTransaction(function (Connection $connection, Tenant $tenant) use ($prepared, $idempotencyKey, $gateToken, $actorId, $transactionId): array {
@@ -469,11 +472,6 @@ final class LedgerWriter
 
         $rawCounterparty = $input['counterparty_id'] ?? null;
         $counterpartyId = $rawCounterparty !== null && $rawCounterparty !== '' ? (int) $rawCounterparty : null;
-        if ($counterpartyId !== null) {
-            $this->assertCounterpartyUsable($counterpartyId);
-        }
-
-        $this->assertAccountUsable($accountId);
 
         return self::bindPayload([
             'operation' => 'income_expense',
@@ -514,9 +512,6 @@ final class LedgerWriter
             throw new LedgerRejectedException('TRANSFER_SAME_ACCOUNT', 'กรุณาเลือกบัญชีต้นทางและปลายทางที่ต่างกัน');
         }
 
-        $this->assertAccountUsable($fromId);
-        $this->assertAccountUsable($toId);
-
         return self::bindPayload([
             'operation' => 'transfer',
             'from_account_id' => $fromId,
@@ -537,61 +532,6 @@ final class LedgerWriter
             'transaction_id' => $transactionId,
             'effective_date' => $this->normalizeDate($effectiveDate),
         ], $actorId);
-    }
-
-    private function assertAccountUsable(int $accountId): void
-    {
-        $tenant = $this->ledger->tenant();
-        $connection = $this->database->connection((string) $tenant->dbPath);
-
-        try {
-            $row = $connection->table('financial_accounts')
-                ->where('tenant_id', $tenant->id)
-                ->where('id', $accountId)
-                ->first();
-
-            if ($row === null) {
-                throw new LedgerRejectedException('ACCOUNT_NOT_FOUND', 'ไม่พบบัญชีนี้ในบัญชีของคุณ');
-            }
-
-            if ((string) $row->status === 'closed') {
-                throw new LedgerRejectedException('ACCOUNT_CLOSED', 'บัญชีนี้ปิดแล้ว รับรายการใหม่ไม่ได้');
-            }
-        } finally {
-            $this->database->purge();
-        }
-    }
-
-    /**
-     * Counterparty links are tenant-scoped and fail closed: another tenant's
-     * id (COUNTERPARTY_NOT_FOUND), missing id, or archived row are rejected
-     * before any gate is bound or balance touched (E02-REQ-03).
-     */
-    private function assertCounterpartyUsable(int $counterpartyId): void
-    {
-        $tenant = $this->ledger->tenant();
-        $connection = $this->database->connection((string) $tenant->dbPath);
-
-        try {
-            if (! $connection->getSchemaBuilder()->hasTable('counterparties')) {
-                throw new LedgerRejectedException('COUNTERPARTY_NOT_FOUND', 'ไม่พบคู่ค้านี้ในบัญชีของคุณ');
-            }
-
-            $row = $connection->table('counterparties')
-                ->where('tenant_id', $tenant->id)
-                ->where('id', $counterpartyId)
-                ->first();
-
-            if ($row === null) {
-                throw new LedgerRejectedException('COUNTERPARTY_NOT_FOUND', 'ไม่พบคู่ค้านี้ในบัญชีของคุณ');
-            }
-
-            if ((string) $row->status === 'archived') {
-                throw new LedgerRejectedException('COUNTERPARTY_ARCHIVED', 'คู่ค้านี้เก็บถาวรแล้ว เลือกผูกกับรายการใหม่ไม่ได้');
-            }
-        } finally {
-            $this->database->purge();
-        }
     }
 
     /**
@@ -692,26 +632,12 @@ final class LedgerWriter
      */
     private function checkIdempotency(Connection $connection, string $tenantId, string $idempotencyKey, string $hash): ?array
     {
-        if (strlen($idempotencyKey) < 8 || strlen($idempotencyKey) > 128 || preg_match('/^[A-Za-z0-9_\-:.]{8,128}$/', $idempotencyKey) !== 1) {
-            throw new LedgerRejectedException('IDEMPOTENCY_KEY_INVALID', 'รหัสคำขอไม่ถูกต้อง');
-        }
-
-        $row = $connection->table('ledger_idempotency')
-            ->where('tenant_id', $tenantId)
-            ->where('idempotency_key', $idempotencyKey)
-            ->first();
-
-        if ($row === null) {
+        $saved = WriteRequests::replay($connection, $tenantId, $idempotencyKey, $hash);
+        if (! $saved) {
             return null;
         }
 
-        if (! hash_equals((string) $row->payload_hash, $hash)) {
-            throw new LedgerRejectedException('IDEMPOTENCY_CONFLICT', 'รหัสคำขอเดิมถูกใช้กับเนื้อหารายการที่ต่างออกไป');
-        }
-
-        $transaction = $this->findOwned($connection, $tenantId, (int) $row->transaction_id);
-
-        return ['transaction' => $transaction, 'replayed' => true];
+        return ['transaction' => $this->findOwned($connection, $tenantId, $saved['transaction_id']), 'replayed' => true];
     }
 
     private function storeIdempotency(Connection $connection, string $tenantId, string $idempotencyKey, string $hash, LedgerTransaction $transaction): void
@@ -961,7 +887,7 @@ final class LedgerWriter
         $date = trim($date);
 
         if ($date === '') {
-            return now()->toDateString();
+            throw new LedgerRejectedException('DATE_INVALID', 'กรุณาเลือกวันที่มีผล');
         }
 
         $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);

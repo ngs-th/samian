@@ -1,12 +1,5 @@
 <div data-testid="transactions-surface" x-data
-     x-on:record-open.window="if ($wire.writable) { $wire.openRecord('income'); }">
-    @if ($saved_message)
-        <div class="mb-4 rounded-lg border border-positive bg-surface-raised px-3 py-2 text-sm" data-testid="saved-banner" role="status">
-            {{ $saved_message }}
-            <button type="button" class="ms-2 underline" wire:click="$set('saved_message', null)">ปิด</button>
-        </div>
-    @endif
-
+     x-on:record-open.window="if ($wire.writable && window.moneyWrites?.canOpen()) { $wire.openRecord('income'); }">
     {{-- Filters (W-04) --}}
     <div class="mb-4 flex flex-col gap-3">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -166,6 +159,7 @@
 
     {{-- Detail flyout (W-04): full record + origin + กลับรายการ only --}}
     <flux:modal name="tx-detail" variant="flyout" position="right" class="w-full max-w-md dark:bg-surface-raised! dark:border-s-border-subtle!" data-testid="tx-detail">
+        <x-write-outcome />
         @if ($detail)
             @php $d = $detail['transaction']; $sib = $detail['sibling']; @endphp
             <div class="flex flex-col gap-4" data-testid="tx-detail-body">
@@ -232,7 +226,9 @@
 
     {{-- Reverse confirm modal --}}
     <flux:modal name="tx-reverse" class="w-full max-w-lg border-t-4 border-t-caution!">
-        <form wire:submit="submitReverse" class="flex flex-col gap-4">
+        <form data-money="submitReverse" data-request="{{ $reverseRequest }}" data-ws-draft x-on:submit.prevent class="flex flex-col gap-4">
+            <x-write-outcome />
+            <div data-money-fields class="flex min-w-0 flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
                 <flux:heading size="lg" level="3" class="mt-1">กลับรายการ</flux:heading>
@@ -253,14 +249,17 @@
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
-                <flux:button type="submit" variant="primary">ยืนยันกลับรายการ</flux:button>
+                <flux:button type="submit" variant="primary" :disabled="$tenant->readOnly() || $reverseRequest === ''">ยืนยันกลับรายการ</flux:button>
+            </div>
             </div>
         </form>
     </flux:modal>
 
     {{-- W-05 record form --}}
     <flux:modal name="record-entry" class="w-full max-w-lg border-t-4 border-t-caution!">
-        <form wire:submit="submitRecord" class="flex flex-col gap-4">
+        <form data-money="submitRecord" data-request="{{ $recordRequest }}" data-ws-draft x-on:submit.prevent class="flex flex-col gap-4">
+            <x-write-outcome />
+            <div data-money-fields class="flex min-w-0 flex-col gap-4">
             <div>
                 <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
                 <flux:heading size="lg" level="3" class="mt-1">บันทึกรายการ</flux:heading>
@@ -297,7 +296,7 @@
                         @endforeach
                     </flux:select>
                 </div>
-                <div>
+                <div wire:key="transfer-destination-{{ $transfer_from }}">
                     <flux:select wire:model.live="transfer_to" label="ไปบัญชี" data-testid="record-transfer-to">
                         <option value="">เลือกบัญชีปลายทาง</option>
                         @foreach ($accounts as $acc)
@@ -405,7 +404,8 @@
                 <flux:modal.close>
                     <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
                 </flux:modal.close>
-                <flux:button type="submit" variant="primary" :disabled="! $writable" data-testid="record-submit">บันทึก</flux:button>
+                <flux:button type="submit" variant="primary" :disabled="$tenant->readOnly() || $recordRequest === ''" data-testid="record-submit">บันทึก</flux:button>
+            </div>
             </div>
         </form>
     </flux:modal>

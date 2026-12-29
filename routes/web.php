@@ -5,6 +5,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\TenantExportDownloadController;
 use App\Http\Controllers\WorkspaceChooserController;
 use App\Http\Controllers\WorkspaceSwitchController;
+use App\Http\Controllers\WriteRequestController;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Onboarding\Wizard;
@@ -23,6 +24,9 @@ Route::post('/logout', LogoutController::class)
     ->name('logout');
 
 Route::middleware('auth')->group(function (): void {
+    Route::post('/write-requests/check', WriteRequestController::class)->name('write-requests.check');
+    Route::post('/write-requests/close', WriteRequestController::class)->name('write-requests.close');
+    Route::get('/t/{tenant}/recent-writes', [WriteRequestController::class, 'recent'])->name('tenant.recent-writes');
     Route::get('/choose-workspace', [WorkspaceChooserController::class, 'show'])->name('workspace.choose');
     Route::post('/choose-workspace', [WorkspaceChooserController::class, 'select'])
         ->middleware('reserve.throttle:workspace-switch')

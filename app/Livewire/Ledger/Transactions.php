@@ -5,7 +5,6 @@ namespace App\Livewire\Ledger;
 use App\Domain\Ledger\AllocationBucket;
 use App\Domain\Ledger\AllocationLedger;
 use App\Domain\Ledger\CounterpartyLedger;
-use App\Domain\Ledger\Exceptions\LedgerRejectedException;
 use App\Domain\Ledger\FinancialAccount;
 use App\Domain\Ledger\LedgerReader;
 use App\Domain\Ledger\LedgerTransaction;
@@ -14,9 +13,10 @@ use App\Domain\Ledger\Satang;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\TenantContext;
 use App\Domain\Tenant\Tenant;
+use App\Livewire\Concerns\ReportsMoneyOutcome;
 use App\Livewire\Concerns\StaleGuard;
-use Flux\Flux;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -28,7 +28,7 @@ use Livewire\Component;
  */
 final class Transactions extends Component
 {
-    use StaleGuard;
+    use ReportsMoneyOutcome, StaleGuard;
 
     #[Url(except: '')]
     public string $q = '';
@@ -49,6 +49,7 @@ final class Transactions extends Component
 
     public ?int $detailId = null;
 
+    #[Locked]
     public ?int $reversingId = null;
 
     public string $reversal_date = '';
@@ -88,13 +89,13 @@ final class Transactions extends Component
 
     public bool $tax_open = false;
 
-    public string $idempotency_key = '';
+    #[Locked]
+    public string $recordRequest = '';
 
-    public ?string $saved_at = null;
+    #[Locked]
+    public string $reverseRequest = '';
 
     public bool $writable = false;
-
-    public ?string $saved_message = null;
 
     public function mount(bool $open = false): void
     {
@@ -168,13 +169,11 @@ final class Transactions extends Component
         $this->vat_manual = false;
         $this->wht_manual = false;
         $this->tax_open = false;
-        $this->saved_at = null;
-        $this->saved_message = null;
         $this->transfer_from = '';
         $this->transfer_to = '';
         $this->form_account_id = '';
         $this->effective_date = now()->toDateString();
-        $this->newIdempotencyKey();
+        $this->recordRequest = $this->issueRequest();
         $this->dispatch('modal-show', name: 'record-entry');
     }
 
@@ -293,55 +292,26 @@ final class Transactions extends Component
         $this->autofillFromRate('wht');
     }
 
-    public function submitRecord(LedgerWriter $writer): void
+    public function submitRecord(mixed $request_id = null): void
     {
-        $this->resetErrorBag();
-        $this->resetValidation();
-
-        $tenant = app(TenantContext::class)->current();
-        if (! $tenant instanceof Tenant) {
-            return;
-        }
-
-        $actorId = (int) auth()->id();
+        $writer = app(LedgerWriter::class);
+        $actor = (int) auth()->id();
         $raw = $this->recordInput();
-        $idempotencyKey = $this->idempotency_key;
-
-        if ($idempotencyKey === '') {
-            $this->newIdempotencyKey();
-            $idempotencyKey = $this->idempotency_key;
+        $transfer = $raw['kind'] === 'transfer';
+        if ($this->writeMoney($request_id, $this->recordRequest,
+            fn () => $transfer ? $writer->prepareTransfer($raw, $actor) : $writer->prepareIncomeExpense($raw, $actor),
+            function ($payload) use ($writer, $actor, $raw, $request_id, $transfer) {
+                $gate = $writer->issueGate($payload, $actor)['gate'];
+                if ($transfer) {
+                    $writer->recordTransfer($raw, $request_id, $gate, $actor);
+                } else {
+                    $writer->recordIncomeExpense($raw, $request_id, $gate, $actor);
+                }
+            }, $this->recordErrorField(...))) {
+            $this->dispatch('modal-close', name: 'record-entry');
+            $this->resetRecordForm();
+            $this->page = 1;
         }
-
-        try {
-            $payload = $raw['kind'] === 'transfer'
-                ? $writer->prepareTransfer($raw, $actorId)
-                : $writer->prepareIncomeExpense($raw, $actorId);
-            $gate = $writer->issueGate($payload, $actorId);
-
-            $result = $raw['kind'] === 'transfer'
-                ? $writer->recordTransfer($raw, $idempotencyKey, $gate['gate'], $actorId)
-                : $writer->recordIncomeExpense($raw, $idempotencyKey, $gate['gate'], $actorId);
-        } catch (LedgerRejectedException $e) {
-            $this->writable = $writer->hasWritableTenant();
-            $this->addError($this->recordErrorField($e->reason), $e->getMessage());
-
-            return;
-        }
-
-        $tx = $result['transaction'];
-        $this->dispatch('modal-close', name: 'record-entry');
-        $this->saved_at = now()->format('H:i');
-        $this->saved_message = ($result['replayed'] ? 'บันทึกไปแล้วเมื่อ ' : 'บันทึกเข้าบัญชี '.$tenant->badgeLabel().' แล้วเมื่อ ').$this->saved_at;
-
-        Flux::toast(
-            $result['replayed'] ? 'บันทึกไปแล้วเมื่อ '.$this->saved_at : $tx->kindLabel().' '.Satang::hero($tx->amountSatang).' เรียบร้อย',
-            'บันทึกเข้าบัญชี '.$tenant->badgeLabel(),
-            4000,
-            'success',
-        );
-
-        $this->resetRecordForm();
-        $this->page = 1;
     }
 
     public function openDetail(int $transactionId): void
@@ -358,43 +328,35 @@ final class Transactions extends Component
         $this->resetValidation();
         $this->reversingId = $transactionId;
         $this->reversal_date = now()->toDateString();
-        $this->newIdempotencyKey();
+        $this->reverseRequest = $this->issueRequest();
         $this->dispatch('modal-show', name: 'tx-reverse');
     }
 
-    public function submitReverse(LedgerWriter $writer): void
+    public function submitReverse(mixed $request_id = null): void
     {
-        $this->resetErrorBag();
-        $this->resetValidation();
-
-        if ($this->reversingId === null) {
-            return;
+        $writer = app(LedgerWriter::class);
+        $actor = (int) auth()->id();
+        $transaction = (int) $this->reversingId;
+        if ($this->writeMoney($request_id, $this->reverseRequest,
+            fn () => $writer->prepareReversal($transaction, $this->reversal_date, $actor),
+            function ($payload) use ($writer, $actor, $transaction, $request_id) {
+                $gate = $writer->issueGate($payload, $actor)['gate'];
+                $writer->reverseTransaction($transaction, $request_id, $gate, $actor, $this->reversal_date);
+            }, fn () => 'reversal')) {
+            $this->dispatch('modal-close', name: 'tx-reverse');
+            $this->dispatch('modal-close', name: 'tx-detail');
+            $this->reversingId = $this->detailId = null;
         }
+    }
 
-        $tenant = app(TenantContext::class)->current();
-        if (! $tenant instanceof Tenant) {
-            return;
+    public function closeMoneyForm(string $id): void
+    {
+        if ($id !== '' && $this->recordRequest === $id) {
+            $this->resetRecordForm();
+        } elseif ($id !== '' && $this->reverseRequest === $id) {
+            $this->reverseRequest = '';
+            $this->reversingId = null;
         }
-
-        $actorId = (int) auth()->id();
-        $idempotencyKey = $this->idempotency_key !== '' ? $this->idempotency_key : 'rev-'.bin2hex(random_bytes(8));
-
-        try {
-            $payload = $writer->prepareReversal($this->reversingId, $this->reversal_date, $actorId);
-            $gate = $writer->issueGate($payload, $actorId);
-            $result = $writer->reverseTransaction($this->reversingId, $idempotencyKey, $gate['gate'], $actorId, $this->reversal_date);
-        } catch (LedgerRejectedException $e) {
-            $this->addError('reversal', $e->getMessage());
-
-            return;
-        }
-
-        $this->dispatch('modal-close', name: 'tx-reverse');
-        $this->dispatch('modal-close', name: 'tx-detail');
-        $this->reversingId = null;
-        $this->detailId = null;
-
-        Flux::toast('กลับรายการ '.Satang::hero($result['transaction']->amountSatang).' แล้ว', 'บันทึกเข้าบัญชี '.$tenant->badgeLabel(), 4000, 'success');
     }
 
     private function resetRecordForm(): void
@@ -411,12 +373,7 @@ final class Transactions extends Component
         $this->vat_manual = false;
         $this->wht_manual = false;
         $this->tax_open = false;
-        $this->newIdempotencyKey();
-    }
-
-    private function newIdempotencyKey(): void
-    {
-        $this->idempotency_key = 'tx-'.bin2hex(random_bytes(10));
+        $this->recordRequest = '';
     }
 
     private function autofillFromRate(string $which): void
@@ -519,7 +476,8 @@ final class Transactions extends Component
         return match ($reason) {
             'AMOUNT_INVALID', 'AMOUNT_TOO_MANY_DECIMALS', 'AMOUNT_OVERFLOW', 'AMOUNT_MUST_BE_POSITIVE',
             'NEGATIVE_NOT_ALLOWED', 'CARD_OVERPAYMENT', 'CARD_LIMIT_EXCEEDED', 'BUCKET_INSUFFICIENT_USE' => 'amount',
-            'ACCOUNT_REQUIRED', 'ACCOUNT_NOT_FOUND' => 'form_account_id',
+            'ACCOUNT_REQUIRED' => 'form_account_id',
+            'ACCOUNT_NOT_FOUND' => $this->entry_type === 'transfer' ? 'record' : 'form_account_id',
             'TRANSFER_FROM_REQUIRED' => 'transfer_from',
             'TRANSFER_TO_REQUIRED', 'TRANSFER_SAME_ACCOUNT' => 'transfer_to',
             'BUCKET_NOT_FOUND', 'BUCKET_ARCHIVED', 'BUCKET_TAG_EXPENSE_ONLY' => 'bucket_id',

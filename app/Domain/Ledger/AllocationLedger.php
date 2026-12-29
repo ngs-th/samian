@@ -161,84 +161,71 @@ final class AllocationLedger
         });
     }
 
-    /**
-     * Move money from unallocated into a bucket. Never touches real accounts.
-     */
-    public function allocate(int $bucketId, string $amount): AllocationBucket
+    public function prepareChange(string $operation, int $bucketId, ?int $toId, string $amount, int $actorId): array
     {
-        $tenant = $this->tenant();
+        if (! in_array($operation, ['allocate', 'withdraw', 'move'], true) || $actorId <= 0) {
+            throw new LedgerRejectedException('OPERATION_INVALID', 'คำสั่งจัดสรรไม่ถูกต้อง');
+        }
+        if ($bucketId <= 0 || ($operation === 'move' && ! $toId)) {
+            throw new LedgerRejectedException('BUCKET_REQUIRED', 'กรุณาเลือกกระเป๋า');
+        }
+        if ($operation === 'move' && $bucketId === $toId) {
+            throw new LedgerRejectedException('ALLOCATION_SAME_BUCKET', 'กรุณาเลือกกระเป๋าต้นทางและปลายทางที่ต่างกัน');
+        }
 
-        return $this->runInTransaction(function (Connection $connection) use ($tenant, $bucketId, $amount): AllocationBucket {
-            $bucket = $this->findOwned($connection, $tenant->id, $bucketId);
-            if ($bucket->isArchived()) {
+        return ['operation' => $operation, 'bucket_id' => $bucketId, 'to_id' => $operation === 'move' ? $toId : null,
+            'amount_satang' => $this->parsePositiveAmount($amount), 'actor_id' => $actorId];
+    }
+
+    public function allocate(int $bucketId, string $amount, string $requestId, int $actorId): AllocationBucket
+    {
+        return $this->change('allocate', $bucketId, null, $amount, $requestId, $actorId);
+    }
+
+    public function withdraw(int $bucketId, string $amount, string $requestId, int $actorId): AllocationBucket
+    {
+        return $this->change('withdraw', $bucketId, null, $amount, $requestId, $actorId);
+    }
+
+    public function move(int $fromId, int $toId, string $amount, string $requestId, int $actorId): void
+    {
+        $this->change('move', $fromId, $toId, $amount, $requestId, $actorId);
+    }
+
+    private function change(string $operation, int $bucketId, ?int $toId, string $amount, string $requestId, int $actorId): AllocationBucket
+    {
+        WriteRequests::validate($requestId);
+        $tenantId = $this->tenant()->id;
+        $payload = $this->prepareChange($operation, $bucketId, $toId, $amount, $actorId);
+        $hash = LedgerWriter::payloadHash($payload);
+
+        return $this->runInTransaction(function (Connection $db) use ($operation, $tenantId, $bucketId, $toId, $payload, $requestId, $hash) {
+            if (WriteRequests::replay($db, $tenantId, $requestId, $hash)) {
+                return $this->findOwned($db, $tenantId, $bucketId);
+            }
+            $from = $this->findOwned($db, $tenantId, $bucketId);
+            $to = $toId !== null ? $this->findOwned($db, $tenantId, $toId) : null;
+            if ($from->isArchived() || $to?->isArchived()) {
                 throw new LedgerRejectedException('BUCKET_ARCHIVED', 'กระเป๋านี้เก็บถาวรแล้ว แก้ไขไม่ได้');
             }
-
-            $satang = $this->parsePositiveAmount($amount);
-            $summary = $this->summaryFrom($connection, $tenant->id);
-
-            if ($satang > $summary['unallocated']) {
+            $satang = $payload['amount_satang'];
+            if ($operation === 'allocate' && $satang > $this->summaryFrom($db, $tenantId)['unallocated']) {
                 throw new LedgerRejectedException('ALLOCATION_INSUFFICIENT_UNALLOCATED', 'ยอดที่ยังไม่จัดสรรไม่พอสำหรับจำนวนนี้');
             }
-
-            $this->setBalance($connection, $tenant->id, $bucketId, $bucket->balanceSatang + $satang);
-
-            return $this->findOwned($connection, $tenant->id, $bucketId);
-        });
-    }
-
-    /**
-     * Move money from a bucket back to unallocated.
-     */
-    public function withdraw(int $bucketId, string $amount): AllocationBucket
-    {
-        $tenant = $this->tenant();
-
-        return $this->runInTransaction(function (Connection $connection) use ($tenant, $bucketId, $amount): AllocationBucket {
-            $bucket = $this->findOwned($connection, $tenant->id, $bucketId);
-            if ($bucket->isArchived()) {
-                throw new LedgerRejectedException('BUCKET_ARCHIVED', 'กระเป๋านี้เก็บถาวรแล้ว แก้ไขไม่ได้');
+            if ($operation !== 'allocate' && $satang > $from->balanceSatang) {
+                throw new LedgerRejectedException('ALLOCATION_INSUFFICIENT_BUCKET', 'ยอดในกระเป๋าไม่พอสำหรับจำนวนนี้');
             }
-
-            $satang = $this->parsePositiveAmount($amount);
-
-            if ($satang > $bucket->balanceSatang) {
-                throw new LedgerRejectedException('ALLOCATION_INSUFFICIENT_BUCKET', 'ยอดในกระเป๋าไม่พอสำหรับการดึงคืน');
+            $this->setBalance($db, $tenantId, $bucketId, $from->balanceSatang + ($operation === 'allocate' ? $satang : -$satang));
+            if ($to) {
+                $this->setBalance($db, $tenantId, $toId, $to->balanceSatang + $satang);
             }
+            $db->table('ledger_idempotency')->insert([
+                'tenant_id' => $tenantId, 'idempotency_key' => $requestId, 'payload_hash' => $hash,
+                'transaction_id' => 0, 'created_at' => now()->toIso8601String(),
+                'result_json' => json_encode($payload + ['bucket' => $from->name, 'to' => $to?->name], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            ]);
 
-            $this->setBalance($connection, $tenant->id, $bucketId, $bucket->balanceSatang - $satang);
-
-            return $this->findOwned($connection, $tenant->id, $bucketId);
-        });
-    }
-
-    /**
-     * Move money between two active buckets; total allocated stays the same.
-     */
-    public function move(int $fromId, int $toId, string $amount): void
-    {
-        $tenant = $this->tenant();
-
-        $this->runInTransaction(function (Connection $connection) use ($tenant, $fromId, $toId, $amount): void {
-            if ($fromId === $toId) {
-                throw new LedgerRejectedException('ALLOCATION_SAME_BUCKET', 'กรุณาเลือกกระเป๋าต้นทางและปลายทางที่ต่างกัน');
-            }
-
-            $from = $this->findOwned($connection, $tenant->id, $fromId);
-            $to = $this->findOwned($connection, $tenant->id, $toId);
-
-            if ($from->isArchived() || $to->isArchived()) {
-                throw new LedgerRejectedException('BUCKET_ARCHIVED', 'กระเป๋านี้เก็บถาวรแล้ว แก้ไขไม่ได้');
-            }
-
-            $satang = $this->parsePositiveAmount($amount);
-
-            if ($satang > $from->balanceSatang) {
-                throw new LedgerRejectedException('ALLOCATION_INSUFFICIENT_BUCKET', 'ยอดในกระเป๋าต้นทางไม่พอสำหรับการย้าย');
-            }
-
-            $this->setBalance($connection, $tenant->id, $fromId, $from->balanceSatang - $satang);
-            $this->setBalance($connection, $tenant->id, $toId, $to->balanceSatang + $satang);
+            return $this->findOwned($db, $tenantId, $bucketId);
         });
     }
 
