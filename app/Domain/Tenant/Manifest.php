@@ -6,18 +6,18 @@ final class Manifest
 {
     public const FORMAT_VERSION = '1.0';
 
-    public const SCHEMA_VERSION = '5';
+    public const SCHEMA_VERSION = '6';
 
     public const PROTECTION = 'plaintext';
 
     /**
-     * Every schema version this build recognises: 1..4 stay readable in
-     * degraded read-only mode (only v4 upgrades automatically); anything
+     * Every schema version this build recognises: 1..3 stay readable in
+     * degraded read-only mode (v4 and v5 upgrade automatically); anything
      * outside this list fails closed as MANIFEST_SCHEMA_UNSUPPORTED.
      *
      * @var list<string>
      */
-    public const KNOWN_SCHEMAS = ['1', '2', '3', '4', self::SCHEMA_VERSION];
+    public const KNOWN_SCHEMAS = ['1', '2', '3', '4', '5', self::SCHEMA_VERSION];
 
     /**
      * No real encryption key exists in S1; these stay null until the

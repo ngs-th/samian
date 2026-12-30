@@ -9,6 +9,7 @@ use App\Domain\Ledger\FinancialAccount;
 use App\Domain\Ledger\LedgerReader;
 use App\Domain\Ledger\LedgerTransaction;
 use App\Domain\Ledger\LedgerWriter;
+use App\Domain\Ledger\PendingLedger;
 use App\Domain\Ledger\Satang;
 use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\TenantContext;
@@ -558,10 +559,13 @@ final class Transactions extends Component
             }
         }
 
-        $reversing = null;
+        $pendingPreview = $reversing = null;
         if ($this->reversingId !== null && $readError === null) {
             try {
                 $reversing = $reader->find($this->reversingId);
+                if ($reversing?->source === 'pending_settlement') {
+                    $pendingPreview = app(PendingLedger::class)->reversalPreview($reversing->id);
+                }
             } catch (\Throwable) {
                 $reversing = null;
             }
@@ -592,6 +596,7 @@ final class Transactions extends Component
             'counterparties' => $formCounterparties,
             'detail' => $detail,
             'reversing' => $reversing,
+            'pendingPreview' => $pendingPreview,
             'echo' => $echo,
             'filtersActive' => trim($this->q) !== '' || $this->from !== '' || $this->to !== '' || $this->account_id !== '' || $this->type !== '',
         ]);

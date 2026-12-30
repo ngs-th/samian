@@ -1,4 +1,5 @@
 <div data-testid="transactions-surface" x-data
+     x-init="const entry = new URLSearchParams(location.search).get('entry'); if (/^[1-9][0-9]{0,14}$/.test(entry)) $wire.openDetail(Number(entry))"
      x-on:record-open.window="if ($wire.writable && window.moneyWrites?.canOpen()) { $wire.openRecord('income'); }">
     {{-- Filters (W-04) --}}
     <div class="mb-4 flex flex-col gap-3">
@@ -172,13 +173,13 @@
                     บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
                 </div>
 
-                <dl class="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
+                <dl class="grid grid-cols-1 lg:grid-cols-[7rem_minmax(0,1fr)] wrap-anywhere gap-x-3 gap-y-2 text-sm">
                     <dt class="text-text-secondary">ชนิด</dt><dd>{{ $d->kindLabel() }}@if ($d->isReversed()) · <span class="text-text-secondary">กลับรายการแล้ว</span>@endif</dd>
                     <dt class="text-text-secondary">บัญชี</dt><dd>{{ $d->transferRoute() ?? $d->accountName }}</dd>
                     @if ($d->counterpartyName)
                         <dt class="text-text-secondary">คู่ค้า</dt><dd data-testid="tx-detail-counterparty">{{ $d->counterpartyName }}</dd>
                     @endif
-                    <dt class="text-text-secondary">ยอด</dt><dd><span class="money whitespace-nowrap {{ $d->isReversed() ? 'line-through text-text-secondary' : ($d->signedSatang < 0 ? 'text-negative' : 'text-positive') }}">{{ \App\Domain\Ledger\Satang::signed($d->signedSatang) }}</span></dd>
+                    <dt class="text-text-secondary">ยอด</dt><dd><span class="money wrap-anywhere {{ $d->isReversed() ? 'line-through text-text-secondary' : ($d->signedSatang < 0 ? 'text-negative' : 'text-positive') }}">{{ \App\Domain\Ledger\Satang::signed($d->signedSatang) }}</span></dd>
                     <dt class="text-text-secondary">วันที่มีผล</dt><dd>{{ \App\Domain\Ledger\Satang::thaiDate($d->effectiveDate) }}</dd>
                     @if ($d->bucketName)
                         <dt class="text-text-secondary">กระเป๋าจัดสรร</dt><dd>{{ $d->bucketName }}</dd>
@@ -187,7 +188,7 @@
                         <dt class="text-text-secondary">VAT</dt><dd class="money">{{ $d->vatSatang !== null ? '฿ '.\App\Domain\Ledger\Satang::toDisplay($d->vatSatang) : '—' }}</dd>
                         <dt class="text-text-secondary">WHT</dt><dd class="money">{{ $d->whtSatang !== null ? '฿ '.\App\Domain\Ledger\Satang::toDisplay($d->whtSatang) : '—' }}</dd>
                     @endif
-                    <dt class="text-text-secondary">ที่มา</dt><dd>มือ (manual)</dd>
+                    <dt class="text-text-secondary">ที่มา</dt><dd>{{ $d->source === 'pending_settlement' ? 'ชำระรายการค้าง' : 'มือ (manual)' }}</dd>
                     @if ($d->reversesId !== null)
                         <dt class="text-text-secondary">กลับรายการของ</dt><dd>รายการ #{{ $d->reversesId }}@if ($detail['reverses']) · {{ $detail['reverses']->description }}@endif</dd>
                     @endif
@@ -206,7 +207,9 @@
                     @if ($writable && ! $d->isReversed() && $d->kind !== 'reversal')
                         <flux:button variant="outline" icon="arrow-uturn-left" wire:click="openReverse({{ $d->id }})" data-testid="detail-reverse-btn">กลับรายการ</flux:button>
                     @endif
-                    @if ($writable && $d->isReversed())
+                    @if ($writable && $d->isReversed() && $d->source === 'pending_settlement')
+                        <flux:button variant="primary" :href="route('tenant.pending', ['tenant' => $tenant->id, 'direction' => $d->kind === 'income' ? 'receivable' : 'payable'])">ไปที่รายการค้าง</flux:button>
+                    @elseif ($writable && $d->isReversed())
                         <flux:button variant="primary" icon="plus" wire:click="recordAgain({{ $d->id }})" data-testid="detail-record-again-btn">บันทึกใหม่จากรายการนี้</flux:button>
                     @endif
                     <flux:modal.close>
@@ -242,6 +245,21 @@
                     <div class="mt-1">{{ $reversing->accountName }}@if ($reversing->counterpartAccountName) ↔ {{ $reversing->counterpartAccountName }}@endif</div>
                     <div class="mt-1">ยอดเดิม <span class="money">{{ \App\Domain\Ledger\Satang::signed($reversing->signedSatang) }}</span> → สร้างรายการกลับที่ผูกกับ #{{ $reversing->id }} (รายการเดิมไม่ถูกลบ)</div>
                 </div>
+                @if ($pendingPreview)
+                    <div class="wrap-anywhere text-sm" data-testid="pending-reversal-preview">
+                        @if ($pendingPreview['item']->status === 'cancelled')
+                            รายการค้างที่ยกเลิกแล้วจะไม่กลับมาเป็นยอดค้าง
+                        @else
+                            คงค้างของ {{ $pendingPreview['item']->counterpartyName }} จะกลับเป็น <span class="money">{{ \App\Domain\Ledger\Satang::hero($pendingPreview['remaining']) }}</span>
+                        @endif
+                        @if ($reversing->whtSatang)
+                            <div>ภาษีหัก ณ ที่จ่าย {{ \App\Domain\Ledger\Satang::hero($reversing->whtSatang) }} ถูกกลับด้วย</div>
+                        @endif
+                        @if ($reversing->vatSatang !== null)
+                            <div>VAT {{ \App\Domain\Ledger\Satang::hero($reversing->vatSatang) }} ถูกกลับด้วย</div>
+                        @endif
+                    </div>
+                @endif
                 <flux:input wire:model="reversal_date" label="วันที่มีผลของรายการกลับ" type="date" />
             @endif
             <flux:error name="reversal" />

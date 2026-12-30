@@ -89,6 +89,30 @@ final class CounterpartyLedger
         }
     }
 
+    /** @return array<int, array<string, int>> Open balances by counterparty and direction. */
+    public function pendingBalances(): array
+    {
+        $tenant = $this->tenant();
+        try {
+            $db = $this->database->connection($tenant->dbPath);
+            if ($tenant->degraded && ! $db->getSchemaBuilder()->hasTable('pending_items')) {
+                return [];
+            }
+            $rows = $db->table('pending_items')->where('tenant_id', $tenant->id)
+                ->whereNotNull('counterparty_id')->whereIn('status', ['pending', 'partially_settled'])
+                ->selectRaw('counterparty_id, direction, SUM(amount_satang - settled_satang) AS remaining')
+                ->groupBy('counterparty_id', 'direction')->get();
+            $balances = [];
+            foreach ($rows as $row) {
+                $balances[$row->counterparty_id][$row->direction] = (int) $row->remaining;
+            }
+
+            return $balances;
+        } finally {
+            $this->database->purge();
+        }
+    }
+
     /**
      * Confirmed ledger rows linked to this counterparty, newest first.
      *
@@ -147,7 +171,7 @@ final class CounterpartyLedger
                     'updated_at' => $now,
                 ]);
             } catch (QueryException $e) {
-                throw $this->uniqueOrRethrow($connection, $e);
+                throw $this->uniqueOrRethrow($connection, $e, $tenant->id, $data['name_key']);
             }
 
             return $this->requireOwned($connection, $tenant->id, (int) $id);
@@ -186,7 +210,7 @@ final class CounterpartyLedger
                         'updated_at' => now()->toIso8601String(),
                     ]);
             } catch (QueryException $e) {
-                throw $this->uniqueOrRethrow($connection, $e);
+                throw $this->uniqueOrRethrow($connection, $e, $tenant->id, $data['name_key']);
             }
 
             return $this->requireOwned($connection, $tenant->id, $id);
@@ -308,11 +332,13 @@ final class CounterpartyLedger
             : new LedgerRejectedException('COUNTERPARTY_NAME_DUPLICATE', 'มีชื่อคู่ค้านี้อยู่แล้วในบัญชีนี้');
     }
 
-    private function uniqueOrRethrow(Connection $connection, QueryException $e): \Throwable
+    private function uniqueOrRethrow(Connection $connection, QueryException $e, string $tenantId, string $nameKey): \Throwable
     {
         if ($connection->getDriverName() === 'sqlite' && str_contains($e->getMessage(), 'UNIQUE constraint failed')) {
             $row = $connection->table('counterparties')
+                ->where('tenant_id', $tenantId)
                 ->where('status', Counterparty::STATUS_ARCHIVED)
+                ->where('name_key', $nameKey)
                 ->first();
 
             return $this->duplicateException($row !== null);

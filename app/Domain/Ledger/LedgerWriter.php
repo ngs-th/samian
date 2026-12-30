@@ -92,21 +92,104 @@ final class LedgerWriter
     public function recordIncomeExpense(array $input, string $idempotencyKey, string $gateToken, int $actorId): array
     {
         WriteRequests::validate($idempotencyKey);
-        $prepared = $this->prepareIncomeExpense($input, $actorId);
 
+        return $this->postIncomeExpense($this->prepareIncomeExpense($input, $actorId), $idempotencyKey, $gateToken, $actorId);
+    }
+
+    public function preparePendingSettlement(array $input, int $actorId): array
+    {
+        foreach (['pending_item_id', 'account_id'] as $field) {
+            if ((! is_int($input[$field] ?? null) && ! is_string($input[$field] ?? null)) || ! filter_var($input[$field] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
+                throw $field === 'account_id'
+                    ? new LedgerRejectedException('ACCOUNT_REQUIRED', 'กรุณาเลือกบัญชีเงินจริง')
+                    : new LedgerRejectedException('PENDING_NOT_FOUND', 'ไม่พบรายการค้าง');
+            }
+        }
+        foreach (['cash', 'wht', 'vat'] as $field) {
+            if (! is_string($input[$field] ?? '') && ! is_int($input[$field])) {
+                throw new LedgerRejectedException(strtoupper($field).'_INVALID', 'กรุณากรอกยอดเงินเป็นตัวเลข');
+            }
+        }
+        if (! is_string($input['effective_date'] ?? null) || trim($input['effective_date']) === '') {
+            throw new LedgerRejectedException('DATE_INVALID', 'กรุณาเลือกวันที่ชำระ');
+        }
+        if (! is_string($input['description'] ?? '')) {
+            throw new LedgerRejectedException('DESCRIPTION_INVALID', 'หมายเหตุไม่ถูกต้อง');
+        }
+        if (! is_array($input['snapshot'] ?? null) || ! $input['snapshot']) {
+            throw new LedgerRejectedException('PENDING_SNAPSHOT_REQUIRED', 'กรุณาเปิดรายการเพื่อตรวจยอดอีกครั้ง');
+        }
+        $cash = $this->parsePositiveAmount((string) ($input['cash'] ?? ''));
+        $wht = $this->parseOptionalTax($input['wht'] ?? null, 'WHT');
+        $vat = $this->parseOptionalTax($input['vat'] ?? null, 'VAT');
+        if ($vat !== null && $vat >= $cash + ($wht ?? 0)) {
+            throw new LedgerRejectedException('VAT_NOT_BELOW_SETTLEMENT', 'VAT ต้องน้อยกว่ายอดที่ชำระครั้งนี้รวมภาษีหัก ณ ที่จ่าย');
+        }
+
+        return self::bindPayload([
+            'operation' => 'pending_settlement',
+            'pending_item_id' => (int) $input['pending_item_id'],
+            'snapshot' => $input['snapshot'],
+            'account_id' => (int) $input['account_id'],
+            'amount_satang' => $cash,
+            'wht_satang' => $wht,
+            'vat_satang' => $vat,
+            'effective_date' => $this->normalizeDate($input['effective_date']),
+            'description' => $this->normalizeDescription($input['description'] ?? ''),
+            'bucket_id' => null,
+        ], $actorId);
+    }
+
+    public function recordPendingSettlement(array $input, string $idempotencyKey, string $gateToken, int $actorId): array
+    {
+        WriteRequests::validate($idempotencyKey);
+        $prepared = $this->preparePendingSettlement($input, $actorId);
+
+        return $this->postIncomeExpense($prepared, $idempotencyKey, $gateToken, $actorId);
+    }
+
+    private function postIncomeExpense(array $prepared, string $idempotencyKey, string $gateToken, int $actorId): array
+    {
         return $this->runInWriterTransaction(function (Connection $connection, Tenant $tenant) use ($prepared, $idempotencyKey, $gateToken, $actorId): array {
             $hash = self::payloadHash($prepared);
 
+            $itemId = $prepared['pending_item_id'] ?? null;
             $replay = $this->checkIdempotency($connection, $tenant->id, $idempotencyKey, $hash);
             if ($replay !== null) {
+                if ($itemId !== null) {
+                    $replay['item'] = PendingLedger::requireItem($connection, $tenant->id, $itemId);
+                }
+
                 return $replay;
             }
 
             $this->gate->verifyAndConsume($connection, $gateToken, $tenant, $actorId, LedgerGate::SCOPE_WRITER, $hash);
 
+            if ($itemId !== null) {
+                $item = PendingLedger::requireItem($connection, $tenant->id, $itemId);
+                if ($prepared['snapshot'] !== $item->snapshot()) {
+                    throw new LedgerRejectedException('PENDING_CHANGED', 'ยอดคงค้างเปลี่ยนเป็น '.Satang::hero($item->remainingSatang()).' แล้ว ตรวจยอดก่อนบันทึก');
+                }
+                if (! $item->isOpen() || $item->counterpartyId === null) {
+                    throw new LedgerRejectedException('PENDING_NOT_OPEN', 'รายการนี้ไม่เปิดให้ชำระแล้ว');
+                }
+                $settled = $item->settledSatang + $prepared['amount_satang'] + ($prepared['wht_satang'] ?? 0);
+                if ($settled > $item->amountSatang) {
+                    throw new LedgerRejectedException('PENDING_OVERPAYMENT', 'เงินรวมภาษีเกินยอดคงค้าง '.Satang::hero($item->remainingSatang()));
+                }
+                $prepared['kind'] = $item->direction === 'receivable' ? 'income' : 'expense';
+                $prepared['counterparty_id'] = $item->counterpartyId;
+                if ($prepared['description'] === '') {
+                    $prepared['description'] = $item->description ?: 'ชำระรายการ #'.$itemId;
+                }
+            }
+
             $account = $this->requireActiveAccount($connection, $tenant->id, $prepared['account_id']);
             $bucket = $prepared['bucket_id'] !== null ? $this->requireActiveBucket($connection, $tenant->id, $prepared['bucket_id']) : null;
-            $counterparty = $prepared['counterparty_id'] !== null ? $this->requireActiveCounterparty($connection, $tenant->id, $prepared['counterparty_id']) : null;
+            // Only a verified, existing pending item supplies its own counterparty link.
+            $counterparty = $prepared['counterparty_id'] !== null
+                ? $this->requireCounterparty($connection, $tenant->id, $prepared['counterparty_id'], existingLink: $itemId !== null)
+                : null;
 
             $signed = $prepared['kind'] === LedgerTransaction::KIND_INCOME ? $prepared['amount_satang'] : -$prepared['amount_satang'];
 
@@ -148,11 +231,11 @@ final class LedgerWriter
                 'tax_effective_date' => $hasTax ? $prepared['effective_date'] : null,
                 'tax_type' => $hasTax ? ($prepared['vat_satang'] !== null && $prepared['wht_satang'] !== null ? 'VAT+WHT' : ($prepared['vat_satang'] !== null ? 'VAT' : 'WHT')) : null,
                 'tax_direction' => $hasTax ? ($prepared['kind'] === LedgerTransaction::KIND_INCOME ? 'sale' : 'purchase') : null,
-                'tax_event_id' => $hasTax ? 'tax_'.bin2hex(random_bytes(10)) : null,
+                'tax_event_id' => ($hasTax || $itemId !== null) ? 'tax_'.bin2hex(random_bytes(10)) : null,
                 'reverses_id' => null,
                 'idempotency_key' => $idempotencyKey,
                 'payload_hash' => $hash,
-                'source' => 'manual',
+                'source' => $itemId === null ? 'manual' : 'pending_settlement',
                 'actor_scope' => LedgerGate::SCOPE_WRITER,
                 'confirmed_at' => $now,
                 'created_at' => $now,
@@ -160,9 +243,26 @@ final class LedgerWriter
             ]);
 
             $transaction = $this->findOwned($connection, $tenant->id, $id);
+            $result = ['transaction' => $transaction, 'replayed' => false];
+            if ($itemId !== null) {
+                $this->fireHook('settlement:entry', [$id]);
+                $connection->table('pending_settlements')->insert([
+                    'tenant_id' => $tenant->id, 'pending_item_id' => $itemId, 'transaction_id' => $id,
+                    'cash_satang' => $transaction->amountSatang, 'wht_satang' => $transaction->whtSatang ?? 0,
+                    'vat_satang' => $transaction->vatSatang, 'effective_date' => $transaction->effectiveDate,
+                    'idempotency_key' => $idempotencyKey, 'created_at' => $now,
+                ]);
+                $connection->table('pending_items')->where('tenant_id', $tenant->id)->where('id', $itemId)->update([
+                    'settled_satang' => $settled,
+                    'status' => $settled === $item->amountSatang ? 'settled' : 'partially_settled',
+                    'updated_at' => $now,
+                ]);
+                $this->fireHook('settlement:linked', [$id]);
+                $result['item'] = PendingLedger::requireItem($connection, $tenant->id, $itemId);
+            }
             $this->storeIdempotency($connection, $tenant->id, $idempotencyKey, $hash, $transaction);
 
-            return ['transaction' => $transaction, 'replayed' => false];
+            return $result;
         });
     }
 
@@ -397,6 +497,27 @@ final class LedgerWriter
 
             foreach ($originalLegs as $leg) {
                 $this->markVoided($connection, $tenant->id, $leg->id, $now);
+            }
+
+            if ($original->source === 'pending_settlement') {
+                $link = $connection->table('pending_settlements')->where('tenant_id', $tenant->id)
+                    ->where('transaction_id', $transactionId)->where('status', 'confirmed')->first();
+                if (! $link || $link->cash_satang !== $original->amountSatang || $link->wht_satang !== ($original->whtSatang ?? 0)) {
+                    throw new LedgerRejectedException('SETTLEMENT_LINK_INVALID', 'ข้อมูลการชำระไม่ตรงกับรายการเงิน');
+                }
+                $item = PendingLedger::requireItem($connection, $tenant->id, $link->pending_item_id);
+                if ($item->counterpartyId !== $original->counterpartyId || $link->vat_satang !== $original->vatSatang || $item->settledSatang < $link->cash_satang + $link->wht_satang) {
+                    throw new LedgerRejectedException('SETTLEMENT_LINK_INVALID', 'ยอดชำระไม่ตรงกับรายการค้าง');
+                }
+                $settled = $item->settledSatang - $link->cash_satang - $link->wht_satang;
+                $connection->table('pending_settlements')->where('tenant_id', $tenant->id)->where('id', $link->id)
+                    ->update(['status' => 'reversed']);
+                $connection->table('pending_items')->where('tenant_id', $tenant->id)->where('id', $item->id)->update([
+                    'settled_satang' => $settled,
+                    'status' => $item->status === 'cancelled' ? 'cancelled' : ($settled === 0 ? 'pending' : 'partially_settled'),
+                    'updated_at' => $now,
+                ]);
+                $this->fireHook('reversal:pending', [$transactionId]);
             }
 
             $reversal = $this->findOwned($connection, $tenant->id, $reversalIds[0]);
@@ -706,7 +827,7 @@ final class LedgerWriter
         );
     }
 
-    private function requireActiveCounterparty(Connection $connection, string $tenantId, int $counterpartyId): Counterparty
+    private function requireCounterparty(Connection $connection, string $tenantId, int $counterpartyId, bool $existingLink): Counterparty
     {
         if (! $connection->getSchemaBuilder()->hasTable('counterparties')) {
             throw new LedgerRejectedException('COUNTERPARTY_NOT_FOUND', 'ไม่พบคู่ค้านี้ในบัญชีของคุณ');
@@ -721,7 +842,7 @@ final class LedgerWriter
             throw new LedgerRejectedException('COUNTERPARTY_NOT_FOUND', 'ไม่พบคู่ค้านี้ในบัญชีของคุณ');
         }
 
-        if ((string) $row->status === 'archived') {
+        if (! $existingLink && (string) $row->status === 'archived') {
             throw new LedgerRejectedException('COUNTERPARTY_ARCHIVED', 'คู่ค้านี้เก็บถาวรแล้ว เลือกผูกกับรายการใหม่ไม่ได้');
         }
 
