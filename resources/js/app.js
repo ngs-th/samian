@@ -56,8 +56,7 @@ const activeDialogBody = () => {
         }
     };
 
-    // A lazy-load request only fills in content already on the page. Its failed 503 keeps the
-    // placeholder, and a note there would sit over the layout (E01-S9 TEA P2).
+    // The lazy placeholder has its own recovery action.
     const isLazyLoad = (payload) => {
         const calls = (payload.components || []).flatMap((component) => (Array.isArray(component?.calls) ? component.calls : []));
 
@@ -135,7 +134,8 @@ const activeDialogBody = () => {
         }
 
         // A modal or a long page can hide the note; bring it into view.
-        note.scrollIntoView({ block: 'nearest' });
+        note.classList.add('scroll-mt-32');
+        note.scrollIntoView({ block: 'center' });
     };
 
     // Only the store's own 503 page is handled here. Maintenance mode and abort(503) keep Livewire's default.
@@ -207,7 +207,7 @@ const activeDialogBody = () => {
         const palette = variant === 'info'
             ? 'border-border-subtle bg-text-primary text-surface-raised'
             : 'border-caution bg-surface-raised text-caution';
-        el.className = `fixed inset-x-0 bottom-20 z-[80] mx-auto w-max max-w-[92vw] rounded-xl border px-4 py-2.5 text-center text-sm md:bottom-8 ${palette}`;
+        el.className = `fixed inset-x-0 bottom-20 z-[80] mx-auto w-max max-w-[92vw] rounded-xl border px-4 py-2.5 text-center text-sm lg:bottom-8 ${palette}`;
         el.textContent = message;
         document.body.appendChild(el);
         window.setTimeout(() => el.remove(), 4000);
@@ -629,6 +629,13 @@ const activeDialogBody = () => {
         return calls.length > 0 && calls.every((call) => String(call?.method || '') === '__lazyLoad');
     };
 
+    const loadFailed = () => {
+        const placeholder = document.querySelector('[data-lazy-content]');
+        if (!placeholder) return;
+        placeholder.querySelector('[data-load-wait]').hidden = true;
+        placeholder.querySelector('[data-load-error]').hidden = false;
+    };
+
     // A 503 from the central store (E01-REQ-40) ends in the store-busy listener below.
     document.addEventListener('samian:store-busy', (event) => {
         const { detail } = event;
@@ -682,6 +689,7 @@ const activeDialogBody = () => {
             onFinish(done);
             onFailure(() => {
                 done();
+                if (lazy) loadFailed();
                 if (!readOnly) {
                     showUncertainCallout();
                 }
@@ -690,6 +698,11 @@ const activeDialogBody = () => {
                 done();
                 if (money) {
                     preventDefault();
+                    return;
+                }
+                if (lazy && response?.status >= 500) {
+                    preventDefault();
+                    loadFailed();
                     return;
                 }
                 if (readOnly && window.moneyWrites.blocked() && response?.status >= 400) {
@@ -709,12 +722,6 @@ const activeDialogBody = () => {
                     showStaleModal(wasWrite);
                     return;
                 }
-                if (lazy && response && response.status >= 500) {
-                    // A failed content load keeps its placeholder. Livewire's error
-                    // dialog would cover the workspace switcher (E01-S9 TEA P2).
-                    preventDefault();
-                    return;
-                }
                 if (response && response.status >= 500 && response.status !== 503 && !readOnly) {
                     showUncertainCallout();
                 }
@@ -727,7 +734,7 @@ const activeDialogBody = () => {
         if (!(dialog instanceof HTMLDialogElement) || !dialog.hasAttribute('data-modal')) {
             return;
         }
-        if (dialog.hasAttribute('aria-labelledby') || dialog.hasAttribute('aria-label')) {
+        if (dialog.hasAttribute('aria-label') || dialog.contains(document.getElementById(dialog.getAttribute('aria-labelledby')))) {
             return;
         }
         const heading = $('h1, h2, h3, h4, [data-flux-heading]', dialog);
@@ -780,7 +787,8 @@ const activeDialogBody = () => {
         }
     }
     labelDialogs();
-    document.addEventListener('livewire:initialized', () => window.setTimeout(labelDialogs, 80));
+    document.addEventListener('livewire:navigated', labelDialogs);
+    document.addEventListener('focusin', e => labelDialog(e.target.closest('dialog')), true);
 
     // ----- §9 retry after failed switch -----
     window.addEventListener('workspace-retry', () => {
@@ -866,3 +874,111 @@ const activeDialogBody = () => {
     });
     window.setTimeout(baselinePageForms, 500);
 })();
+
+// Flux owns the breakpoint and the backdrop. Follow its state, not window width.
+function bindDrawer() {
+    const sidebar = document.querySelector('ui-sidebar');
+    if (!sidebar || sidebar.dataset.focusReady) return;
+    sidebar.dataset.focusReady = '1';
+    const events = new AbortController();
+    const listen = (type, fn) => document.addEventListener(type, fn, {capture: true, signal: events.signal});
+    const opener = document.querySelector('[data-flux-sidebar-toggle]');
+    const closer = sidebar.querySelector('[data-flux-sidebar-collapse] button');
+    closer.setAttribute('aria-label', 'ปิดเมนู');
+    const visible = el => el?.isConnected && el.getClientRects().length && !el.closest('[inert], :disabled, [aria-disabled=true]');
+    const badge = () => [...document.querySelectorAll('[data-account-badge]')].find(visible);
+    const restore = el => (visible(el) ? el : badge())?.focus({preventScroll: true});
+    const returns = new WeakMap();
+    let last, open = false;
+    const mobile = () => sidebar.hasAttribute('data-flux-sidebar-on-mobile');
+    const toggle = () => document.dispatchEvent(new CustomEvent('flux-sidebar-toggle'));
+    function sync() {
+        const next = mobile() && !sidebar.hasAttribute('data-flux-sidebar-collapsed-mobile');
+        const changed = next !== open;
+        open = next;
+        opener.setAttribute('aria-expanded', String(open));
+        document.querySelectorAll('[data-behind-drawer]').forEach(el => el.inert = open);
+        if (activeDialog()) return;
+        if (open && changed) closer.focus({preventScroll: true});
+        else if (!open && changed && mobile()) restore(opener);
+        else if (!open && last && (!visible(last) || (mobile() && sidebar.contains(last)))) restore(null);
+    }
+    const watcher = new MutationObserver(sync);
+    watcher.observe(sidebar, {attributes: true, attributeFilter: ['data-flux-sidebar-on-mobile','data-flux-sidebar-collapsed-mobile','data-flux-sidebar-on-desktop']});
+    sync();
+    document.addEventListener('livewire:navigating', () => {
+        watcher.disconnect();
+        delete sidebar.dataset.focusReady;
+        events.abort();
+        document.querySelectorAll('[data-behind-drawer]').forEach(el => el.inert = false);
+    }, {once: true});
+    function remember(e) {
+        const el = e.target;
+        const dialog = el.closest('dialog');
+        if (dialog) {
+            if (e.type === 'focusin' && !returns.has(dialog)) returns.set(dialog, {last, before: e.relatedTarget});
+            return;
+        }
+        const trigger = el.closest('ui-dropdown')?.querySelector('button');
+        last = trigger || el.closest('button,a,input,select,textarea,[tabindex],ui-radio') || el.closest('tr')?.querySelector('[data-row-open]');
+    }
+    listen('pointerdown', remember);
+    listen('focusin', remember);
+    listen('close', e => {
+        const entry = returns.get(e.target);
+        returns.delete(e.target);
+        if (!entry?.last) return;
+        setTimeout(() => {
+            if (events.signal.aborted || activeDialog() || open) return;
+            const now = document.activeElement;
+            if (now !== document.body && now !== entry.before && now !== entry.last && visible(now)) return;
+            restore(entry.last);
+        }, 50);
+    });
+    listen('click', e => {
+        if (e.target.closest('[data-drawer-switch]')) {
+            last = document.querySelector('header [data-account-badge]');
+            toggle();
+            document.querySelector('dialog[data-modal=ws-mobile]').showModal();
+            return;
+        }
+        if (e.target.closest('a,button,input,select,textarea,ui-radio,[role=menuitem]') || window.getSelection()?.toString()) return;
+        e.target.closest('tr')?.querySelector('[data-row-open]')?.click();
+    });
+    listen('keydown', e => {
+        if (!open || activeDialog() || sidebar.querySelector(':popover-open')) return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            toggle();
+        } else if (e.key === 'Tab') {
+            const controls = [...sidebar.querySelectorAll('button,a[href],[tabindex]')].filter(el => el.tabIndex >= 0 && visible(el));
+            const index = controls.indexOf(document.activeElement);
+            if (index === -1 || index === (e.shiftKey ? 0 : controls.length - 1)) {
+                e.preventDefault();
+                controls.at(e.shiftKey ? -1 : 0)?.focus();
+            }
+        }
+    });
+}
+
+document.addEventListener('livewire:navigated', bindDrawer);
+if (window.Livewire) bindDrawer();
+else document.addEventListener('livewire:init', bindDrawer, {once: true});
+window.addEventListener('pageshow', () => {
+    for (const form of document.querySelectorAll('[data-choosing]')) {
+        form.removeAttribute('data-choosing');
+        form.querySelector('[data-testid=ws-choose-label]').textContent = form.dataset.label;
+        form.querySelector('button').removeAttribute('aria-disabled');
+    }
+});
+document.addEventListener('submit', event => {
+    const form = event.target;
+    if (!form.closest('[data-testid=ws-choose-list]')) return;
+    if (document.querySelector('[data-choosing]')) return event.preventDefault();
+    const label = form.querySelector('[data-testid=ws-choose-label]');
+    form.dataset.choosing = '';
+    form.dataset.label = label.textContent;
+    label.textContent = 'กำลังสลับ…';
+    form.querySelector('button').setAttribute('aria-disabled', 'true');
+});

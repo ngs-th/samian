@@ -27,7 +27,7 @@ final class HomeController extends Controller
         // A malformed stored epoch fails closed. It is never reset to 0, so an
         // old tab cannot be accepted again (E01-REQ-34).
         if (WorkspaceSession::isMalformed($session)) {
-            return response()->view('errors.workspace-fail-closed', [], 409);
+            return response()->view('errors.workspace-fail-closed', ['brokenSession' => true], 409);
         }
 
         // The resolver validates the active session itself (tenant, owner

@@ -30,6 +30,13 @@ final class WorkspaceChooserController extends Controller
         $workspaces = $this->ordered($registry->forOwner($ownerId));
         $callout = $request->session()->pull('workspace_chooser_callout');
 
+        if ($callout) {
+            $failedId = $request->session()->pull('workspace_chooser_failed_id', auth()->user()->last_tenant_id);
+            $failed = collect($workspaces)->first(fn (Tenant $item) => $item->id === $failedId);
+            $callout = 'เปิด'.($failed ? 'บัญชี '.$failed->badgeLabel() : 'บัญชีที่ใช้ล่าสุด').' ไม่ได้ '
+                .(count($workspaces) > 1 ? 'ลองเลือกบัญชีอื่นหรือลองใหม่อีกครั้ง' : 'ลองใหม่อีกครั้ง');
+        }
+
         return view('layouts.auth', [
             'title' => 'เลือกบัญชี · เสมียน',
             'slot' => new HtmlString(view('workspace.choose', [
@@ -51,7 +58,8 @@ final class WorkspaceChooserController extends Controller
         } catch (WorkspaceTargetNotFound) {
             throw new NotFoundHttpException('ไม่พบหน้านี้ในบัญชีนี้');
         } catch (WorkspaceSwitchFailed) {
-            $request->session()->flash('workspace_chooser_callout', 'เปิดบัญชีนี้ไม่ได้ ลองเลือกบัญชีอื่นหรือลองใหม่อีกครั้ง');
+            $request->session()->flash('workspace_chooser_callout', 'เปิดบัญชีนี้ไม่ได้');
+            $request->session()->flash('workspace_chooser_failed_id', $targetId);
 
             return redirect()->route('workspace.choose');
         }

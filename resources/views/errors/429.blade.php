@@ -14,8 +14,8 @@
         <flux:card :highlight="false" class="shadow-none! rounded! min-w-0 wrap-anywhere dark:bg-surface-raised!">
             <div class="flex flex-col items-center gap-3">
                 <flux:heading size="lg" level="1">ลองหลายครั้งเกินไป</flux:heading>
-                <flux:text data-testid="error-429-message">ลองใหม่ภายหลัง</flux:text>
-                <flux:button variant="primary" :href="url('/')" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 mt-2 min-h-11 lg:min-h-10" data-testid="error-429-action">กลับไปหน้าแรก</flux:button>
+                <flux:text data-testid="error-429-message">รอประมาณ 1 นาทีแล้วลองใหม่ บัญชีที่ใช้อยู่ยังไม่เปลี่ยน</flux:text>
+                <flux:button variant="primary" :href="url('/')" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 mt-2 min-h-11!" data-testid="error-429-action">กลับไปหน้าแรก</flux:button>
             </div>
         </flux:card>
     </main>

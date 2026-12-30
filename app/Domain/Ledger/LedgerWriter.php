@@ -680,7 +680,7 @@ final class LedgerWriter
             // One leg alone would move money on one side only, so a transfer without its own
             // confirmed other leg is refused.
             if ($pair === null || $pair->isReversed()) {
-                throw new LedgerRejectedException('TRANSFER_PAIR_BROKEN', 'กลับรายการโอนนี้ไม่ได้ เพราะข้อมูลสองขาของรายการไม่ตรงกัน');
+                throw new LedgerRejectedException('TRANSFER_PAIR_BROKEN', 'กลับรายการโอนนี้ไม่ได้ เพราะข้อมูลสองขาไม่ตรงกัน ตรวจรายการทั้งสองบัญชีแล้วแจ้งผู้ดูแลระบบ');
             }
 
             return [$original, $pair];
@@ -933,7 +933,7 @@ final class LedgerWriter
         } catch (\InvalidArgumentException $e) {
             throw new LedgerRejectedException($e->getMessage(), match ($e->getMessage()) {
                 'AMOUNT_TOO_MANY_DECIMALS' => 'ยอดเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
-                'AMOUNT_OVERFLOW' => 'ยอดเงินเกินจำนวนสูงสุดที่รองรับ',
+                'AMOUNT_OVERFLOW' => 'จำนวนเงินต้องไม่เกิน 9,999,999,999,999.99 บาท',
                 default => 'กรุณากรอกยอดเงินเป็นตัวเลข',
             });
         }
@@ -973,7 +973,7 @@ final class LedgerWriter
             $code = $e->getMessage();
             throw new LedgerRejectedException($prefix.$code, match ($code) {
                 'AMOUNT_TOO_MANY_DECIMALS' => 'ยอด '.$label.' มีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
-                'AMOUNT_OVERFLOW' => 'ยอด '.$label.' เกินจำนวนสูงสุดที่รองรับ',
+                'AMOUNT_OVERFLOW' => 'ยอด '.$label.' ต้องไม่เกิน 9,999,999,999,999.99 บาท',
                 default => 'กรุณากรอกยอด '.$label.' เป็นตัวเลข',
             });
         }

@@ -17,8 +17,8 @@ final class Navigation
             'description' => 'ภาพรวมบัญชีและยอดเงินจริงจะแสดงที่นี่',
         ],
         'inbox' => [
-            'label' => 'กล่องตรวจ',
-            'title' => 'กล่องตรวจ',
+            'label' => 'ร่างรอตรวจ',
+            'title' => 'ร่างรอตรวจ',
             'icon' => 'inbox',
             'description' => 'รายการรอตรวจจากมือถือและ AI จะรวมอยู่ที่นี่',
         ],
@@ -95,7 +95,6 @@ final class Navigation
         ['heading' => 'กระแสเงิน', 'items' => ['cashflow', 'pending', 'recurring', 'counterparties']],
         ['heading' => 'ภาษี', 'items' => ['tax']],
         ['heading' => 'เอกสาร', 'items' => ['documents']],
-        ['heading' => null, 'items' => ['settings']],
     ];
 
     /**

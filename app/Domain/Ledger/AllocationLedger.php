@@ -366,7 +366,7 @@ final class AllocationLedger
         } catch (\InvalidArgumentException $e) {
             throw new LedgerRejectedException($e->getMessage(), match ($e->getMessage()) {
                 'AMOUNT_TOO_MANY_DECIMALS' => 'ยอดเงินมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง',
-                'AMOUNT_OVERFLOW' => 'ยอดเงินเกินจำนวนสูงสุดที่รองรับ',
+                'AMOUNT_OVERFLOW' => 'จำนวนเงินต้องไม่เกิน 9,999,999,999,999.99 บาท',
                 default => 'กรุณากรอกยอดเงินเป็นตัวเลข',
             });
         }

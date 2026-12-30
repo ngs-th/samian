@@ -42,7 +42,7 @@ final class BalancePolicy
     public static function assertStorable(int $balanceSatang): void
     {
         if ($balanceSatang > Satang::MAX_STORED || $balanceSatang < -Satang::MAX_STORED) {
-            throw new LedgerRejectedException('AMOUNT_OVERFLOW', 'ยอดคงเหลือเกินจำนวนสูงสุดที่รองรับ');
+            throw new LedgerRejectedException('AMOUNT_OVERFLOW', 'บันทึกไม่ได้ เพราะยอดคงเหลือจะเกิน 90,071,992,547,409.91 บาท');
         }
     }
 }

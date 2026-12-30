@@ -1,7 +1,5 @@
 {
  "breakpoint": {
-  "js/app.js": 1,
-  "views/layouts/app.blade.php": 6,
   "views/livewire/ledger/accounts.blade.php": 2,
   "views/livewire/ledger/allocations.blade.php": 1,
   "views/livewire/ledger/counterparties.blade.php": 8,
