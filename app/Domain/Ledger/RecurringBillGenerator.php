@@ -58,10 +58,12 @@ final class RecurringBillGenerator
                     $scheduleId = (int) $row->id;
                     if (isset($already[$scheduleId])) {
                         $skipped++;
+
                         continue;
                     }
                     if ($dryRun) {
                         $created++;
+
                         continue;
                     }
 

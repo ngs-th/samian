@@ -293,7 +293,7 @@ final class LedgerSchema
         SQL);
         $pdo->exec('CREATE INDEX IF NOT EXISTS pending_items_tenant_open ON pending_items (tenant_id, status, due_date)');
         $pdo->exec('CREATE INDEX IF NOT EXISTS pending_items_tenant_counterparty ON pending_items (tenant_id, counterparty_id)');
-        $pdo->exec(<<<SQL
+        $pdo->exec(<<<'SQL'
             CREATE UNIQUE INDEX IF NOT EXISTS pending_items_recurring_period
             ON pending_items (tenant_id, recurring_bill_id, period_year, period_month)
             WHERE recurring_bill_id IS NOT NULL

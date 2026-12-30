@@ -7,6 +7,7 @@ use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
 use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Tenant;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Per-tenant recurring payable generation (E02-REQ-09, AD-10, AD-13).
@@ -43,6 +44,12 @@ final class GenerateRecurringCommand extends Command
             ? array_filter([$registry->find($only)])
             : $this->allTenants($registry);
 
+        if ($only !== null && $tenants === []) {
+            $this->error('tenant not found');
+
+            return self::FAILURE;
+        }
+
         $created = 0;
         $skipped = 0;
         $processed = 0;
@@ -57,6 +64,7 @@ final class GenerateRecurringCommand extends Command
                 $ownerId = $registry->ownerOf($tenant->id);
                 if ($ownerId === null) {
                     $failed++;
+
                     continue;
                 }
                 $resolved = $provisioner->resolveFor($tenant, $ownerId);
@@ -88,7 +96,7 @@ final class GenerateRecurringCommand extends Command
      */
     private function allTenants(TenantRegistry $registry): array
     {
-        $rows = \Illuminate\Support\Facades\DB::connection('central')->table('tenants')
+        $rows = DB::connection('central')->table('tenants')
             ->orderBy('id')
             ->get();
 

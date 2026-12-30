@@ -8,11 +8,11 @@ use App\Domain\Ledger\RecurringBillGenerator;
 use App\Domain\Ledger\RecurringSchedule;
 use App\Domain\Ledger\RecurringScheduleLedger;
 use App\Domain\Ledger\Satang;
-use App\Domain\Ledger\TenantLedger;
 use App\Domain\Tenant\Support\TenantContext;
 use App\Domain\Tenant\Tenant;
 use App\Livewire\Concerns\StaleGuard;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -129,8 +129,9 @@ final class Recurring extends Component
             'counterparty_id' => $this->form_counterparty_id,
         ];
 
+        $wasEditing = $this->editingId !== null;
         try {
-            $schedule = $this->editingId !== null
+            $schedule = $wasEditing
                 ? $schedules->update($this->editingId, $input)
                 : $schedules->create($input);
         } catch (LedgerRejectedException $e) {
@@ -140,11 +141,16 @@ final class Recurring extends Component
             $this->dispatch('recurring-invalid', field: $field);
 
             return;
+        } catch (UniqueConstraintViolationException) {
+            $this->addError('form_name', 'ชื่อบิลประจำนี้มีอยู่แล้วในบัญชี กรุณาใช้ชื่ออื่น');
+            $this->error_message = null;
+            $this->dispatch('recurring-invalid', field: 'form_name');
+
+            return;
         }
 
         $this->formOpen = false;
         $this->editingId = null;
-        $wasEditing = $this->editingId !== null;
         $this->dispatch('modal-close', name: 'recurring-form');
         $this->saved_message = ($wasEditing ? 'แก้ไข' : 'เพิ่ม').'บิลประจำ '.$schedule->name.' แล้ว';
     }
@@ -164,7 +170,8 @@ final class Recurring extends Component
         try {
             $now = now()->timezone('Asia/Bangkok');
             $result = $generator->generate($tenant, (int) $now->format('Y'), (int) $now->format('n'));
-            $monthLabel = Satang::thaiDate($now->toDateString());
+            $months = [1 => 'ม.ค.', 2 => 'ก.พ.', 3 => 'มี.ค.', 4 => 'เม.ย.', 5 => 'พ.ค.', 6 => 'มิ.ย.', 7 => 'ก.ค.', 8 => 'ส.ค.', 9 => 'ก.ย.', 10 => 'ต.ค.', 11 => 'พ.ย.', 12 => 'ธ.ค.'];
+            $monthLabel = $months[(int) $now->format('n')].' '.((int) $now->format('Y') + 543);
             $this->saved_message = $result['created'] > 0
                 ? 'สร้างรายการรอจ่ายเดือน '.$monthLabel.' แล้ว '.$result['created'].' รายการ'.($result['skipped'] > 0 ? ' (ข้าม '.$result['skipped'].' รายการที่มีอยู่แล้ว)' : '')
                 : 'รายการของเดือน '.$monthLabel.' ถูกสร้างครบแล้ว ไม่มีการสร้างซ้ำ';
@@ -204,6 +211,7 @@ final class Recurring extends Component
         $readError = null;
         $schedules = [];
         $counterparties = [];
+        $contactCount = 0;
         $writable = false;
 
         try {
@@ -212,6 +220,17 @@ final class Recurring extends Component
             $schedules = $ledger->all();
             if ($writable && $this->formOpen) {
                 $counterparties = app(CounterpartyLedger::class)->active();
+                $contactCount = count($counterparties);
+                // Keep an archived counterparty visible when it is already
+                // linked to the schedule being edited (F03).
+                $editingSchedule = array_values(array_filter($schedules, fn ($s): bool => $s->id === $this->editingId))[0] ?? null;
+                if ($editingSchedule?->counterpartyId !== null
+                    && ! in_array($editingSchedule->counterpartyId, array_map(static fn ($c): int => $c->id, $counterparties), true)) {
+                    $archived = app(CounterpartyLedger::class)->find($editingSchedule->counterpartyId);
+                    if ($archived?->isArchived()) {
+                        $counterparties[] = $archived;
+                    }
+                }
                 if (count($counterparties) > 20 && trim($this->contactQuery) !== '') {
                     $counterparties = array_values(array_filter(
                         $counterparties,
@@ -246,7 +265,7 @@ final class Recurring extends Component
             'readError' => $readError,
             'schedules' => $schedules,
             'counterparties' => $counterparties,
-            'contactCount' => count(app(CounterpartyLedger::class)->active()),
+            'contactCount' => $contactCount,
             'editing' => $this->editingId !== null
                 ? (array_values(array_filter($schedules, fn ($s): bool => $s->id === $this->editingId))[0] ?? null)
                 : null,
