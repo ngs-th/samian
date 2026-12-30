@@ -1,9 +1,10 @@
 <div wire:ignore x-data="{ notices: [] }" x-init="$dispatch('outcome-ready')"
     x-on:money-display.window="notices = $event.detail"
+    x-bind:class="{ 'mt-10': notices.length && $el.closest('dialog') }"
     class="flex min-w-0 flex-col gap-2 wrap-anywhere" data-write-notices>
     <template x-for="notice in notices" :key="notice.key">
         <flux:callout data-caution variant="warning" class="mb-3 min-w-0" x-id="['cancel-note']" x-bind:data-outcome="notice.status">
-            <div role="status" tabindex="-1" class="scroll-mt-28 text-sm" x-text="notice.text"></div>
+            <div role="status" x-bind:data-notice-key="notice.key" tabindex="-1" class="scroll-mt-28 text-sm" x-text="notice.text"></div>
             <div class="mt-2 flex flex-wrap gap-2">
                 <template x-for="action in notice.actions" :key="action.id">
                     <flux:button type="button" variant="outline" class="h-auto! min-h-11 max-w-full whitespace-normal! py-2"

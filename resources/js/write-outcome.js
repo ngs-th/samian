@@ -30,6 +30,7 @@ export function initMoneyWrites(body, activeDialog) {
     function note(text) { info = text; paint(true); }
     function paint(focus = false) {
         const notices = [];
+        if (waiting) notices.push(notice('waiting', 'กำลังเตรียมส่ง…', ['hide']));
         shown = new Map();
         if (info) notices.push(notice('note', info, info.startsWith('ยังไม่ได้ส่ง') ? ['previous','close'] : ['close']));
         if (prompt) notices.push(notice('warning', warning(prompt.marker), ['recent','proceed','edit']));
@@ -74,10 +75,15 @@ export function initMoneyWrites(body, activeDialog) {
         document.querySelectorAll(buttons).forEach(el => el.setAttribute('aria-disabled', String(locked)));
         const lost = document.activeElement?.closest('[data-outcome-action]');
         emit('money-display', notices);
-        if (focus || lost) requestAnimationFrame(() => {
-            if (!focus && lost?.isConnected) return;
-            const dialog = activeDialog();
-            (dialog || document).querySelector('[data-write-notices] [role=status]')?.focus();
+        if (!focus && !lost) return;
+        const dialog = activeDialog();
+        requestAnimationFrame(() => {
+            if (dialog !== activeDialog() || (!focus && lost?.isConnected)) return;
+            const root = dialog || document.getElementById('main-content');
+            const target = typeof focus === 'string' ? `[data-notice-key="${CSS.escape(focus)}"]` : '[role=status]';
+            const status = root?.querySelector(`[data-write-notices] ${target}`);
+            status?.focus({preventScroll: true});
+            status?.scrollIntoView({block: 'nearest'});
         });
     }
     function remember(form) {
@@ -99,8 +105,8 @@ export function initMoneyWrites(body, activeDialog) {
             formOf(a.id)?.closest('dialog')?.close();
         }
     }
-    function refresh(initial = false) {
-        try { rows = db.rows(); } catch { paint(); return; }
+    function refresh(initial = false, focus = false) {
+        try { rows = db.rows(); } catch { paint(focus); return; }
         if (!blocked() && (info.startsWith('มีรายการที่ยังไม่รู้ผล') || info.startsWith('ยังไม่ได้ส่ง'))) info = '';
         clearTimeout(timer);
         let next = Infinity;
@@ -136,7 +142,7 @@ export function initMoneyWrites(body, activeDialog) {
         }
         if (next < Infinity) timer = setTimeout(refresh, Math.max(1, next));
         forms().forEach(remember);
-        paint();
+        paint(focus);
     }
     let queue = Promise.resolve();
     function enqueue(row) {
@@ -191,7 +197,7 @@ export function initMoneyWrites(body, activeDialog) {
             });
             s.unsaved = null;
         } catch { s.unsaved = {row, outcome}; }
-        refresh();
+        refresh(false, a && !a.hidden && row.key);
     }
     async function warn(row) {
         try { await db.locked(() => db.warn(row.key)); }
@@ -206,14 +212,14 @@ export function initMoneyWrites(body, activeDialog) {
         s.message = '';
         if (close) {
             s.cancelled = true;
-            paint();
+            paint(key);
             await warn(row);
         }
         let current;
         try { current = db.read(key); } catch { current = active.get(key)?.row; }
         if (!current || current.status !== 'pending' || s.seq !== seq) { if (s.seq === seq) s.busy = null; refresh(); return; }
         row = current;
-        paint();
+        paint(formOf(row.id)?.closest('dialog')?.open && key);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), delay);
         try {
@@ -252,7 +258,7 @@ export function initMoneyWrites(body, activeDialog) {
             });
         } catch { s.warned = true; }
         if (s.seq === seq) s.busy = null;
-        refresh();
+        refresh(false, formOf(row.id)?.closest('dialog')?.open && key);
     }
     async function recent(row, dismiss = false, automatic = false) {
         const generation = ++panelRun;
@@ -302,7 +308,7 @@ export function initMoneyWrites(body, activeDialog) {
         await warn(a.row);
         if (a.done) return;
         s.phase = 'unknown';
-        refresh();
+        refresh(false, !a.hidden && a.key);
         await investigate(a.row);
     }
     function canOpen() {
@@ -328,7 +334,7 @@ export function initMoneyWrites(body, activeDialog) {
         info = '';
         prompt = null;
         remember(form);
-        paint();
+        paint(true);
         let a;
         try {
             const wire = wireFor(form);
@@ -374,8 +380,7 @@ export function initMoneyWrites(body, activeDialog) {
             }
         } finally {
             waiting = null;
-            refresh();
-            if (info || prompt) paint(true);
+            refresh(false, info || prompt ? true : dialog.open && key);
         }
     }
     function register() {

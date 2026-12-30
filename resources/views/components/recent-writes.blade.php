@@ -1,6 +1,6 @@
-<flux:modal name="recent-writes" variant="flyout" class="w-full max-w-full! lg:max-w-lg! p-4! wrap-anywhere">
+<flux:modal name="recent-writes" variant="flyout" class="w-full max-w-full! lg:max-w-lg! p-4! wrap-anywhere [&_[data-flux-modal-close]_button]:min-h-11 [&_[data-flux-modal-close]_button]:min-w-11">
     <div x-data="{ panel: { message: '', entries: [], changes: [] } }" x-on:recent-writes.window="panel = $event.detail" class="flex flex-col gap-4">
-        <flux:heading size="lg" level="2" class="pe-12" tabindex="-1" autofocus>รายการล่าสุด · {{ $slot }}</flux:heading>
+        <flux:heading size="lg" level="2" class="pe-14" tabindex="-1" autofocus>รายการล่าสุด · {{ $slot }}</flux:heading>
         <div role="status" x-text="panel.message"></div>
         @foreach (['entries' => 'รายการเงิน', 'changes' => 'ประวัติจัดสรร'] as $list => $title)
             <section x-show="!panel.message" @if ($list === 'changes') data-changes tabindex="-1" @endif>
