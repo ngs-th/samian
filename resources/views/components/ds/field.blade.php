@@ -25,7 +25,7 @@
             @elseif ($control === 'switch')
                 <flux:switch :attributes="$attrs" :aria-label="$label" />
             @else
-                <flux:radio.group :attributes="$attrs" :aria-label="$label" class="flex-wrap h-auto! [&_ui-radio]:min-h-11 [&_ui-radio]:whitespace-normal!">{{ $slot }}</flux:radio.group>
+                <flux:radio.group :accent="false" :attributes="$attrs" :aria-label="$label" class="flex-wrap! min-w-0 h-auto! gap-2">{{ $slot }}</flux:radio.group>
             @endif
         </div>
         <span hidden data-selection wire:ignore></span>

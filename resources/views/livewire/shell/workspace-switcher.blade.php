@@ -7,7 +7,7 @@
     <flux:dropdown position="bottom" align="start" class="w-full min-w-0" data-testid="ws-desktop-dropdown">
         <flux:button
             variant="outline"
-            class="h-auto min-h-11 w-full min-w-0 justify-between border-border-control! bg-surface-raised px-3 py-1.5 font-normal"
+            class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 h-auto min-h-11 w-full min-w-0 justify-between border-border-control! bg-surface-raised px-3 py-1.5 font-normal"
             aria-label="บัญชีที่ใช้อยู่ {{ $currentBadge }} เปิดเมนูสลับบัญชี"
             data-testid="ws-desktop-trigger"
         >
@@ -70,7 +70,7 @@
                 <form method="POST" action="{{ route('tenant.switch', ['tenant' => $tenant->id]) }}" data-ws-switch-form data-target="{{ $dest['id'] }}">
                     @csrf
                     <input type="hidden" name="target" value="{{ $dest['id'] }}">
-                    <flux:button as="button" type="submit" variant="outline" icon="{{ $dest['icon'] }}" class="border-border-control! min-h-[44px] h-auto w-full! min-w-0 justify-start dark:bg-surface-overlay! dark:hover:bg-surface-wash! py-2 text-start [&>[data-flux-icon]]:mt-1 whitespace-normal!" data-testid="ws-switch-item" data-target-id="{{ $dest['id'] }}" aria-label="{{ $dest['switch_label'] }}">
+                    <flux:button as="button" type="submit" variant="outline" icon="{{ $dest['icon'] }}" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control! min-h-[44px] h-auto w-full! min-w-0 justify-start dark:bg-surface-overlay! dark:hover:bg-surface-wash! py-2 text-start [&>[data-flux-icon]]:mt-1 whitespace-normal!" data-testid="ws-switch-item" data-target-id="{{ $dest['id'] }}" aria-label="{{ $dest['switch_label'] }}">
                         <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-start whitespace-normal">
                             <span class="w-full break-words whitespace-normal" data-testid="ws-switch-label">{{ $dest['switch_label'] }}</span>
                             @if ($dest['note'])
@@ -92,7 +92,7 @@
         @endforeach
 
         @if ($addLabel)
-            <flux:button as="button" type="button" variant="outline" class="border-border-control! min-h-[44px] h-auto w-full! min-w-0 justify-start" x-on:click="$flux.modal('ws-mobile').close(); $flux.modal('ws-add').show()" data-testid="ws-add-open-mobile">
+            <flux:button as="button" type="button" variant="outline" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control! min-h-[44px] h-auto w-full! min-w-0 justify-start" x-on:click="$flux.modal('ws-mobile').close(); $flux.modal('ws-add').show()" data-testid="ws-add-open-mobile">
                 <flux:icon name="plus" variant="micro" class="me-2 shrink-0" aria-hidden="true" />
                 <span class="min-w-0 break-words whitespace-normal text-start" data-testid="ws-add-label">{{ $addLabel }}</span>
             </flux:button>

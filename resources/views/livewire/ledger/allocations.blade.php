@@ -2,7 +2,7 @@
     <div class="flex flex-col gap-3">
         @if (! $readOnly)
             <div class="flex justify-end">
-                <flux:button variant="primary" icon="plus" wire:click="openCreate" data-testid="create-bucket-btn">เพิ่มกระเป๋า</flux:button>
+                <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" variant="primary" icon="plus" wire:click="openCreate" data-testid="create-bucket-btn">เพิ่มกระเป๋า</flux:button>
             </div>
         @endif
         <flux:callout data-info icon="information-circle" variant="secondary">
@@ -149,7 +149,7 @@
 
         @if (! $readOnly && count($activeBuckets) >= 2)
             <div class="flex justify-end">
-                <flux:button variant="filled" icon="arrows-right-left" wire:click="openMove" data-testid="move-money-btn">ย้ายเงินระหว่างกระเป๋า</flux:button>
+                <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" variant="filled" icon="arrows-right-left" wire:click="openMove" data-testid="move-money-btn">ย้ายเงินระหว่างกระเป๋า</flux:button>
             </div>
         @endif
     @endif

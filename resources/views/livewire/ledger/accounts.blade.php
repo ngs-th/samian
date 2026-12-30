@@ -1,20 +1,20 @@
 <div>
     @if (! $readOnly && $accounts !== [])
         <div class="mb-4 flex justify-end">
-            <flux:button variant="primary" icon="plus" wire:click="openCreate">เพิ่มบัญชี</flux:button>
+            <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" variant="primary" icon="plus" wire:click="openCreate">เพิ่มบัญชี</flux:button>
         </div>
     @endif
 
     @if ($accounts === [])
         <x-ds.empty title="ยังไม่มีบัญชีเงินจริง" description="เพิ่มบัญชีธนาคาร เงินสด หรือบัตรเครดิตเพื่อเริ่มบันทึก" action="openCreate" button="เพิ่มบัญชีแรก" :read-only="$readOnly" />
     @else
-        <flux:card class="mb-5 dark:bg-surface-raised!">
+        <flux:card :highlight="false" class="shadow-none! rounded! min-w-0 wrap-anywhere mb-5 dark:bg-surface-raised!">
             <flux:text size="sm">ยอดเงินจริงรวม (ไม่รวมกระเป๋าจัดสรร)</flux:text>
             <x-ds.money :satang="$totalSatang" size="hero" data-testid="money-hero" class="mt-1" />
         </flux:card>
 
         {{-- Desktop table (md and up) --}}
-        <flux:card class="hidden md:block dark:bg-surface-raised!">
+        <flux:card :highlight="false" class="shadow-none! rounded! min-w-0 wrap-anywhere hidden md:block dark:bg-surface-raised!">
             <flux:table class="w-full" style="table-layout: auto">
                 <flux:table.columns>
                     <flux:table.column>บัญชี</flux:table.column>
@@ -39,7 +39,7 @@
                             </flux:table.cell>
                             <flux:table.cell align="end">
                                 @if ($readOnly)
-                                    <flux:button size="sm" variant="ghost" icon="list-bullet" :href="route('tenant.transactions', ['tenant' => $tenant->id, 'account_id' => $item->id])" data-testid="account-view-tx-{{ $item->id }}">ดูรายการ</flux:button>
+                                    <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" size="sm" variant="ghost" icon="list-bullet" :href="route('tenant.transactions', ['tenant' => $tenant->id, 'account_id' => $item->id])" data-testid="account-view-tx-{{ $item->id }}">ดูรายการ</flux:button>
                                 @elseif (! $item->isClosed())
                                     <flux:dropdown position="bottom" align="end">
                                         <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
@@ -60,7 +60,7 @@
         {{-- Mobile 2-line list (< md) --}}
         <div class="flex flex-col gap-3 md:hidden">
             @foreach ($accounts as $item)
-                <flux:card wire:key="account-mobile-{{ $item->id }}" class="flex items-start justify-between gap-3 dark:bg-surface-raised!">
+                <flux:card :highlight="false" wire:key="account-mobile-{{ $item->id }}" class="shadow-none! rounded! min-w-0 wrap-anywhere flex items-start justify-between gap-3 dark:bg-surface-raised!">
                     <div class="min-w-0 flex-1">
                         <div class="flex items-baseline gap-1">
                             <span class="truncate text-sm font-medium {{ $item->isClosed() ? 'text-text-secondary' : '' }}">{{ $item->name }}</span>
@@ -73,7 +73,7 @@
                     <div class="flex shrink-0 items-center gap-1">
                         <x-ds.money :satang="$item->balanceSatang" :mode="$item->isClosed() ? 'closed' : 'balance'" />
                         @if ($readOnly)
-                            <flux:button size="sm" variant="ghost" icon="list-bullet" :href="route('tenant.transactions', ['tenant' => $tenant->id, 'account_id' => $item->id])" data-testid="account-view-tx-mobile-{{ $item->id }}">ดูรายการ</flux:button>
+                            <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" size="sm" variant="ghost" icon="list-bullet" :href="route('tenant.transactions', ['tenant' => $tenant->id, 'account_id' => $item->id])" data-testid="account-view-tx-mobile-{{ $item->id }}">ดูรายการ</flux:button>
                         @elseif (! $item->isClosed())
                             <flux:dropdown position="bottom" align="end">
                                 <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" square aria-label="จัดการ {{ $item->name }}" />
@@ -93,10 +93,10 @@
     <x-ds.confirm name="account-create" :tenant="$tenant" method="submitCreate" title="เพิ่มบัญชีเงินจริง">
         <x-ds.field wire:model.live.debounce.300ms="name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น กสิกร ออมทรัพย์" />
 
-        <x-ds.field control="radio" wire:model.live="type" variant="segmented" label="ชนิด" data-wrap-group>
-            <flux:radio value="cash" label="เงินสด" />
-            <flux:radio value="bank" label="ธนาคาร" />
-            <flux:radio value="credit_card" label="บัตรเครดิต" />
+        <x-ds.field control="radio" wire:model.live="type" variant="pills" label="ชนิด">
+            <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8" value="cash" label="เงินสด" />
+            <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8" value="bank" label="ธนาคาร" />
+            <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8" value="credit_card" label="บัตรเครดิต" />
         </x-ds.field>
 
         <x-ds.field wire:model.live.debounce.300ms="opening_balance" :label="$type === 'credit_card' ? 'ยอดหนี้ตั้งต้น (฿)' : 'ยอดตั้งต้น (฿)'" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" />

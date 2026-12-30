@@ -5,15 +5,15 @@
                 <flux:text size="sm" class="text-text-secondary">ลูกค้า ผู้ขาย และคู่ค้าทั้งหมดของบัญชี {{ $tenant->badgeLabel() }}</flux:text>
             </div>
             @if ($writable)
-                <flux:button variant="primary" icon="plus" wire:click="openCreate" class="shrink-0 self-start" data-testid="counterparty-create-btn">เพิ่ม</flux:button>
+                <flux:button variant="primary" icon="plus" wire:click="openCreate" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 shrink-0 self-start" data-testid="counterparty-create-btn">เพิ่ม</flux:button>
             @endif
         </div>
 
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <x-ds.field control="radio" wire:model.live="tab" variant="pills" label="ตัวกรองคู่ค้า" data-testid="counterparty-tabs" data-wrap-group>
-                <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="all" label="ทั้งหมด" data-testid="counterparty-tab-all" />
-                <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="debtor" label="ลูกหนี้" data-testid="counterparty-tab-debtor" />
-                <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="creditor" label="เจ้าหนี้" data-testid="counterparty-tab-creditor" />
+            <x-ds.field control="radio" wire:model.live="tab" variant="pills" label="ตัวกรองคู่ค้า" data-testid="counterparty-tabs">
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 min-h-11 max-w-full whitespace-normal! data-checked:underline" value="all" label="ทั้งหมด" data-testid="counterparty-tab-all" />
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 min-h-11 max-w-full whitespace-normal! data-checked:underline" value="debtor" label="ลูกหนี้" data-testid="counterparty-tab-debtor" />
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 min-h-11 max-w-full whitespace-normal! data-checked:underline" value="creditor" label="เจ้าหนี้" data-testid="counterparty-tab-creditor" />
             </x-ds.field>
             <div class="w-full sm:max-w-xs">
                 <x-ds.field filter type="search" wire:model.live.debounce.300ms="q" icon="magnifying-glass" placeholder="ค้นหาชื่อ เลขภาษี อีเมล เบอร์" label="ค้นหาคู่ค้า" data-testid="counterparty-search" />
@@ -36,7 +36,7 @@
         <x-ds.empty title="ไม่พบคู่ค้าตามเงื่อนไขนี้" data-testid="counterparties-filter-empty" button-id="counterparty-filter-empty-clear" state="filtered" />
     @else
         {{-- Desktop table (lg and up) --}}
-        <flux:card class="hidden lg:block dark:bg-surface-raised!">
+        <flux:card :highlight="false" class="shadow-none! rounded! min-w-0 wrap-anywhere hidden lg:block dark:bg-surface-raised!">
             <flux:table class="w-full whitespace-normal! wrap-anywhere">
                 <flux:table.columns>
                     <flux:table.column>ชื่อ</flux:table.column>
@@ -100,10 +100,10 @@
     @endif
 
     {{-- Detail flyout (W-10): info, net position, timeline, deferred IV button --}}
-    <flux:modal name="counterparty-detail" variant="flyout" position="right" class="w-full max-w-full! lg:max-w-md! p-4! wrap-anywhere dark:bg-surface-raised! dark:border-s-border-subtle!" data-testid="cp-detail">
+    <flux:modal name="counterparty-detail" variant="flyout" position="right" class="min-w-0! p-4! lg:p-6! shadow-none! wrap-anywhere [&_[data-flux-modal-close]_button]:size-11! w-full! max-w-full! lg:max-w-md!" data-testid="cp-detail">
         @if ($detail)
             <div class="flex flex-col gap-4" data-testid="cp-detail-body">
-                <div class="pe-12">
+                <div class="pe-14">
                     <flux:subheading size="sm">รายละเอียดคู่ค้า</flux:subheading>
                     <flux:heading tabindex="-1" autofocus size="lg" level="3" class="mt-1 wrap-anywhere">{{ $detail->name }}</flux:heading>
                     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
@@ -182,13 +182,13 @@
 
                 <div class="mt-2 flex flex-wrap justify-end gap-2">
                     @if ($writable && ! $detail->isArchived())
-                        <flux:button variant="outline" class="border-border-control!" icon="pencil" wire:click="openEdit({{ $detail->id }})" data-testid="cp-detail-edit-btn">แก้ไข</flux:button>
-                        <flux:button variant="outline" class="border-border-control!" icon="archive-box" wire:click="openArchive({{ $detail->id }})" data-testid="cp-detail-archive-btn">เก็บถาวร</flux:button>
+                        <flux:button variant="outline" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control!" icon="pencil" wire:click="openEdit({{ $detail->id }})" data-testid="cp-detail-edit-btn">แก้ไข</flux:button>
+                        <flux:button variant="outline" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control!" icon="archive-box" wire:click="openArchive({{ $detail->id }})" data-testid="cp-detail-archive-btn">เก็บถาวร</flux:button>
                     @elseif ($writable && $detail->isArchived())
-                        <flux:button variant="primary" icon="arrow-uturn-left" wire:click="restore({{ $detail->id }})" data-testid="cp-detail-restore-btn">กู้คืน</flux:button>
+                        <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" variant="primary" icon="arrow-uturn-left" wire:click="restore({{ $detail->id }})" data-testid="cp-detail-restore-btn">กู้คืน</flux:button>
                     @endif
                     <flux:modal.close>
-                        <flux:button variant="ghost" type="button" wire:click="closeDetail" data-testid="cp-detail-close-btn">ปิด</flux:button>
+                        <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" variant="ghost" type="button" wire:click="closeDetail" data-testid="cp-detail-close-btn">ปิด</flux:button>
                     </flux:modal.close>
                 </div>
             </div>
@@ -196,7 +196,7 @@
             <div class="flex flex-col gap-3">
                 <flux:text>ไม่พบคู่ค้านี้ในบัญชีของคุณ</flux:text>
                 <flux:modal.close>
-                    <flux:button variant="ghost" type="button" wire:click="closeDetail">ปิด</flux:button>
+                    <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" variant="ghost" type="button" wire:click="closeDetail">ปิด</flux:button>
                 </flux:modal.close>
             </div>
         @endif

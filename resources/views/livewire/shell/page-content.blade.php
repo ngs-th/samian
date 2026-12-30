@@ -14,7 +14,7 @@
     @elseif ($pageKey === 'transactions')
         <livewire:ledger.transactions :open="$open" />
     @else
-        <flux:card class="dark:bg-surface-raised!">
+        <flux:card :highlight="false" class="shadow-none! rounded! min-w-0 wrap-anywhere dark:bg-surface-raised!">
             <div class="flex flex-col gap-3">
                 <flux:heading size="lg" level="2">{{ $meta['title'] }}</flux:heading>
                 <flux:text>{{ $meta['description'] }}</flux:text>

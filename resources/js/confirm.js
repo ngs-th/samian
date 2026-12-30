@@ -1,5 +1,6 @@
 // Keep the model and its controls mounted while the submitted values are locked.
 export function lockConfirm(form, locked) {
+    if (locked) form.querySelector('[data-error-summary]').textContent = '';
     const body = form.querySelector('[data-confirm-body]');
     body.setAttribute('aria-busy', String(locked));
     form.querySelector('[data-money-fields]').inert = locked;

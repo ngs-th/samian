@@ -1,5 +1,5 @@
 <div>
-    <flux:modal name="ws-add" :closable="false" class="w-full max-w-md" data-testid="ws-add-modal">
+    <flux:modal name="ws-add" :closable="false" class="min-w-0! p-4! lg:p-6! shadow-none! wrap-anywhere [&_[data-flux-modal-close]_button]:size-11! w-full max-w-[min(32rem,calc(100vw-32px))]! rounded!" data-testid="ws-add-modal">
         @if ($type)
             <form wire:submit="create" class="flex flex-col gap-4" data-testid="ws-add-form" data-ws-add-form>
                 <flux:heading size="lg" level="2" id="ws-add-title" autofocus tabindex="-1" data-testid="ws-add-title">{{ $typeTitle }}</flux:heading>
@@ -18,11 +18,11 @@
 
                 <div class="flex flex-wrap justify-end gap-2">
                     <flux:modal.close>
-                        <flux:button type="button" variant="ghost" data-testid="ws-add-cancel">ยกเลิก</flux:button>
+                        <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" type="button" variant="ghost" data-testid="ws-add-cancel">ยกเลิก</flux:button>
                     </flux:modal.close>
                     {{-- No wire:loading.attr here: Livewire already disables the form's submit button while the request runs
                          and enables it again when the request ends. A second attribute restored its captured state after the end. --}}
-                    <flux:button type="submit" variant="primary" wire:target="create" data-testid="ws-add-submit">
+                    <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" type="submit" variant="primary" wire:target="create" data-testid="ws-add-submit">
                         <span wire:loading.remove wire:target="create">สร้างบัญชี</span>
                         <span wire:loading wire:target="create">กำลังสร้าง…</span>
                     </flux:button>

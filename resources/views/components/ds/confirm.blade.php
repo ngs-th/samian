@@ -1,6 +1,6 @@
 @props(['name', 'title', 'tenant', 'method', 'requestId' => null, 'button' => 'ยืนยันบันทึก', 'cancel' => 'ยกเลิก', 'danger' => false, 'blocked' => false, 'buttonId' => null, 'echoId' => null, 'variant' => null, 'errorKey' => null, 'errorId' => null])
 <flux:modal :name="$name" :variant="$variant" :closable="false" :dismissible="false" :attributes="$attributes"
-    class="w-full max-w-lg! rounded! border-t-4 border-t-caution! bg-surface-overlay! p-4! shadow-none! wrap-anywhere">
+    class="min-w-0! p-4! lg:p-6! shadow-none! wrap-anywhere [&_[data-flux-modal-close]_button]:size-11! w-full rounded! border-t-4 border-t-caution! bg-surface-overlay! {{ $variant === 'flyout' ? 'w-full! max-w-full! lg:max-w-lg!' : 'max-w-[min(32rem,calc(100vw-32px))]!' }}">
     @php $unavailable = $blocked || $tenant->readOnly() || $requestId === ''; @endphp
     <form data-confirm="{{ $method }}" data-ws-draft x-on:submit.prevent
         @if ($requestId !== null) data-money="{{ $method }}" data-request="{{ $requestId }}" @endif
@@ -28,11 +28,11 @@
             @endif
             <div data-money-fields class="flex min-w-0 flex-col gap-4">{{ $slot }}</div>
             <div class="flex flex-wrap justify-end gap-2">
-                <flux:button type="button" variant="ghost" data-cancel aria-disabled="false" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! py-2">{{ $cancel }}</flux:button>
+                <flux:button type="button" variant="ghost" data-cancel aria-disabled="false" class="h-auto! min-h-11 min-w-11 max-w-full grow lg:grow-0 whitespace-normal! py-2">{{ $cancel }}</flux:button>
                 <flux:button type="submit" :loading="false" :variant="$danger ? 'danger' : 'primary'" :data-testid="$buttonId"
                     :data-unavailable="$unavailable ? '1' : '0'"
                     :aria-disabled="$unavailable ? 'true' : 'false'"
-                    :class="'h-auto! min-h-11 max-w-full whitespace-normal! py-2 '.($danger ? 'border border-border-control! bg-danger! text-on-danger!' : '')">{{ $button }}</flux:button>
+                    :class="'h-auto! min-h-11 grow lg:grow-0 max-w-full whitespace-normal! py-2 '.($danger ? 'border border-border-control! bg-danger! text-on-danger!' : '')">{{ $button }}</flux:button>
             </div>
         </div>
     </form>

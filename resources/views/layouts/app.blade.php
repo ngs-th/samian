@@ -34,10 +34,10 @@
 
     <div class="fixed inset-x-0 top-0 z-50 h-[3px]" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></div>
 
-    <flux:sidebar sticky collapsible="mobile" breakpoint="768px" class="pt-[3px] border-e border-border-subtle bg-surface-raised">
+    <flux:sidebar sticky collapsible="mobile" breakpoint="768px" class="max-w-[85vw] pt-[3px] border-e border-border-subtle bg-surface-raised">
         <flux:sidebar.header class="pt-1">
             <flux:sidebar.brand href="{{ route('tenant.'.($currentPage ?? 'overview'), ['tenant' => $tenant->id]) }}" name="เสมียน" class="font-semibold" />
-            <flux:sidebar.collapse class="md:hidden" />
+            <flux:sidebar.collapse tooltip="ปิดเมนู" class="size-11! md:hidden [&_button]:size-11!" />
         </flux:sidebar.header>
 
         <div class="min-w-0 px-3 pb-3">
@@ -50,6 +50,7 @@
                     @foreach ($group['items'] as $itemKey)
                         @php $item = \App\Livewire\Shell\Navigation::page($itemKey); @endphp
                         <flux:sidebar.item
+                            :accent="false" class="h-auto! min-h-11 whitespace-normal! wrap-anywhere lg:min-h-8"
                             :icon="$item['icon']"
                             :href="route('tenant.'.$itemKey, ['tenant' => $tenant->id])"
                             :current="($currentPage ?? 'overview') === $itemKey"
@@ -78,19 +79,19 @@
         </flux:sidebar.nav>
     </flux:sidebar>
 
-    <flux:header class="sticky top-[3px] min-w-0 gap-1 overflow-hidden border-b border-border-subtle bg-surface-raised md:hidden">
-        <flux:sidebar.toggle icon="bars-3" class="shrink-0" />
-        <flux:brand href="{{ route('tenant.'.($currentPage ?? 'overview'), ['tenant' => $tenant->id]) }}" name="เสมียน" class="me-0 min-w-0 shrink overflow-hidden font-semibold" />
+    <flux:header sticky class="min-w-0 gap-2 px-2! @container border-b border-border-subtle bg-surface-raised md:hidden">
+        <flux:sidebar.toggle icon="bars-3" aria-label="เปิดเมนู" class="size-11! shrink-0" />
+        <flux:brand href="{{ route('tenant.'.($currentPage ?? 'overview'), ['tenant' => $tenant->id]) }}" name="เสมียน" class="me-0 shrink-0 hidden! @wordmark:flex! font-semibold" />
         <flux:spacer class="min-w-0" />
         <flux:button
             variant="outline"
-            class="h-auto min-h-11 w-auto min-w-0 shrink-0 border-border-control! bg-surface-raised text-sm"
+            class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 h-auto! min-h-11 px-2! w-auto min-w-0 shrink border-border-control! bg-surface-raised text-sm"
             aria-label="บัญชีที่ใช้อยู่ {{ $tenant->badgeLabel() }} เปิดเมนูสลับบัญชี"
             x-data
             x-on:click="$flux.modal('ws-mobile').show()"
             data-testid="ws-mobile-trigger"
         >
-            <span class="flex min-w-0 items-center gap-1" data-testid="ws-mobile-inner">
+            <span class="flex w-full min-w-0 items-center gap-1" data-testid="ws-mobile-inner">
                 <span class="inline-block size-2 shrink-0 rounded-full" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></span>
                 <span class="shrink-0 font-medium whitespace-nowrap" data-testid="ws-mobile-type">{{ $tenant->typeLabel() }} ·</span>
                 <span class="min-w-0 truncate" data-testid="ws-mobile-name">{{ $tenant->name }}</span>
@@ -99,7 +100,7 @@
         </flux:button>
     </flux:header>
 
-    <flux:modal name="ws-mobile" variant="flyout" position="bottom" :closable="false" class="w-full max-w-none! p-5 dark:bg-surface-raised! dark:border-t-border-subtle!" data-testid="ws-mobile-sheet">
+    <flux:modal name="ws-mobile" variant="flyout" position="bottom" :closable="false" class="min-w-0! p-4! lg:p-6! shadow-none! wrap-anywhere [&_[data-flux-modal-close]_button]:size-11! max-h-[85dvh]! max-w-full! w-full" data-testid="ws-mobile-sheet">
         <div class="flex flex-col gap-4 pb-2">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -122,20 +123,20 @@
     />
 
     <x-recent-writes>{{ $tenant->badgeLabel() }}</x-recent-writes>
-    <flux:modal name="ws-unsaved" :closable="false" class="w-full max-w-md" data-testid="ws-unsaved-modal">
+    <flux:modal name="ws-unsaved" :closable="false" class="min-w-0! p-4! lg:p-6! shadow-none! wrap-anywhere [&_[data-flux-modal-close]_button]:size-11! w-full max-w-[min(32rem,calc(100vw-32px))]! rounded!" data-testid="ws-unsaved-modal">
         <div class="flex flex-col gap-4">
             <flux:heading size="lg" level="2" id="ws-unsaved-title" autofocus tabindex="-1" data-testid="ws-unsaved-title">มีข้อมูลที่ยังไม่บันทึก</flux:heading>
             <flux:text data-testid="ws-unsaved-body">ข้อมูลที่กรอกใน {{ $tenant->badgeLabel() }} จะหายไปเมื่อสลับไป <span data-testid="ws-unsaved-target"></span></flux:text>
             <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
-                    <flux:button type="button" variant="primary" data-testid="ws-unsaved-stay">อยู่ต่อ</flux:button>
+                    <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" type="button" variant="primary" data-testid="ws-unsaved-stay">อยู่ต่อ</flux:button>
                 </flux:modal.close>
-                <flux:button type="button" variant="danger" class="bg-danger! text-on-danger! hover:bg-danger/90! dark:border! dark:border-border-control!" data-testid="ws-unsaved-discard" x-on:click="window.samianDiscardAndSwitch && window.samianDiscardAndSwitch()">ทิ้งแล้วสลับ</flux:button>
+                <flux:button type="button" variant="danger" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 bg-danger! text-on-danger! hover:bg-danger/90! dark:border! dark:border-border-control!" data-testid="ws-unsaved-discard" x-on:click="window.samianDiscardAndSwitch && window.samianDiscardAndSwitch()">ทิ้งแล้วสลับ</flux:button>
             </div>
         </div>
     </flux:modal>
 
-    <flux:modal name="ws-stale" :closable="false" class="w-full max-w-lg border-t-4 border-t-negative!" data-testid="ws-stale-modal">
+    <flux:modal name="ws-stale" :closable="false" class="min-w-0! p-4! lg:p-6! shadow-none! wrap-anywhere [&_[data-flux-modal-close]_button]:size-11! w-full max-w-[min(32rem,calc(100vw-32px))]! rounded! border-t-4 border-t-negative!" data-testid="ws-stale-modal">
         <div class="flex flex-col gap-4">
             <flux:heading size="lg" level="2" id="ws-stale-title" autofocus tabindex="-1" data-testid="ws-stale-title">แท็บนี้ใช้บันทึกต่อไม่ได้</flux:heading>
             <flux:text data-testid="ws-stale-body">
@@ -143,9 +144,9 @@
             </flux:text>
             <div class="flex flex-wrap justify-end gap-2">
                 <flux:modal.close>
-                    <flux:button type="button" variant="ghost" data-testid="ws-stale-close">ปิดเพื่อคัดลอกข้อมูล</flux:button>
+                    <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" type="button" variant="ghost" data-testid="ws-stale-close">ปิดเพื่อคัดลอกข้อมูล</flux:button>
                 </flux:modal.close>
-                <flux:button variant="primary" :href="route('home')" data-testid="ws-stale-goto-active">ไปบัญชีที่ใช้อยู่</flux:button>
+                <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" variant="primary" :href="route('home')" data-testid="ws-stale-goto-active">ไปบัญชีที่ใช้อยู่</flux:button>
             </div>
         </div>
     </flux:modal>
@@ -155,7 +156,7 @@
             <div data-testid="workspace-switch-error">
                 <flux:callout variant="danger" data-danger icon="exclamation-triangle" class="mb-6" heading="{{ $workspaceSwitchError }}">
                     <div class="mt-2">
-                        <flux:button size="sm" variant="outline" class="border-border-control!" icon="arrow-path" x-data x-on:click="$dispatch('workspace-retry')" data-testid="workspace-switch-retry">ลองอีกครั้ง</flux:button>
+                        <flux:button size="sm" variant="outline" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control!" icon="arrow-path" x-data x-on:click="$dispatch('workspace-retry')" data-testid="workspace-switch-retry">ลองอีกครั้ง</flux:button>
                     </div>
                 </flux:callout>
             </div>
@@ -165,14 +166,14 @@
             <flux:callout data-info variant="warning" icon="exclamation-triangle" heading="บัญชีนี้ถูกพักการใช้งานชั่วคราว" class="mb-6" data-testid="suspended-banner">
                 <flux:text>บัญชี {{ $tenant->badgeLabel() }} อยู่ระหว่างพักการใช้งาน แก้ไขรายการไม่ได้ แต่ส่งออกข้อมูลได้ตามปกติ</flux:text>
                 <div class="mt-2">
-                    <flux:button size="sm" variant="outline" class="border-border-control!" icon="arrow-down-tray" :href="route('tenant.settings', ['tenant' => $tenant->id])" data-testid="banner-export-link">ส่งออกข้อมูล</flux:button>
+                    <flux:button size="sm" variant="outline" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control!" icon="arrow-down-tray" :href="route('tenant.settings', ['tenant' => $tenant->id])" data-testid="banner-export-link">ส่งออกข้อมูล</flux:button>
                 </div>
             </flux:callout>
         @elseif ($tenant->readOnly())
             <flux:callout data-info variant="warning" icon="exclamation-triangle" heading="โหมดอ่านอย่างเดียว" class="mb-6" data-testid="readonly-banner">
                 <flux:text>บัญชีนี้อยู่ในโหมดอ่านอย่างเดียวชั่วคราว ส่งออกข้อมูลได้ตามปกติ</flux:text>
                 <div class="mt-2">
-                    <flux:button size="sm" variant="outline" class="border-border-control!" icon="arrow-down-tray" :href="route('tenant.settings', ['tenant' => $tenant->id])" data-testid="banner-export-link">ส่งออกข้อมูล</flux:button>
+                    <flux:button size="sm" variant="outline" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control!" icon="arrow-down-tray" :href="route('tenant.settings', ['tenant' => $tenant->id])" data-testid="banner-export-link">ส่งออกข้อมูล</flux:button>
                 </div>
             </flux:callout>
         @endif
@@ -181,9 +182,9 @@
         {{ $slot }}
     </flux:main>
 
-    @php $bottomTabClass = 'flex-col justify-center gap-0.5 h-14! min-w-0 px-1! py-1.5 text-xs [&>[data-content]]:ms-0! [&>[data-content]]:flex-none! [&>[data-content]]:text-xs! [&>[data-content]]:leading-normal! [&>[data-content]]:whitespace-normal! [&>[data-content]]:break-words'; @endphp
+    @php $bottomTabClass = 'flex-col justify-center gap-1 h-auto! min-h-14 text-center data-current:after:hidden data-current:[&>[data-content]]:underline data-current:[&>[data-content]]:font-bold min-w-0 px-1! py-1.5 text-xs [&>[data-content]]:ms-0! [&>[data-content]]:flex-none! [&>[data-content]]:text-xs! [&>[data-content]]:leading-normal! [&>[data-content]]:whitespace-normal! [&>[data-content]]:max-w-full! [&>[data-content]]:wrap-anywhere! [&>[data-content]]:leading-tight!'; @endphp
     {{-- z-10 must stay below Flux sidebar drawer and backdrop (z-20) so the mobile drawer is not covered --}}
-    <flux:navbar class="fixed inset-x-0 bottom-0 z-10 grid {{ $tenant->readOnly() ? 'grid-cols-3' : 'grid-cols-4' }} items-stretch gap-0 border-t border-border-subtle bg-surface-raised py-0! md:hidden" aria-label="เมนูด้านล่าง">
+    <flux:navbar class="fixed inset-x-0 bottom-0 z-10 grid! {{ $tenant->readOnly() ? 'grid-cols-3' : 'grid-cols-4' }} items-stretch gap-0! border-t border-border-subtle bg-surface-raised! py-0! pb-[env(safe-area-inset-bottom)]! md:hidden!" aria-label="เมนูด้านล่าง">
         <flux:navbar.item icon="home" :href="route('tenant.overview', ['tenant' => $tenant->id])" :current="($currentPage ?? 'overview') === 'overview'" :aria-current="($currentPage ?? 'overview') === 'overview' ? 'page' : null" :class="$bottomTabClass">
             ภาพรวม
         </flux:navbar.item>

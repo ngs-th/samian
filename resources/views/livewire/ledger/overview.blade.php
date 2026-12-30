@@ -6,7 +6,7 @@
         <flux:text size="sm" class="mt-2 text-text-secondary">ไม่รวมกระเป๋าจัดสรร</flux:text>
     </div>
 
-    <flux:card class="dark:bg-surface-raised!">
+    <flux:card :highlight="false" class="shadow-none! rounded! min-w-0 wrap-anywhere dark:bg-surface-raised!">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
             <flux:heading size="lg" level="2">บัญชีเงินจริง</flux:heading>
             <flux:link href="{{ route('tenant.accounts', ['tenant' => $tenant->id]) }}">ดูบัญชีทั้งหมด</flux:link>

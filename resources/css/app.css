@@ -2,6 +2,8 @@
 @import '../../vendor/livewire/flux/dist/flux.css';
 @import './tokens.css';
 
+@theme { --container-wordmark: 21rem; }
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* The design check's rules and fixtures are not screens: keep their classes out of the build. */

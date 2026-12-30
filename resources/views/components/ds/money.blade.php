@@ -17,7 +17,7 @@
         $reversed, $satang === null, in_array($mode, ['closed', 'archived', 'vat', 'wht'], true) => 'text-text-secondary',
         $mode === 'overdue', $mode === 'expense' && $satang !== 0 => 'text-negative rounded bg-surface-raised px-1',
         $mode === 'income' && $satang !== 0 => 'text-positive rounded bg-surface-raised px-1',
-        default => 'text-text-primary',
+        default => $size === 'hero' ? 'text-text-bright' : 'text-text-primary',
     };
     $sign = match (true) {
         ! $satang, in_array($mode, ['transfer', 'overdue'], true) => '',
@@ -31,7 +31,7 @@
         null => 'ไม่ระบุ', 0 => 'ศูนย์บาท', default => Satang::words(abs($satang)),
     };
     $type = match ($size) {
-        'hero' => 'money-hero text-money-hero font-medium tracking-tight lg:text-money-hero-wide',
+        'hero' => 'money-hero text-money-hero leading-tight! font-medium tracking-tight lg:text-money-hero-wide',
         'stat' => 'money text-lg font-medium', default => 'money',
     };
     $digits = $satang === null ? '—' : $sign.'฿ '.Satang::toDisplay(abs($satang));

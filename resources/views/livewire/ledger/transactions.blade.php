@@ -34,7 +34,7 @@
 
     {{-- Loading skeleton while filters/page fetch --}}
     <div wire:loading.delay.short data-testid="transactions-skeleton" class="flex flex-col gap-3">
-        <flux:card class="dark:bg-surface-raised!">
+        <flux:card :highlight="false" class="shadow-none! rounded! min-w-0 wrap-anywhere dark:bg-surface-raised!">
             <span role="status" class="text-sm text-text-secondary">กำลังโหลดรายการ…</span>
             <flux:skeleton.group animate="pulse" class="flex flex-col gap-3">
                 <flux:skeleton.line class="w-1/3" />
@@ -53,7 +53,7 @@
             <x-ds.empty title="ยังไม่มีรายการ" description="บันทึกรายรับหรือรายจ่ายเพื่อเริ่มติดตามยอดเงิน" data-testid="transactions-empty" action="openRecord('income')" button="บันทึกรายการแรก" :read-only="! $writable" />
         @else
             {{-- Desktop table (md and up) --}}
-            <flux:card class="hidden lg:block dark:bg-surface-raised!">
+            <flux:card :highlight="false" class="shadow-none! rounded! min-w-0 wrap-anywhere hidden lg:block dark:bg-surface-raised!">
                 <flux:table class="w-full" style="table-layout: fixed">
                     <flux:table.columns>
                         <flux:table.column class="w-[7.5rem]">วันที่</flux:table.column>
@@ -133,8 +133,8 @@
                 <div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
                     <span class="text-text-secondary">หน้า {{ $result['page'] }} จาก {{ $result['lastPage'] }}</span>
                     <div class="flex gap-2">
-                        <flux:button size="sm" variant="ghost" icon="chevron-left" :disabled="$result['page'] <= 1" wire:click="goToPage({{ $result['page'] - 1 }})">ก่อนหน้า</flux:button>
-                        <flux:button size="sm" variant="ghost" icon-trailing="chevron-right" :disabled="$result['page'] >= $result['lastPage']" wire:click="goToPage({{ $result['page'] + 1 }})">ถัดไป</flux:button>
+                        <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" size="sm" variant="ghost" icon="chevron-left" :disabled="$result['page'] <= 1" wire:click="goToPage({{ $result['page'] - 1 }})">ก่อนหน้า</flux:button>
+                        <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" size="sm" variant="ghost" icon-trailing="chevron-right" :disabled="$result['page'] >= $result['lastPage']" wire:click="goToPage({{ $result['page'] + 1 }})">ถัดไป</flux:button>
                     </div>
                 </div>
             @endif
@@ -142,21 +142,21 @@
     </div>
 
     {{-- Detail flyout (W-04): full record + origin + กลับรายการ only --}}
-    <flux:modal name="tx-detail" variant="flyout" position="right" class="w-full max-w-md dark:bg-surface-raised! dark:border-s-border-subtle!" data-testid="tx-detail">
+    <flux:modal name="tx-detail" variant="flyout" position="right" class="min-w-0! p-4! lg:p-6! shadow-none! wrap-anywhere [&_[data-flux-modal-close]_button]:size-11! w-full! max-w-full! lg:max-w-md!" data-testid="tx-detail">
         <x-write-outcome />
         @if ($detail)
             @php $d = $detail['transaction']; $sib = $detail['sibling']; @endphp
             <div class="flex flex-col gap-4" data-testid="tx-detail-body">
-                <div class="pe-8">
+                <div class="pe-14">
                     <flux:subheading size="sm">รายละเอียดรายการ #{{ $d->id }}</flux:subheading>
-                    <flux:heading size="lg" level="3" class="mt-1">{{ $d->description !== '' ? $d->description : $d->kindLabel() }}</flux:heading>
+                    <flux:heading size="lg" level="3" tabindex="-1" autofocus class="mt-1 wrap-anywhere">{{ $d->description !== '' ? $d->description : $d->kindLabel() }}</flux:heading>
                 </div>
 
                 <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm">
                     บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
                 </div>
 
-                <dl class="grid grid-cols-1 lg:grid-cols-[7rem_minmax(0,1fr)] wrap-anywhere gap-x-3 gap-y-2 text-sm">
+                <dl class="grid grid-cols-1 lg:grid-cols-[7rem_minmax(0,1fr)] [&_dd]:min-w-0 wrap-anywhere gap-x-3 gap-y-2 text-sm">
                     <dt class="text-text-secondary">ชนิด</dt><dd>{{ $d->kindLabel() }}@if ($d->isReversed()) · <x-ds.status>กลับรายการแล้ว</x-ds.status>@endif</dd>
                     <dt class="text-text-secondary">บัญชี</dt><dd>{{ $d->transferRoute() ?? $d->accountName }}</dd>
                     @if ($d->counterpartyName)
@@ -188,15 +188,15 @@
 
                 <div class="mt-2 flex flex-wrap justify-end gap-2">
                     @if ($writable && ! $d->isReversed() && $d->kind !== 'reversal')
-                        <flux:button variant="outline" class="border-border-control!" icon="arrow-uturn-left" wire:click="openReverse({{ $d->id }})" data-testid="detail-reverse-btn">กลับรายการ</flux:button>
+                        <flux:button variant="outline" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control!" icon="arrow-uturn-left" wire:click="openReverse({{ $d->id }})" data-testid="detail-reverse-btn">กลับรายการ</flux:button>
                     @endif
                     @if ($writable && $d->isReversed() && $d->source === 'pending_settlement')
-                        <flux:button variant="primary" :href="route('tenant.pending', ['tenant' => $tenant->id, 'direction' => $d->kind === 'income' ? 'receivable' : 'payable'])">ไปที่รายการค้าง</flux:button>
+                        <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" variant="primary" :href="route('tenant.pending', ['tenant' => $tenant->id, 'direction' => $d->kind === 'income' ? 'receivable' : 'payable'])">ไปที่รายการค้าง</flux:button>
                     @elseif ($writable && $d->isReversed())
-                        <flux:button variant="primary" icon="plus" wire:click="recordAgain({{ $d->id }})" data-testid="detail-record-again-btn">บันทึกใหม่จากรายการนี้</flux:button>
+                        <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" variant="primary" icon="plus" wire:click="recordAgain({{ $d->id }})" data-testid="detail-record-again-btn">บันทึกใหม่จากรายการนี้</flux:button>
                     @endif
                     <flux:modal.close>
-                        <flux:button variant="ghost" type="button">ปิด</flux:button>
+                        <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" variant="ghost" type="button">ปิด</flux:button>
                     </flux:modal.close>
                 </div>
             </div>
@@ -204,7 +204,7 @@
             <div class="flex flex-col gap-3">
                 <flux:text>ไม่พบรายการนี้ในบัญชีของคุณ</flux:text>
                 <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ปิด</flux:button>
+                    <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" variant="ghost" type="button">ปิด</flux:button>
                 </flux:modal.close>
             </div>
         @endif
@@ -239,10 +239,10 @@
 
     {{-- W-05 record form --}}
     <x-ds.confirm name="record-entry" :tenant="$tenant" method="submitRecord" title="บันทึกรายการ" :request-id="$recordRequest" button="บันทึก" button-id="record-submit" error-key="record" echo-id="record-echo-tenant" error-id="record-error-callout">
-        <x-ds.field control="radio" wire:model.live="entry_type" variant="segmented" label="ชนิดรายการ" data-testid="entry-type" data-wrap-group>
-            <flux:radio value="income" label="รับ" />
-            <flux:radio value="expense" label="จ่าย" />
-            <flux:radio value="transfer" label="โอน" />
+        <x-ds.field control="radio" wire:model.live="entry_type" variant="pills" label="ชนิดรายการ" data-testid="entry-type">
+            <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8" value="income" label="รับ" />
+            <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8" value="expense" label="จ่าย" />
+            <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8" value="transfer" label="โอน" />
         </x-ds.field>
 
         <x-ds.field wire:model.live.debounce.300ms="amount" :label="$entry_type === 'transfer' ? 'ยอดโอน (฿)' : 'ยอดเงินที่เข้าออกจริง (฿)'" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" data-testid="record-amount" />
