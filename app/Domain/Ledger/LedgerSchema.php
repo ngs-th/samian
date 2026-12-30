@@ -294,6 +294,28 @@ final class LedgerSchema
         $pdo->exec('CREATE INDEX IF NOT EXISTS pending_items_tenant_open ON pending_items (tenant_id, status, due_date)');
         $pdo->exec('CREATE INDEX IF NOT EXISTS pending_items_tenant_counterparty ON pending_items (tenant_id, counterparty_id)');
         $pdo->exec(<<<SQL
+            CREATE UNIQUE INDEX IF NOT EXISTS pending_items_recurring_period
+            ON pending_items (tenant_id, recurring_bill_id, period_year, period_month)
+            WHERE recurring_bill_id IS NOT NULL
+        SQL);
+        $pdo->exec(<<<SQL
+            CREATE TABLE IF NOT EXISTS recurring_schedules (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tenant_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                name_key TEXT NOT NULL,
+                amount_satang INTEGER NOT NULL CHECK (typeof(amount_satang) = 'integer' AND amount_satang BETWEEN 1 AND $limit),
+                is_end_of_month INTEGER NOT NULL DEFAULT 0 CHECK (is_end_of_month IN (0, 1)),
+                day_of_month INTEGER NOT NULL DEFAULT 1 CHECK (day_of_month BETWEEN 1 AND 31),
+                counterparty_id INTEGER,
+                active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE (tenant_id, name_key)
+            )
+        SQL);
+        $pdo->exec('CREATE INDEX IF NOT EXISTS recurring_schedules_tenant_active ON recurring_schedules (tenant_id, active)');
+        $pdo->exec(<<<SQL
             CREATE TABLE IF NOT EXISTS pending_settlements (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 tenant_id TEXT NOT NULL, pending_item_id INTEGER NOT NULL, transaction_id INTEGER NOT NULL,

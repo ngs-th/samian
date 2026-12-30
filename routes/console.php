@@ -14,3 +14,6 @@ Schedule::command('samian:cache-prune-expired')->everyMinute()->withoutOverlappi
 
 // Removes expired session rows in small batches (E01-REQ-40). Web requests no longer delete old sessions.
 Schedule::command('samian:session-prune-expired')->everyFiveMinutes()->withoutOverlapping(5);
+
+// Generates monthly recurring "รอจ่าย" items per active tenant (E02-REQ-09, AD-13).
+Schedule::command('samian:generate-recurring')->monthlyOn(1, '01:00')->timezone('Asia/Bangkok')->withoutOverlapping(5);

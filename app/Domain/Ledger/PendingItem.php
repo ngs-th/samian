@@ -20,7 +20,9 @@ final class PendingItem
 
     public const SOURCE_MANUAL = 'manual';
 
-    public const SOURCES = [self::SOURCE_MANUAL, 'recurring_auto', 'document'];
+    public const SOURCE_RECURRING_AUTO = 'recurring_auto';
+
+    public const SOURCES = [self::SOURCE_MANUAL, self::SOURCE_RECURRING_AUTO, 'document'];
 
     public function __construct(
         public readonly int $id,

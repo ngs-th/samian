@@ -11,6 +11,8 @@
         <livewire:ledger.settings />
     @elseif ($pageKey === 'pending')
         <livewire:ledger.pending />
+    @elseif ($pageKey === 'recurring')
+        <livewire:ledger.recurring />
     @elseif ($pageKey === 'transactions')
         <livewire:ledger.transactions :open="$open" />
     @else

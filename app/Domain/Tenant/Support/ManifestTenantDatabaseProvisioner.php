@@ -182,8 +182,8 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
         // still resolves; a genuinely unknown/corrupt schema version below
         // fails closed instead of silently degrading forever.
         if ($row->status !== 'suspended'
-            && in_array($manifestVersion, ['4', '5', Manifest::SCHEMA_VERSION], true)
-            && in_array($dbVersion, ['4', '5', Manifest::SCHEMA_VERSION], true)
+            && in_array($manifestVersion, ['4', '5', '6', Manifest::SCHEMA_VERSION], true)
+            && in_array($dbVersion, ['4', '5', '6', Manifest::SCHEMA_VERSION], true)
             && ($manifestVersion !== Manifest::SCHEMA_VERSION || $dbVersion !== Manifest::SCHEMA_VERSION)) {
             $manifest = $this->upgradeIfNeeded($manifestPath, $expectedDb, $manifest, $row->id);
             $meta = $this->readMeta($expectedDb);
@@ -272,7 +272,7 @@ final class ManifestTenantDatabaseProvisioner implements TenantDatabaseProvision
             return $manifest;
         }
 
-        if (! in_array($dbVersion, ['4', '5', Manifest::SCHEMA_VERSION], true) || ! in_array($manifestVersion, ['4', '5', Manifest::SCHEMA_VERSION], true)) {
+        if (! in_array($dbVersion, ['4', '5', '6', Manifest::SCHEMA_VERSION], true) || ! in_array($manifestVersion, ['4', '5', '6', Manifest::SCHEMA_VERSION], true)) {
             throw new InvalidTenantState('TENANT_SCHEMA_UNSUPPORTED');
         }
         if ($dbVersion !== Manifest::SCHEMA_VERSION) {
