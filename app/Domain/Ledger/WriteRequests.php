@@ -118,8 +118,8 @@ final class WriteRequests
             $changes = $db->table('ledger_idempotency as i')->where('i.tenant_id', $tenant->id)
                 ->leftJoin('ledger_transactions as t', fn ($join) => $join->on('t.tenant_id', 'i.tenant_id')->on('t.id', 'i.transaction_id'))
                 ->where('i.payload_hash', '!=', 'closed')->where(fn ($q) => $q->where('i.transaction_id', 0)->orWhereNull('t.id'))
-                ->select('i.*')->orderByDesc('i.rowid')->limit(25)->get()->map(static function ($row) {
-                    $unknown = ['at' => $row->created_at, 'label' => 'ไม่ทราบชนิด', 'amount' => '—'];
+                ->select('i.*')->orderByDesc('i.rowid')->limit(25)->get()->map(static function ($row) use ($onlyBuckets) {
+                    $unknown = ['at' => $row->created_at, 'label' => 'ไม่ทราบชนิด', 'amount' => $onlyBuckets ? null : '—'];
                     try {
                         $saved = self::decode($row);
                     } catch (LedgerRejectedException) {
@@ -135,7 +135,7 @@ final class WriteRequests
                         'move' => 'ย้ายจาก '.$data['bucket'].' ไป '.$data['to'],
                     };
 
-                    return ['at' => $row->created_at, 'label' => $label, 'amount' => Satang::hero($data['amount_satang'])];
+                    return ['at' => $row->created_at, 'label' => $label, 'amount' => $onlyBuckets ? $data['amount_satang'] : Satang::hero($data['amount_satang'])];
                 })->all();
 
             return ['tenant_id' => $tenant->id, 'entries' => $entries, 'changes' => $changes];

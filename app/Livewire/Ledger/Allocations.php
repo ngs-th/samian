@@ -314,16 +314,16 @@ final class Allocations extends Component
      * Live Gate echo for allocate/withdraw: bucket and unallocated before → after.
      *
      * @param  array{real: int, allocated: int, unallocated: int}  $summary
-     * @return array{bucket: string, bucketBefore: string, bucketAfter: string, unallocatedBefore: string, unallocatedAfter: string, valid: bool}
+     * @return array{bucket: string, bucketBefore: ?int, bucketAfter: ?int, unallocatedBefore: ?int, unallocatedAfter: ?int, valid: bool}
      */
     private function fundingEcho(?AllocationBucket $bucket, array $summary): array
     {
         $result = [
             'bucket' => $bucket?->name ?? '—',
-            'bucketBefore' => '—',
-            'bucketAfter' => '—',
-            'unallocatedBefore' => '—',
-            'unallocatedAfter' => '—',
+            'bucketBefore' => null,
+            'bucketAfter' => null,
+            'unallocatedBefore' => null,
+            'unallocatedAfter' => null,
             'valid' => false,
         ];
 
@@ -333,8 +333,8 @@ final class Allocations extends Component
 
         $before = $bucket->balanceSatang;
         $unallocatedBefore = $summary['unallocated'];
-        $result['bucketBefore'] = Satang::hero($before);
-        $result['unallocatedBefore'] = Satang::hero($unallocatedBefore);
+        $result['bucketBefore'] = $before;
+        $result['unallocatedBefore'] = $unallocatedBefore;
 
         try {
             $amount = Satang::fromDecimalString($this->funding_amount);
@@ -347,8 +347,8 @@ final class Allocations extends Component
         }
 
         $delta = $this->funding_direction === 'withdraw' ? -$amount : $amount;
-        $result['bucketAfter'] = Satang::hero($before + $delta);
-        $result['unallocatedAfter'] = Satang::hero($unallocatedBefore - $delta);
+        $result['bucketAfter'] = $before + $delta;
+        $result['unallocatedAfter'] = $unallocatedBefore - $delta;
         $result['valid'] = true;
 
         return $result;
@@ -359,18 +359,18 @@ final class Allocations extends Component
      *
      * @param  list<AllocationBucket>  $buckets
      * @param  array{real: int, allocated: int, unallocated: int}  $summary
-     * @return array{from: string, to: string, fromBefore: string, fromAfter: string, toBefore: string, toAfter: string, allocated: string, valid: bool}
+     * @return array{from: string, to: string, fromBefore: ?int, fromAfter: ?int, toBefore: ?int, toAfter: ?int, allocated: int, valid: bool}
      */
     private function moveEcho(array $buckets, array $summary): array
     {
         $result = [
             'from' => '—',
             'to' => '—',
-            'fromBefore' => '—',
-            'fromAfter' => '—',
-            'toBefore' => '—',
-            'toAfter' => '—',
-            'allocated' => Satang::hero($summary['allocated']),
+            'fromBefore' => null,
+            'fromAfter' => null,
+            'toBefore' => null,
+            'toAfter' => null,
+            'allocated' => $summary['allocated'],
             'valid' => false,
         ];
 
@@ -379,12 +379,12 @@ final class Allocations extends Component
 
         if ($from !== null) {
             $result['from'] = $from->name;
-            $result['fromBefore'] = Satang::hero($from->balanceSatang);
+            $result['fromBefore'] = $from->balanceSatang;
         }
 
         if ($to !== null) {
             $result['to'] = $to->name;
-            $result['toBefore'] = Satang::hero($to->balanceSatang);
+            $result['toBefore'] = $to->balanceSatang;
         }
 
         try {
@@ -397,8 +397,8 @@ final class Allocations extends Component
             return $result;
         }
 
-        $result['fromAfter'] = Satang::hero($from->balanceSatang - $amount);
-        $result['toAfter'] = Satang::hero($to->balanceSatang + $amount);
+        $result['fromAfter'] = $from->balanceSatang - $amount;
+        $result['toAfter'] = $to->balanceSatang + $amount;
         $result['valid'] = true;
 
         return $result;

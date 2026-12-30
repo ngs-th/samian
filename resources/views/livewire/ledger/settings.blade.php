@@ -10,6 +10,7 @@
                     <flux:heading size="lg" level="2">ส่งออกข้อมูล</flux:heading>
                     <flux:text size="sm" class="mt-1 text-text-secondary">ข้อมูลทั้งหมดของบัญชี {{ $tenant->badgeLabel() }} ในรูปแบบเปิด (ZIP: JSONL + manifest)</flux:text>
                 </div>
+                <span wire:loading wire:target="createExport" role="status">กำลังสร้างไฟล์…</span>
                 <flux:button variant="primary" icon="arrow-down-tray" wire:click="createExport" wire:loading.attr="disabled" class="h-auto! max-w-full! shrink-0 self-start whitespace-normal! py-2!" data-testid="export-create-btn">สร้างไฟล์ส่งออก</flux:button>
             </div>
 
@@ -21,17 +22,17 @@
             @if ($latestJob !== null && $latestJob['status'] === 'building')
                 <div class="flex flex-col gap-2 rounded-lg border border-border-subtle p-3 dark:bg-surface-overlay " data-testid="export-building" role="status" aria-live="polite">
                     <div class="flex items-center gap-2 text-sm">
-                        <flux:badge size="sm" color="zinc" variant="outline" class="border border-current! bg-transparent! text-text-secondary!" data-testid="export-progress-badge">กำลังสร้าง</flux:badge>
+                        <x-ds.status data-testid="export-progress-badge">กำลังสร้าง</x-ds.status>
                         <span class="text-text-secondary">กำลังสร้างไฟล์ ZIP ของบัญชีนี้</span>
                     </div>
                     <flux:progress :value="60" data-testid="export-building-progress" />
                 </div>
             @elseif ($latestJob !== null && $latestJob['status'] === 'ready')
                 <div class="flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle p-3 text-sm dark:bg-surface-overlay " data-testid="export-ready-summary" role="status" aria-live="polite">
-                    <flux:badge size="sm" color="zinc" variant="outline" class="border border-current! bg-transparent! text-positive!">พร้อมดาวน์โหลด</flux:badge>
+                    <x-ds.status>พร้อมดาวน์โหลด</x-ds.status>
                     <span class="text-text-secondary">{{ $latestJob['records_label'] }} รายการ · {{ $latestJob['size_label'] }} · <span class="money tabular-nums" title="SHA-256 {{ $latestJob['checksum_full'] }}">SHA-256 {{ $latestJob['checksum_short'] }}</span></span>
                     @if ($latestJob['download_url'])
-                        <flux:button size="sm" variant="outline" icon="arrow-down-tray" :href="$latestJob['download_url']" class="ms-auto" data-testid="export-latest-download">ดาวน์โหลด</flux:button>
+                        <flux:button size="sm" variant="outline" icon="arrow-down-tray" :href="$latestJob['download_url']" class="border-border-control! ms-auto" data-testid="export-latest-download">ดาวน์โหลด</flux:button>
                     @endif
                 </div>
             @endif
@@ -40,14 +41,14 @@
                 <flux:callout variant="danger" data-danger icon="exclamation-triangle" heading="สร้างไฟล์ส่งออกไม่สำเร็จ" data-testid="export-error">
                     <flux:text class="text-text-primary!">{{ $exportError }}</flux:text>
                     <div class="mt-2">
-                        <flux:button size="sm" variant="outline" icon="arrow-path" wire:click="createExport" data-testid="export-retry-btn">ลองอีกครั้ง</flux:button>
+                        <flux:button size="sm" variant="outline" class="border-border-control!" icon="arrow-path" wire:click="createExport" data-testid="export-retry-btn">ลองอีกครั้ง</flux:button>
                     </div>
                 </flux:callout>
             @elseif ($failed !== null)
                 <flux:callout variant="danger" data-danger icon="exclamation-triangle" heading="สร้างไฟล์ส่งออกไม่สำเร็จ" data-testid="export-error">
                     <flux:text class="text-text-primary!">{{ $failed['error'] ?? 'สร้างไฟล์ส่งออกไม่สำเร็จ ข้อมูลของคุณไม่ได้รับผลกระทบ' }}</flux:text>
                     <div class="mt-2">
-                        <flux:button size="sm" variant="outline" icon="arrow-path" wire:click="retryExport('{{ $failed['reference'] }}')" data-testid="export-retry-btn">ลองอีกครั้ง</flux:button>
+                        <flux:button size="sm" variant="outline" class="border-border-control!" icon="arrow-path" wire:click="retryExport('{{ $failed['reference'] }}')" data-testid="export-retry-btn">ลองอีกครั้ง</flux:button>
                     </div>
                 </flux:callout>
             @endif
@@ -61,9 +62,7 @@
         </div>
 
         @if ($jobs === [])
-            <flux:card class="dark:bg-surface-raised!" data-testid="export-empty">
-                <flux:text>ยังไม่มีไฟล์ส่งออก · กด "สร้างไฟล์ส่งออก" เพื่อบันทึกชุดข้อมูลเปิดของบัญชีนี้</flux:text>
-            </flux:card>
+            <x-ds.empty title="ยังไม่มีไฟล์ส่งออก" description="กด “สร้างไฟล์ส่งออก” เพื่อบันทึกชุดข้อมูลเปิดของบัญชีนี้" data-testid="export-empty" :framed="false" />
         @else
             {{-- Desktop table (lg and up) --}}
             <flux:card class="hidden lg:block dark:bg-surface-raised!">
@@ -86,13 +85,7 @@
                                 <flux:table.cell class="min-w-0">
                                     <div class="flex min-w-0 flex-col gap-1">
                                         <div class="flex min-w-0 items-center gap-2">
-                                            @if ($job['status'] === 'ready')
-                                                <flux:badge size="sm" color="zinc" variant="outline" class="shrink-0 border border-current! bg-transparent! text-positive!" data-testid="export-status-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
-                                            @elseif ($job['status'] === 'building')
-                                                <flux:badge size="sm" color="zinc" variant="outline" class="shrink-0 border border-current! bg-transparent! text-text-secondary!" data-testid="export-status-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
-                                            @else
-                                                <flux:badge size="sm" color="zinc" variant="outline" class="shrink-0 border border-current! bg-transparent! text-negative!" data-testid="export-status-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
-                                            @endif
+                                            <x-ds.status data-testid="export-status-{{ $job['reference'] }}">{{ $job['status_label'] }}</x-ds.status>
                                             @if ($job['status'] === 'building')
                                                 <div class="w-full min-w-0" data-testid="export-progress-{{ $job['reference'] }}">
                                                     <flux:progress :value="45" />
@@ -112,9 +105,9 @@
                                 </flux:table.cell>
                                 <flux:table.cell align="end">
                                     @if ($job['status'] === 'ready' && $job['download_url'])
-                                        <flux:button size="sm" variant="outline" icon="arrow-down-tray" :href="$job['download_url']" data-testid="export-download-{{ $job['reference'] }}">ดาวน์โหลด</flux:button>
+                                        <flux:button size="sm" variant="outline" class="border-border-control!" icon="arrow-down-tray" :href="$job['download_url']" data-testid="export-download-{{ $job['reference'] }}">ดาวน์โหลด</flux:button>
                                     @elseif ($job['status'] === 'failed')
-                                        <flux:button size="sm" variant="outline" icon="arrow-path" wire:click="retryExport('{{ $job['reference'] }}')" data-testid="export-retry-{{ $job['reference'] }}">ลองอีกครั้ง</flux:button>
+                                        <flux:button size="sm" variant="outline" class="border-border-control!" icon="arrow-path" wire:click="retryExport('{{ $job['reference'] }}')" data-testid="export-retry-{{ $job['reference'] }}">ลองอีกครั้ง</flux:button>
                                     @endif
                                 </flux:table.cell>
                             </flux:table.row>
@@ -132,13 +125,7 @@
                                 <div class="truncate whitespace-nowrap text-sm font-medium" title="{{ $job['created_label'] }}">{{ $job['created_label'] }}</div>
                                 <div class="mt-0.5 text-xs text-text-secondary">จำนวนรายการ <span class="money whitespace-nowrap tabular-nums text-text-primary">{{ $job['records_label'] }}</span></div>
                             </div>
-                            @if ($job['status'] === 'ready')
-                                <flux:badge size="sm" color="zinc" variant="outline" class="shrink-0 border border-current! bg-transparent! text-positive!" data-testid="export-status-mobile-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
-                            @elseif ($job['status'] === 'building')
-                                <flux:badge size="sm" color="zinc" variant="outline" class="shrink-0 border border-current! bg-transparent! text-text-secondary!" data-testid="export-status-mobile-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
-                            @else
-                                <flux:badge size="sm" color="zinc" variant="outline" class="shrink-0 border border-current! bg-transparent! text-negative!" data-testid="export-status-mobile-{{ $job['reference'] }}">{{ $job['status_label'] }}</flux:badge>
-                            @endif
+                            <x-ds.status data-testid="export-status-mobile-{{ $job['reference'] }}">{{ $job['status_label'] }}</x-ds.status>
                         </div>
 
                         @if ($job['status'] === 'building')
@@ -155,9 +142,9 @@
 
                         <div class="flex justify-end">
                             @if ($job['status'] === 'ready' && $job['download_url'])
-                                <flux:button size="sm" variant="outline" icon="arrow-down-tray" :href="$job['download_url']" data-testid="export-download-mobile-{{ $job['reference'] }}">ดาวน์โหลด</flux:button>
+                                <flux:button size="sm" variant="outline" class="border-border-control!" icon="arrow-down-tray" :href="$job['download_url']" data-testid="export-download-mobile-{{ $job['reference'] }}">ดาวน์โหลด</flux:button>
                             @elseif ($job['status'] === 'failed')
-                                <flux:button size="sm" variant="outline" icon="arrow-path" wire:click="retryExport('{{ $job['reference'] }}')" data-testid="export-retry-mobile-{{ $job['reference'] }}">ลองอีกครั้ง</flux:button>
+                                <flux:button size="sm" variant="outline" class="border-border-control!" icon="arrow-path" wire:click="retryExport('{{ $job['reference'] }}')" data-testid="export-retry-mobile-{{ $job['reference'] }}">ลองอีกครั้ง</flux:button>
                             @endif
                         </div>
                     </div>

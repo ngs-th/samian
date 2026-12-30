@@ -22,7 +22,7 @@
                                 type="submit"
                                 variant="outline"
                                 icon="{{ $workspace->icon() }}"
-                                class="h-auto min-h-12 w-full! min-w-0 justify-start py-2 text-start whitespace-normal! [&>[data-flux-icon]]:mt-1"
+                                class="border-border-control! h-auto min-h-12 w-full! min-w-0 justify-start py-2 text-start whitespace-normal! [&>[data-flux-icon]]:mt-1"
                                 data-testid="ws-choose-item"
                                 data-target-id="{{ $workspace->id }}"
                                 data-workspace-type="{{ $workspace->type }}"

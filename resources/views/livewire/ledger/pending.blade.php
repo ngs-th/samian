@@ -18,20 +18,20 @@
             @endif
         </div>
 
-        <flux:radio.group wire:model.live="direction" variant="pills" label="ประเภทรายการ" data-testid="pending-direction-tabs" data-wrap-group>
+        <x-ds.field control="radio" wire:model.live="direction" variant="pills" label="ประเภทรายการ" data-testid="pending-direction-tabs" data-wrap-group>
             <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="receivable" label="รอรับ ({{ $receivableOpen }})" data-testid="pending-tab-receivable" />
             <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="payable" label="รอจ่าย ({{ $payableOpen }})" data-testid="pending-tab-payable" />
-        </flux:radio.group>
+        </x-ds.field>
 
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <flux:radio.group wire:model.live="filter" variant="pills" label="ตัวกรอง" data-testid="pending-filter-tabs" data-wrap-group>
+            <x-ds.field control="radio" wire:model.live="filter" variant="pills" label="ตัวกรอง" data-testid="pending-filter-tabs" data-wrap-group>
                 <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="all" label="ทั้งหมด" data-testid="pending-filter-all" />
                 <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="overdue" label="เกินกำหนด" data-testid="pending-filter-overdue" />
                 <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="next7" label="7 วันนี้" data-testid="pending-filter-next7" />
                 <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="part" label="ชำระบางส่วน" data-testid="pending-filter-part" />
-            </flux:radio.group>
+            </x-ds.field>
             <div class="w-full lg:max-w-xs">
-                <flux:input wire:model.live.debounce.300ms="counterparty_search" icon="magnifying-glass" placeholder="ค้นหาคู่ค้า อ้างอิง" aria-label="ค้นหารายการค้าง" data-testid="pending-search" />
+                <x-ds.field filter type="search" wire:model.live.debounce.300ms="counterparty_search" icon="magnifying-glass" placeholder="ค้นหาคู่ค้า อ้างอิง" label="ค้นหารายการค้าง" data-testid="pending-search" />
             </div>
         </div>
 
@@ -44,24 +44,13 @@
     </div>
 
     <div wire:loading.delay wire:target="direction,filter,counterparty_search">
+        <span role="status" class="text-sm text-text-secondary">กำลังโหลดรายการ…</span>
         <flux:skeleton.group animate="pulse"><flux:skeleton.line /><flux:skeleton.line /></flux:skeleton.group>
     </div>
     @if ($readError !== null)
-        <flux:callout variant="danger" data-danger icon="exclamation-triangle" heading="โหลดรายการไม่สำเร็จ" data-testid="pending-error">
-            <flux:text>{{ $readError }}</flux:text>
-            <flux:button variant="ghost" size="sm" wire:click="$refresh" class="mt-2" data-testid="pending-retry">ลองอีกครั้ง</flux:button>
-        </flux:callout>
+        <x-ds.empty title="โหลดรายการไม่สำเร็จ" data-testid="pending-error" button-id="pending-retry" state="error" />
     @elseif ($rows === [])
-        <flux:card class="dark:bg-surface-raised!" data-testid="pending-empty">
-            <div class="flex flex-col gap-1">
-                <flux:text>{{ $filtersActive ? 'ไม่มีรายการตามเงื่อนไขนี้' : ($direction === 'receivable' ? 'ยังไม่มีรายการรอรับ' : 'ยังไม่มีรายการรอจ่าย') }}</flux:text>
-                @if ($filtersActive)
-                    <div class="mt-3"><flux:button variant="outline" size="sm" wire:click="clearFilters" data-testid="pending-empty-clear">ล้างตัวกรอง</flux:button></div>
-                @elseif ($writable)
-                    <div class="mt-3"><flux:button variant="primary" icon="plus" wire:click="openCreate" data-testid="pending-empty-create">เพิ่มรายการ</flux:button></div>
-                @endif
-            </div>
-        </flux:card>
+        <x-ds.empty :title="$filtersActive ? 'ไม่มีรายการตามเงื่อนไขนี้' : ($direction === 'receivable' ? 'ยังไม่มีรายการรอรับ' : 'ยังไม่มีรายการรอจ่าย')" :description="$filtersActive ? '' : 'เพิ่มรายการเพื่อติดตามยอดค้างและวันครบกำหนด'" data-testid="pending-empty" :button-id="$filtersActive ? 'pending-empty-clear' : 'pending-empty-create'" action="openCreate" button="เพิ่มรายการ" :read-only="! $writable" :state="$filtersActive ? 'filtered' : 'empty'" />
     @else
         <flux:table class="w-full whitespace-normal! wrap-anywhere [&_td]:px-1! [&_th]:px-1!" data-testid="pending-list">
             <flux:table.columns>
@@ -82,18 +71,18 @@
                                 <flux:button variant="ghost" wire:click="openDetail({{ $item->id }})" class="min-w-11 justify-start! px-0! text-start underline wrap-anywhere" data-testid="pending-name-{{ $item->id }}">{{ $item->counterpartyName }}</flux:button>
                                 <span class="ms-auto min-w-0 text-end lg:hidden" data-testid="pending-remaining-mobile-{{ $item->id }}">
                                     <span class="sr-only">คงค้าง</span>
-                                    <x-pending-amount :satang="$item->status === 'cancelled' ? null : $item->remainingSatang()" />
+                                    <x-ds.money :satang="$item->status === 'cancelled' ? null : $item->remainingSatang()" :mode="$item->isOverdue($today) ? 'overdue' : 'balance'" />
                                 </span>
                             </div>
                             @if ($item->referenceCode !== '')<div class="text-sm">{{ $item->referenceCode }}</div>@endif
-                            <div class="lg:hidden text-sm text-text-secondary">ครบกำหนด {{ $satang::thaiDate($item->dueDate) }} · {{ $status }}</div>
+                            <div class="lg:hidden text-sm text-text-secondary">ครบกำหนด {{ $satang::thaiDate($item->dueDate) }} · <x-ds.status inset="top bottom">{{ $status }}</x-ds.status></div>
                         </flux:table.cell>
                         <flux:table.cell class="hidden lg:table-cell">{{ $satang::thaiDate($item->dueDate) }}</flux:table.cell>
-                        <flux:table.cell align="end" class="hidden lg:table-cell"><x-pending-amount :satang="$item->amountSatang" /></flux:table.cell>
+                        <flux:table.cell align="end" class="hidden lg:table-cell"><x-ds.money :satang="$item->amountSatang" mode="reference" /></flux:table.cell>
                         <flux:table.cell align="end" class="hidden lg:table-cell align-top" data-testid="pending-remaining-{{ $item->id }}">
-                            <x-pending-amount :satang="$item->status === 'cancelled' ? null : $item->remainingSatang()" />
+                            <x-ds.money :satang="$item->status === 'cancelled' ? null : $item->remainingSatang()" :mode="$item->isOverdue($today) ? 'overdue' : 'balance'" />
                         </flux:table.cell>
-                        <flux:table.cell class="hidden lg:table-cell" data-testid="pending-status-{{ $item->id }}">{{ $status }}</flux:table.cell>
+                        <flux:table.cell class="hidden lg:table-cell" data-testid="pending-status-{{ $item->id }}"><x-ds.status inset="top bottom">{{ $status }}</x-ds.status></flux:table.cell>
                     </flux:table.row>
                 @endforeach
             </flux:table.rows>
@@ -110,19 +99,19 @@
                     <flux:subheading size="sm">{{ $detail->directionLabel() }} · ครบกำหนด {{ $satang::thaiDate($detail->dueDate) }}</flux:subheading>
                     <flux:heading tabindex="-1" autofocus size="lg" level="3" class="mt-1 wrap-anywhere">{{ $detail->counterpartyName }}</flux:heading>
                     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
-                        <span data-testid="pending-detail-status" role="status" tabindex="-1">{{ $detail->statusLabel() }} {{ $saved_message }}</span>
-                        @if ($detail->isOverdue($today))<span class="text-negative">· เกินกำหนด</span>@endif
+                        <span data-testid="pending-detail-status" role="status" tabindex="-1"><x-ds.status>{{ $detail->statusLabel() }}</x-ds.status> {{ $saved_message }}</span>
+                        @if ($detail->isOverdue($today))<x-ds.status>เกินกำหนด</x-ds.status>@endif
                         @if ($detail->referenceCode !== '')<span>· {{ $detail->referenceCode }}</span>@endif
                     </div>
                 </div>
 
                 <dl class="flex flex-col gap-2 text-sm">
-                    <dt class="text-text-secondary">ยอดเต็ม</dt><dd class="money min-w-0 text-end wrap-anywhere" data-testid="pending-detail-amount">{{ $satang::hero($detail->amountSatang) }}</dd>
-                    <dt class="text-text-secondary">{{ $detail->direction === 'receivable' ? 'รับแล้ว' : 'จ่ายแล้ว' }}</dt><dd class="money min-w-0 text-end wrap-anywhere" data-testid="pending-detail-settled">{{ $satang::hero($detail->settledSatang - $paidTax) }}</dd>
+                    <dt class="text-text-secondary">ยอดเต็ม</dt><dd class="min-w-0 text-end" data-testid="pending-detail-amount"><x-ds.money :satang="$detail->amountSatang" mode="reference" /></dd>
+                    <dt class="text-text-secondary">{{ $detail->direction === 'receivable' ? 'รับแล้ว' : 'จ่ายแล้ว' }}</dt><dd class="min-w-0 text-end" data-testid="pending-detail-settled"><x-ds.money :satang="$detail->settledSatang - $paidTax" mode="reference" /></dd>
                     @if ($paidTax > 0)
-                        <dt class="text-text-secondary">ภาษีหัก ณ ที่จ่าย</dt><dd class="money min-w-0 text-end wrap-anywhere">{{ $satang::hero($paidTax) }}</dd>
+                        <dt class="text-text-secondary">ภาษีหัก ณ ที่จ่าย</dt><dd class="min-w-0 text-end"><x-ds.money :satang="$paidTax" mode="wht" /></dd>
                     @endif
-                    <dt class="text-text-secondary">คงค้าง</dt><dd class="money min-w-0 text-end wrap-anywhere font-medium" data-testid="pending-detail-remaining">{{ $detail->status === 'cancelled' ? '—' : $satang::hero($detail->remainingSatang()) }}</dd>
+                    <dt class="text-text-secondary">คงค้าง</dt><dd class="min-w-0 text-end font-medium" data-testid="pending-detail-remaining"><x-ds.money :satang="$detail->status === 'cancelled' ? null : $detail->remainingSatang()" :mode="$detail->isOverdue($today) ? 'overdue' : 'balance'" /></dd>
                     @if ($detail->description !== '')
                         <dt class="text-text-secondary">หมายเหตุ</dt><dd class="wrap-anywhere">{{ $detail->description }}</dd>
                     @endif
@@ -131,7 +120,7 @@
                 @if ($writable && $detail->isOpen())
                     <div class="flex flex-wrap gap-2">
                         <flux:button variant="primary" wire:click="openSettle({{ $detail->id }})" data-testid="pending-settle-btn">{{ $detail->direction === 'receivable' ? 'รับชำระ' : 'จ่าย' }}</flux:button>
-                        <flux:button variant="outline" wire:click="openEdit({{ $detail->id }})" data-testid="pending-edit-btn">แก้ไข</flux:button>
+                        <flux:button variant="outline" class="border-border-control!" wire:click="openEdit({{ $detail->id }})" data-testid="pending-edit-btn">แก้ไข</flux:button>
                         <flux:button variant="ghost" wire:click="openCancel({{ $detail->id }})" data-testid="pending-cancel-btn">ยกเลิกรายการ</flux:button>
                     </div>
                 @endif
@@ -139,20 +128,20 @@
                 <div>
                     <flux:heading size="base" level="4">ประวัติการชำระ</flux:heading>
                     @if ($settlements === [])
-                        <flux:text size="sm" class="mt-2 text-text-secondary">ยังไม่มีประวัติการชำระ</flux:text>
+                        <x-ds.empty title="ยังไม่มีประวัติการชำระ" description="ประวัติจะแสดงเมื่อบันทึกการชำระ" :framed="false" />
                     @else
                         <ul class="mt-3 flex flex-col gap-3" data-testid="pending-history">
                             @foreach ($settlements as $s)
                                 <li class="flex flex-col gap-1 border-s-2 border-border-subtle ps-3 text-sm" wire:key="ps-{{ $s->id }}" data-testid="pending-history-{{ $s->id }}">
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         <span>{{ $satang::thaiDate($s->effectiveDate) }}</span>
-                                        <span class="text-text-secondary">{{ $s->statusLabel() }}</span>
+                                        <span class="text-text-secondary"><x-ds.status>{{ $s->statusLabel() }}</x-ds.status></span>
                                         <span>{{ $s->accountName }}</span>
                                         <flux:button variant="ghost" :href="route('tenant.transactions', ['tenant' => $tenant->id, 'entry' => $s->transactionId])">เปิดรายการเงิน</flux:button>
                                     </div>
-                                    <div class="money min-w-0 text-end wrap-anywhere {{ $s->isReversed() ? 'text-text-secondary line-through' : '' }}">{{ $satang::hero($s->cashSatang) }}@if ($s->whtSatang > 0) + ภาษี {{ $satang::hero($s->whtSatang) }}@endif</div>
+                                    <div class="min-w-0 text-end"><x-ds.money :satang="$s->cashSatang" mode="reference" :reversed="$s->isReversed()" />@if ($s->whtSatang > 0) + ภาษี <x-ds.money :satang="$s->whtSatang" mode="wht" :reversed="$s->isReversed()" />@endif</div>
                                     @if ($s->vatSatang !== null)
-                                        <div class="text-xs text-text-secondary">{{ $s->vatSatang > 0 ? 'VAT '.$satang::hero($s->vatSatang) : 'VAT ไม่มี' }}</div>
+                                        <div class="text-xs text-text-secondary">VAT <x-ds.money :satang="$s->vatSatang" mode="vat" :reversed="$s->isReversed()" /></div>
                                     @endif
                                 </li>
                             @endforeach
@@ -172,153 +161,112 @@
         @endif
     </flux:modal>
 
-    <flux:modal name="pending-form" variant="flyout" class="w-full max-w-full! lg:max-w-lg! p-4! border-t-4 border-t-caution!" data-testid="pending-form">
-        <form wire:submit="submitForm" class="flex flex-col gap-4">
-            <div class="pe-12">
-                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
-                <flux:heading tabindex="-1" autofocus size="lg" level="3" class="mt-1">{{ $editing ? 'แก้ไขรายการค้าง' : 'เพิ่มรายการค้าง' }}</flux:heading>
-            </div>
-            <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm">บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong></div>
-            @error('form')<flux:callout variant="danger" data-danger icon="exclamation-triangle"><flux:text>{{ $message }}</flux:text></flux:callout>@enderror
+    <x-ds.confirm name="pending-form" :tenant="$tenant" method="submitForm" :title="$editing ? 'แก้ไขรายการค้าง' : 'เพิ่มรายการค้าง'" data-testid="pending-form" variant="flyout" :blocked="! $writable" button-id="pending-form-submit" error-key="form">
+        @if ($editing && $editing->settledSatang > 0)
+            <div class="text-sm">{{ $editing->directionLabel() }} · {{ $editing->counterpartyName }} (ชำระบางส่วนแล้ว เปลี่ยนประเภทและคู่ค้าไม่ได้)</div>
+        @else
+            <x-ds.field control="radio" wire:model.live="form_direction" name="form_direction" variant="pills" label="ประเภท" data-wrap-group>
+                <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="receivable" label="รอรับ" />
+                <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="payable" label="รอจ่าย" />
+            </x-ds.field>
+            @if ($contactCount > 20)
+                <x-ds.field type="search" wire:model.live.debounce.300ms="contactQuery" label="ค้นหาคู่ค้า" placeholder="พิมพ์ชื่อคู่ค้า" />
+            @endif
+            <x-ds.field control="select" wire:model.live="form_counterparty_id" name="form_counterparty_id" label="คู่ค้า" data-testid="pending-form-counterparty">
+                <option value="">เลือกคู่ค้า</option>
+                @foreach ($counterparties as $cp)
+                    <option value="{{ $cp->id }}">{{ $cp->name }}</option>
+                @endforeach
+            </x-ds.field>
+        @endif
 
-            @if ($editing && $editing->settledSatang > 0)
-                <div class="text-sm">{{ $editing->directionLabel() }} · {{ $editing->counterpartyName }} (ชำระบางส่วนแล้ว เปลี่ยนประเภทและคู่ค้าไม่ได้)</div>
-            @else
-                <flux:radio.group wire:model.live="form_direction" name="form_direction" variant="pills" label="ประเภท" data-wrap-group>
-                    <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="receivable" label="รอรับ" />
-                    <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="payable" label="รอจ่าย" />
-                </flux:radio.group>
-                @if ($contactCount > 20)
-                    <flux:input wire:model.live.debounce.300ms="contactQuery" label="ค้นหาคู่ค้า" placeholder="พิมพ์ชื่อคู่ค้า" />
+        <x-ds.field wire:model.live.debounce.300ms="form_amount" name="form_amount" label="ยอดเต็ม (฿)" type="text" inputmode="decimal" placeholder="0.00" data-testid="pending-form-amount" />
+        <x-ds.field wire:model.live.debounce.300ms="form_expected_wht" name="form_expected_wht" label="ภาษีหัก ณ ที่จ่ายที่คาดไว้ (ไม่บังคับ)" type="text" inputmode="decimal" description="เว้นว่าง = ไม่ระบุ" />
+        @if ($form_expected_wht !== '' && $expected !== null && $expected >= 0 && $full > $expected)
+            <flux:text>คาดว่าจะ{{ $form_direction === 'payable' ? 'จ่าย' : 'รับ' }}จริง <x-ds.money :satang="$full - $expected" mode="reference" /></flux:text>
+        @endif
+        <x-ds.field wire:model.live="form_due_date" name="form_due_date" label="ครบกำหนด" type="date" data-testid="pending-form-due" />
+        <x-ds.field wire:model.live.debounce.300ms="form_reference_code" name="form_reference_code" label="อ้างอิง (ไม่บังคับ)" type="text" maxlength="40" />
+        <x-ds.field wire:model.live.debounce.300ms="form_description" name="form_description" label="หมายเหตุ (ไม่บังคับ)" type="text" maxlength="200" />
+    </x-ds.confirm>
+
+    <x-ds.confirm name="pending-cancel" :tenant="$tenant" method="submitCancel" title="ยกเลิกรายการนี้" data-testid="pending-cancel" variant="flyout" :blocked="! $writable" danger cancel="ไม่ยกเลิก" button="ยืนยันยกเลิกรายการ" button-id="pending-cancel-submit" error-key="cancel">
+        @if ($cancelling)
+            <div class="text-sm">
+                <div class="font-medium">{{ $cancelling->counterpartyName }} · {{ $cancelling->directionLabel() }} <x-ds.money :satang="$cancelling->remainingSatang()" mode="reference" /></div>
+                @if ($cancelling->settledSatang > 0)
+                    <div class="mt-1 text-text-secondary">เงินที่ชำระแล้วยังอยู่ในบัญชี ยอดที่เหลือจะไม่นับเป็นยอดค้าง</div>
+                @else
+                    <div class="mt-1 text-text-secondary">ยกเลิกรายการนี้ ยอดจะไม่นับเป็นยอดค้าง</div>
                 @endif
-                <flux:select wire:model.live="form_counterparty_id" name="form_counterparty_id" label="คู่ค้า" data-testid="pending-form-counterparty">
-                    <option value="">เลือกคู่ค้า</option>
-                    @foreach ($counterparties as $cp)
-                        <option value="{{ $cp->id }}">{{ $cp->name }}</option>
-                    @endforeach
-                </flux:select>
+            </div>
+        @endif
+    </x-ds.confirm>
+
+    <x-ds.confirm name="pending-settle" :tenant="$tenant" method="submitSettle" :title="$settling?->direction === 'payable' ? 'บันทึกจ่าย' : 'บันทึกรับชำระ'" data-testid="pending-settle" variant="flyout" :blocked="! $writable || ! $settling?->isOpen() || $left < 0 || $settling->direction !== ($snapshot['direction'] ?? null) || $settling->counterpartyId !== ($snapshot['counterparty'] ?? null)" :button="$settling?->direction === 'payable' ? 'บันทึกจ่าย' : 'บันทึกรับชำระ'" button-id="pending-settle-submit" echo-id="pending-settle-echo-tenant">
+        @if ($settling)
+            @if ($settling->direction !== $snapshot['direction'] || $settling->counterpartyId !== $snapshot['counterparty'])
+                <flux:text role="alert">ประเภทหรือคู่ค้าเปลี่ยนแล้ว ปิดหน้าต่างแล้วเปิดรายการใหม่เพื่อตรวจสอบ</flux:text>
             @endif
 
-            <flux:input wire:model.live.debounce.300ms="form_amount" name="form_amount" label="ยอดเต็ม (฿)" type="text" inputmode="decimal" placeholder="0.00" data-testid="pending-form-amount" />
-            <flux:input wire:model.live.debounce.300ms="form_expected_wht" name="form_expected_wht" label="ภาษีหัก ณ ที่จ่ายที่คาดไว้ (ไม่บังคับ)" type="text" inputmode="decimal" placeholder="เว้นว่าง = ไม่ระบุ" />
-            @if ($form_expected_wht !== '' && $expected !== null && $expected >= 0 && $full > $expected)
-                <flux:text>คาดว่าจะ{{ $form_direction === 'payable' ? 'จ่าย' : 'รับ' }}จริง <span class="money">{{ $satang::hero($full - $expected) }}</span></flux:text>
-            @endif
-            <flux:input wire:model.live="form_due_date" name="form_due_date" label="ครบกำหนด" type="date" data-testid="pending-form-due" />
-            <flux:text>{{ $satang::thaiDate($form_due_date) }}</flux:text>
-            <flux:input wire:model.live.debounce.300ms="form_reference_code" name="form_reference_code" label="อ้างอิง (ไม่บังคับ)" type="text" maxlength="40" />
-            <flux:input wire:model.live.debounce.300ms="form_description" name="form_description" label="หมายเหตุ (ไม่บังคับ)" type="text" maxlength="200" />
-
-            <div class="flex flex-wrap justify-end gap-2">
-                <flux:modal.close><flux:button variant="ghost" type="button">ยกเลิก</flux:button></flux:modal.close>
-                <span role="status" wire:loading wire:target="submitForm">กำลังบันทึก</span>
-                <flux:button type="submit" wire:loading.attr="disabled" wire:target="submitForm" variant="primary" :disabled="! $writable" data-testid="pending-form-submit">ยืนยันบันทึก</flux:button>
-            </div>
-        </form>
-    </flux:modal>
-
-    <flux:modal name="pending-cancel" variant="flyout" class="w-full max-w-full! lg:max-w-lg! p-4! border-t-4 border-t-caution!" data-testid="pending-cancel">
-        <form wire:submit="submitCancel" class="flex flex-col gap-4">
-            <div class="pe-12">
-                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
-                <flux:heading tabindex="-1" autofocus size="lg" level="3" class="mt-1">ยกเลิกรายการนี้</flux:heading>
-            </div>
-            <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm">บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong></div>
-            @if ($cancelling)
-                <div class="text-sm">
-                    <div class="font-medium">{{ $cancelling->counterpartyName }} · {{ $cancelling->directionLabel() }} {{ $satang::hero($cancelling->remainingSatang()) }}</div>
-                    @if ($cancelling->settledSatang > 0)
-                        <div class="mt-1 text-text-secondary">เงินที่ชำระแล้วยังอยู่ในบัญชี ยอดที่เหลือจะไม่นับเป็นยอดค้าง</div>
-                    @else
-                        <div class="mt-1 text-text-secondary">ยกเลิกรายการนี้ ยอดจะไม่นับเป็นยอดค้าง</div>
+            <flux:text>{{ $settling->counterpartyName }} · ครบกำหนด {{ $satang::thaiDate($settling->dueDate) }}</flux:text>
+            <dl class="flex flex-col gap-1 text-sm">
+                <div class="flex flex-wrap justify-between gap-2"><dt>ยอดเต็ม</dt><dd class="min-w-0 text-end"><x-ds.money :satang="$settling->amountSatang" mode="reference" /></dd></div>
+                <div class="flex flex-wrap justify-between gap-2"><dt>คงค้าง</dt><dd class="min-w-0 text-end"><x-ds.money :satang="$settling->remainingSatang()" mode="reference" /></dd></div>
+            </dl>
+            <x-ds.field wire:model.live.debounce.300ms="cash" name="cash" :label="$settling->direction === 'payable' ? 'เงินที่จ่ายจริง (฿)' : 'เงินที่รับจริง (฿)'" type="text" inputmode="decimal" placeholder="0.00" data-testid="pending-settle-cash" />
+            <x-ds.field wire:model.live.debounce.300ms="wht" name="wht" :label="$settling->direction === 'payable' ? 'ภาษีหัก ณ ที่จ่าย (ไม่บังคับ)' : 'ภาษีที่ลูกค้าหักไว้ (ไม่บังคับ)'" type="text" inputmode="decimal" description="เว้นว่าง = ไม่ระบุ" data-testid="pending-settle-wht" />
+            <div class="text-sm" aria-live="polite" data-testid="pending-settle-count">
+                @if ($left !== null)
+                    @if ($tax > 0)
+                        <div>นับเป็นยอดที่{{ $settling->direction === 'payable' ? 'จ่าย' : 'รับ' }} <x-ds.money :satang="$counted" mode="reference" /></div>
                     @endif
-                </div>
-            @endif
-            <flux:error name="cancel" />
-            <div class="flex flex-wrap justify-end gap-2">
-                <flux:modal.close><flux:button variant="ghost" type="button">ไม่ยกเลิก</flux:button></flux:modal.close>
-                <span role="status" wire:loading wire:target="submitCancel">กำลังบันทึก</span>
-                <flux:button type="submit" wire:loading.attr="disabled" wire:target="submitCancel" variant="primary" :disabled="! $writable" data-testid="pending-cancel-submit">ยืนยันยกเลิกรายการ</flux:button>
-            </div>
-        </form>
-    </flux:modal>
-
-    <flux:modal name="pending-settle" variant="flyout" class="w-full max-w-full! lg:max-w-lg! p-4! border-t-4 border-t-caution!" data-testid="pending-settle">
-        <form wire:submit="submitSettle" class="flex flex-col gap-4">
-            <div class="pe-12">
-                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
-                <flux:heading tabindex="-1" autofocus size="lg" level="3" class="mt-1">{{ $settling?->direction === 'payable' ? 'บันทึกจ่าย' : 'บันทึกรับชำระ' }}</flux:heading>
-            </div>
-            @if ($settling)
-                @if ($settling->direction !== $snapshot['direction'] || $settling->counterpartyId !== $snapshot['counterparty'])
-                    <flux:text role="alert">ประเภทหรือคู่ค้าเปลี่ยนแล้ว ปิดหน้าต่างแล้วเปิดรายการใหม่เพื่อตรวจสอบ</flux:text>
-                @endif
-                <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm" data-testid="pending-settle-echo-tenant">บันทึกเข้าบัญชี (● {{ $tenant->badgeLabel() }})</div>
-                <flux:text>{{ $settling->counterpartyName }} · ครบกำหนด {{ $satang::thaiDate($settling->dueDate) }}</flux:text>
-                <dl class="flex flex-col gap-1 text-sm">
-                    <div class="flex flex-wrap justify-between gap-2"><dt>ยอดเต็ม</dt><dd class="money min-w-0 text-end wrap-anywhere">{{ $satang::hero($settling->amountSatang) }}</dd></div>
-                    <div class="flex flex-wrap justify-between gap-2"><dt>คงค้าง</dt><dd class="money min-w-0 text-end wrap-anywhere">{{ $satang::hero($settling->remainingSatang()) }}</dd></div>
-                </dl>
-                <flux:input wire:model.live.debounce.300ms="cash" name="cash" label="{{ $settling->direction === 'payable' ? 'เงินที่จ่ายจริง (฿)' : 'เงินที่รับจริง (฿)' }}" type="text" inputmode="decimal" placeholder="0.00" data-testid="pending-settle-cash" />
-                <flux:input wire:model.live.debounce.300ms="wht" name="wht" label="{{ $settling->direction === 'payable' ? 'ภาษีหัก ณ ที่จ่าย (ไม่บังคับ)' : 'ภาษีที่ลูกค้าหักไว้ (ไม่บังคับ)' }}" type="text" inputmode="decimal" placeholder="เว้นว่าง = ไม่ระบุ" data-testid="pending-settle-wht" />
-                <div class="text-sm" aria-live="polite" data-testid="pending-settle-count">
-                    @if ($left !== null)
-                        @if ($tax > 0)
-                            <div>นับเป็นยอดที่{{ $settling->direction === 'payable' ? 'จ่าย' : 'รับ' }} <span class="money">{{ $satang::hero($counted) }}</span></div>
-                        @endif
-                        @if ($left < 0)
-                            เงินรวมภาษีเกินยอดคงค้าง {{ $satang::hero($settling->remainingSatang()) }}
-                        @else
-                            <div>คงค้างหลังบันทึก <span class="money">{{ $satang::hero($left) }}</span></div>
-                            @if ($left > 0)
-                                @if ($left === $settling->expectedWhtSatang - $paidTax - $tax)
-                                    ยังคงค้าง {{ $satang::hero($left) }} ถ้าเป็นภาษีที่หักไว้ ให้ใส่ในช่องภาษีหัก ณ ที่จ่าย
-                                @else
-                                    ชำระบางส่วน จะคงค้าง {{ $satang::hero($left) }}
-                                @endif
+                    @if ($left < 0)
+                        เงินรวมภาษีเกินยอดคงค้าง <x-ds.money :satang="$settling->remainingSatang()" mode="reference" />
+                    @else
+                        <div>คงค้างหลังบันทึก <x-ds.money :satang="$left" mode="reference" /></div>
+                        @if ($left > 0)
+                            @if ($left === $settling->expectedWhtSatang - $paidTax - $tax)
+                                ยังคงค้าง <x-ds.money :satang="$left" mode="reference" /> ถ้าเป็นภาษีที่หักไว้ ให้ใส่ในช่องภาษีหัก ณ ที่จ่าย
+                            @else
+                                ชำระบางส่วน จะคงค้าง <x-ds.money :satang="$left" mode="reference" />
                             @endif
                         @endif
                     @endif
-                </div>
-                <div>
-                    <flux:button type="button" variant="ghost" wire:click="$toggle('tax_open')" class="min-h-11! max-w-full whitespace-normal! text-start" aria-expanded="{{ $tax_open ? 'true' : 'false' }}" data-testid="pending-vat-toggle">
-                        {{ $tax_open ? '▾' : '▸' }} VAT {{ $vat === '' ? '(ไม่บังคับ)' : ($vatAmount === null ? 'ตรวจยอด VAT' : ($vatAmount === 0 ? 'ไม่มี' : $satang::hero($vatAmount))) }}
-                    </flux:button>
-                    @if ($tax_open)
-                        <div class="mt-3 flex flex-col gap-3 rounded-lg border border-border-subtle p-3">
-                            <flux:input wire:model.live.debounce.300ms="vat" name="vat" label="VAT ของการชำระครั้งนี้ (฿)" type="text" inputmode="decimal" placeholder="ว่าง = ไม่ระบุ, 0 = ไม่มี VAT" data-testid="pending-vat" />
-                            <flux:text size="sm" class="text-text-secondary">รวมอยู่ในยอดเต็มแล้ว ไม่เปลี่ยนเงินที่{{ $settling->direction === 'payable' ? 'จ่าย' : 'รับ' }}หรือยอดคงค้าง ว่าง = ไม่ระบุ, 0 = ไม่มี VAT
-                                @if ($left > 0) ใส่เฉพาะ VAT ของการชำระครั้งนี้ ไม่ใช่ทั้งบิล @endif</flux:text>
-                        </div>
-                    @endif
-                </div>
-                <flux:select wire:model.live="settlement_account_id" name="settlement_account_id" label="บัญชีเงินจริง" data-testid="pending-settle-account">
-                    <option value="">เลือกบัญชีเงินจริง</option>
-                    @foreach ($accounts as $acc)
-                        <option value="{{ $acc->id }}">{{ $acc->name }} ({{ $satang::hero($acc->balanceSatang) }})</option>
-                    @endforeach
-                </flux:select>
-                <flux:input wire:model.live="settlement_date" name="settlement_date" label="{{ $settling->direction === 'payable' ? 'วันที่จ่าย' : 'วันที่รับ' }}" type="date" />
-                <flux:text>{{ $satang::thaiDate($settlement_date) }}</flux:text>
-                <flux:input wire:model.live.debounce.300ms="settlement_description" name="settlement_description" label="หมายเหตุ (ไม่บังคับ)" type="text" maxlength="200" />
-                @if ($account)
-                    <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm" data-testid="pending-settle-balance">
-                        <div>{{ $account->name }}</div>
-                        @if ($cashAmount > 0)
-                            <div class="money text-end">{{ $satang::hero($account->balanceSatang) }} → {{ $satang::hero($account->balanceSatang + ($settling->direction === 'payable' ? -$cashAmount : $cashAmount)) }}</div>
-                        @endif
+                @endif
+            </div>
+            <div>
+                <flux:button type="button" variant="ghost" wire:click="$toggle('tax_open')" class="min-h-11! max-w-full whitespace-normal! text-start" aria-expanded="{{ $tax_open ? 'true' : 'false' }}" data-testid="pending-vat-toggle">
+                    {{ $tax_open ? '▾' : '▸' }} VAT @if ($vat === '') (ไม่บังคับ) @elseif ($vatAmount === null) ตรวจยอด VAT @else <x-ds.money :satang="$vatAmount" mode="vat" /> @endif
+                </flux:button>
+                @if ($tax_open)
+                    <div class="mt-3 flex flex-col gap-3 rounded-lg border border-border-subtle p-3">
+                        <x-ds.field optional wire:model.live.debounce.300ms="vat" name="vat" label="VAT ของการชำระครั้งนี้ (฿)" type="text" inputmode="decimal" description="ว่าง = ไม่ระบุ, 0 = ไม่มี VAT" data-testid="pending-vat" />
+                        <flux:text size="sm" class="text-text-secondary">รวมอยู่ในยอดเต็มแล้ว ไม่เปลี่ยนเงินที่{{ $settling->direction === 'payable' ? 'จ่าย' : 'รับ' }}หรือยอดคงค้าง ว่าง = ไม่ระบุ, 0 = ไม่มี VAT
+                            @if ($left > 0) ใส่เฉพาะ VAT ของการชำระครั้งนี้ ไม่ใช่ทั้งบิล @endif</flux:text>
                     </div>
                 @endif
-                @if ($settling->direction === 'payable')
-                    <flux:text size="sm" class="text-text-secondary">เป็นการบันทึกเงินที่จ่ายไปแล้ว เสมียนไม่ได้โอนเงินให้</flux:text>
-                @endif
-            @endif
-            @if ($readError)<flux:text>{{ $readError }}</flux:text>@endif
-            <div wire:loading wire:target="submitSettle" role="status">กำลังบันทึก</div>
-            <div class="flex flex-wrap justify-end gap-2">
-                <flux:modal.close><flux:button variant="ghost" type="button">ยกเลิก</flux:button></flux:modal.close>
-                <flux:button type="submit" variant="primary" wire:loading.attr="disabled" :disabled="! $writable || ! $settling?->isOpen() || $left < 0 || $settling->direction !== ($snapshot['direction'] ?? null) || $settling->counterpartyId !== ($snapshot['counterparty'] ?? null)" data-testid="pending-settle-submit">{{ $settling?->direction === 'payable' ? 'บันทึกจ่าย' : 'บันทึกรับชำระ' }}</flux:button>
             </div>
-        </form>
-    </flux:modal>
+            <x-ds.field control="select" wire:model.live="settlement_account_id" name="settlement_account_id" label="บัญชีเงินจริง" data-testid="pending-settle-account">
+                <option value="">เลือกบัญชีเงินจริง</option>
+                @foreach ($accounts as $acc)
+                    <option value="{{ $acc->id }}">{{ $acc->name }} ({{ $satang::hero($acc->balanceSatang) }})</option>
+                @endforeach
+            </x-ds.field>
+            <x-ds.field wire:model.live="settlement_date" name="settlement_date" :label="$settling->direction === 'payable' ? 'วันที่จ่าย' : 'วันที่รับ'" type="date" />
+            <x-ds.field wire:model.live.debounce.300ms="settlement_description" name="settlement_description" label="หมายเหตุ (ไม่บังคับ)" type="text" maxlength="200" />
+            @if ($account)
+                <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm" data-testid="pending-settle-balance">
+                    <div>{{ $account->name }}</div>
+                    @if ($cashAmount > 0)
+                        <div class="mt-1 min-w-0 text-end"><x-ds.money :satang="$account->balanceSatang" mode="reference" /> → <x-ds.money :satang="$account->balanceSatang + ($settling->direction === 'payable' ? -$cashAmount : $cashAmount)" mode="reference" /></div>
+                    @endif
+                </div>
+            @endif
+            @if ($settling->direction === 'payable')
+                <flux:text size="sm" class="text-text-secondary">เป็นการบันทึกเงินที่จ่ายไปแล้ว เสมียนไม่ได้โอนเงินให้</flux:text>
+            @endif
+        @endif
+        @if ($readError)<flux:text>{{ $readError }}</flux:text>@endif
+    </x-ds.confirm>
 </div>

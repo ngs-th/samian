@@ -115,13 +115,19 @@ final class Satang
      */
     public static function aria(int $satang): string
     {
+        $words = $satang < 0 ? 'จ่ายออก' : ($satang === 0 ? 'ยอดศูนย์' : 'รับเข้า');
+
+        return $words.' '.self::words($satang);
+    }
+
+    public static function words(int $satang): string
+    {
         $baht = intdiv(abs($satang), 100);
         $st = abs($satang) % 100;
-        $words = $satang < 0 ? 'จ่ายออก' : ($satang === 0 ? 'ยอดศูนย์' : 'รับเข้า');
         $bahtText = self::thaiNumber($baht).'บาท';
         $stText = $st === 0 ? 'ถ้วน' : self::thaiNumber($st).'สตางค์';
 
-        return $words.' '.$bahtText.$stText;
+        return $bahtText.$stText;
     }
 
     /**

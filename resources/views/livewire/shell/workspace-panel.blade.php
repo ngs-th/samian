@@ -4,7 +4,7 @@
             <form wire:submit="create" class="flex flex-col gap-4" data-testid="ws-add-form" data-ws-add-form>
                 <flux:heading size="lg" level="2" id="ws-add-title" autofocus tabindex="-1" data-testid="ws-add-title">{{ $typeTitle }}</flux:heading>
 
-                <flux:input wire:model="name" label="ชื่อบัญชี" type="text" maxlength="80" autocomplete="off" data-testid="ws-add-name" />
+                <x-ds.field wire:model="name" label="ชื่อบัญชี" type="text" maxlength="80" autocomplete="off" data-testid="ws-add-name" />
 
                 @if ($addError)
                     <flux:callout variant="danger" data-danger icon="exclamation-triangle" data-testid="ws-add-error">

@@ -4,15 +4,15 @@
     {{-- Filters (W-04) --}}
     <div class="mb-4 flex flex-col gap-3">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <flux:input wire:model.live.debounce.300ms="q" placeholder="ค้นหารายการ คู่ค้า…" icon="magnifying-glass" aria-label="ค้นหารายการ" data-testid="filter-q" />
-            <flux:input wire:model.live="from" type="date" aria-label="วันที่เริ่มต้น" data-testid="filter-from" />
-            <flux:input wire:model.live="to" type="date" aria-label="วันที่สิ้นสุด" data-testid="filter-to" />
-            <flux:select wire:model.live="account_id" aria-label="กรองตามบัญชี" data-testid="filter-account">
+            <x-ds.field filter type="search" wire:model.live.debounce.300ms="q" placeholder="ค้นหารายการ คู่ค้า…" icon="magnifying-glass" label="ค้นหารายการ" data-testid="filter-q" />
+            <x-ds.field filter wire:model.live="from" type="date" label="วันที่เริ่มต้น" data-testid="filter-from" />
+            <x-ds.field filter wire:model.live="to" type="date" label="วันที่สิ้นสุด" data-testid="filter-to" />
+            <x-ds.field filter control="select" wire:model.live="account_id" label="กรองตามบัญชี" data-testid="filter-account">
                 <option value="">ทุกบัญชี</option>
                 @foreach ($allAccounts as $acc)
                     <option value="{{ $acc->id }}">{{ $acc->name }}@if ($acc->isClosed()) (ปิดแล้ว)@endif</option>
                 @endforeach
-            </flux:select>
+            </x-ds.field>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="กรองตามชนิด">
@@ -35,6 +35,7 @@
     {{-- Loading skeleton while filters/page fetch --}}
     <div wire:loading.delay.short data-testid="transactions-skeleton" class="flex flex-col gap-3">
         <flux:card class="dark:bg-surface-raised!">
+            <span role="status" class="text-sm text-text-secondary">กำลังโหลดรายการ…</span>
             <flux:skeleton.group animate="pulse" class="flex flex-col gap-3">
                 <flux:skeleton.line class="w-1/3" />
                 <flux:skeleton.line class="w-2/3" />
@@ -45,26 +46,11 @@
 
     <div wire:loading.remove.delay.short>
         @if ($readError !== null)
-            <flux:callout variant="danger" data-danger icon="exclamation-triangle" heading="โหลดรายการไม่สำเร็จ" data-testid="transactions-error">
-                <flux:text>{{ $readError }}</flux:text>
-                <flux:button variant="ghost" size="sm" wire:click="$refresh" class="mt-2">ลองอีกครั้ง</flux:button>
-            </flux:callout>
+            <x-ds.empty title="โหลดรายการไม่สำเร็จ" data-testid="transactions-error" state="error" />
         @elseif ($result['items'] === [] && $result['total'] === 0 && $filtersActive)
-            <flux:card class="dark:bg-surface-raised!" data-testid="filter-empty">
-                <flux:text>ไม่พบรายการตามเงื่อนไขนี้</flux:text>
-                <div class="mt-3">
-                    <flux:button variant="outline" size="sm" wire:click="clearFilters">ล้างตัวกรอง</flux:button>
-                </div>
-            </flux:card>
+            <x-ds.empty title="ไม่พบรายการตามเงื่อนไขนี้" data-testid="filter-empty" state="filtered" />
         @elseif ($result['items'] === [])
-            <flux:card class="dark:bg-surface-raised!" data-testid="transactions-empty">
-                <flux:text>ยังไม่มีรายการ</flux:text>
-                @if ($writable)
-                    <div class="mt-3">
-                        <flux:button variant="primary" icon="plus" wire:click="openRecord('income')" class="h-auto! min-h-10 max-w-full whitespace-normal! py-2">บันทึกรายการแรก</flux:button>
-                    </div>
-                @endif
-            </flux:card>
+            <x-ds.empty title="ยังไม่มีรายการ" description="บันทึกรายรับหรือรายจ่ายเพื่อเริ่มติดตามยอดเงิน" data-testid="transactions-empty" action="openRecord('income')" button="บันทึกรายการแรก" :read-only="! $writable" />
         @else
             {{-- Desktop table (md and up) --}}
             <flux:card class="hidden lg:block dark:bg-surface-raised!">
@@ -77,7 +63,7 @@
                     </flux:table.columns>
                     <flux:table.rows>
                         @foreach ($result['items'] as $tx)
-                            @php $isRev = $tx->isReversed(); $neg = $tx->signedSatang < 0; @endphp
+                            @php $isRev = $tx->isReversed(); @endphp
                             <flux:table.row wire:key="tx-row-{{ $tx->id }}" data-testid="tx-row-{{ $tx->id }}" data-tx-id="{{ $tx->id }}" class="cursor-pointer" wire:click="openDetail({{ $tx->id }})">
                                 <flux:table.cell class="whitespace-nowrap">{{ \App\Domain\Ledger\Satang::thaiDate($tx->effectiveDate) }}</flux:table.cell>
                                 <flux:table.cell class="min-w-0">
@@ -105,14 +91,12 @@
                                 </flux:table.cell>
                                 <flux:table.cell align="end">
                                     <div class="flex flex-col items-end">
-                                        <span class="money whitespace-nowrap {{ $isRev ? 'line-through text-text-secondary' : ($neg ? 'text-negative' : 'text-positive') }}"
-                                            data-testid="tx-amount-{{ $tx->id }}"
-                                            aria-label="{{ \App\Domain\Ledger\Satang::aria($tx->signedSatang) }}">{{ \App\Domain\Ledger\Satang::signed($tx->signedSatang) }}</span>
+                                        <x-ds.money :satang="$tx->signedSatang" :mode="$tx->kind === 'transfer' ? ($account_id !== '' ? 'leg' : 'transfer') : $tx->kind" :reversed="$tx->isReversed()" data-testid="tx-amount-{{ $tx->id }}" />
                                         @if ($tx->isReversed())
-                                            <span class="mt-0.5 whitespace-nowrap text-xs text-text-secondary" data-testid="tx-reversed-tag-{{ $tx->id }}">กลับรายการแล้ว</span>
+                                            <x-ds.status data-testid="tx-reversed-tag-{{ $tx->id }}">กลับรายการแล้ว</x-ds.status>
                                         @endif
                                         @if ($tx->hasTax())
-                                            <span class="money mt-0.5 whitespace-nowrap text-xs text-text-secondary" data-testid="tx-tax-{{ $tx->id }}">VAT {{ $tx->vatSatang !== null ? \App\Domain\Ledger\Satang::toDisplay($tx->vatSatang) : '—' }} · WHT {{ $tx->whtSatang !== null ? \App\Domain\Ledger\Satang::toDisplay($tx->whtSatang) : '—' }}</span>
+                                            <span class="mt-0.5 max-w-full text-end text-xs text-text-secondary" data-testid="tx-tax-{{ $tx->id }}">VAT <x-ds.money :satang="$tx->vatSatang" mode="vat" /> · WHT <x-ds.money :satang="$tx->whtSatang" mode="wht" /></span>
                                         @endif
                                     </div>
                                 </flux:table.cell>
@@ -125,21 +109,20 @@
             {{-- Mobile 2-line list (< md) --}}
             <div class="flex flex-col gap-3 lg:hidden">
                 @foreach ($result['items'] as $tx)
-                    @php $isRev = $tx->isReversed(); $neg = $tx->signedSatang < 0; @endphp
+                    @php $isRev = $tx->isReversed(); @endphp
                     <button type="button" wire:key="tx-mobile-{{ $tx->id }}" data-testid="tx-mobile-{{ $tx->id }}" wire:click="openDetail({{ $tx->id }})"
-                        class="flex w-full items-start justify-between gap-3 rounded-xl border border-border-subtle bg-surface-raised p-3 text-start">
+                        class="flex w-full flex-wrap items-start justify-between gap-3 rounded-xl border border-border-subtle bg-surface-raised p-3 text-start">
                         <div class="min-w-0 flex-1">
                             <div class="truncate text-sm font-medium {{ $isRev ? 'line-through text-text-secondary' : '' }}">{{ $tx->description !== '' ? $tx->description : $tx->kindLabel() }}</div>
                             <div class="mt-0.5 text-xs text-text-secondary">{{ \App\Domain\Ledger\Satang::thaiDate($tx->effectiveDate) }} · {{ $tx->kindLabel() }} · {{ $tx->transferRoute() ?? $tx->accountName }}@if ($tx->counterpartyName) · {{ $tx->counterpartyName }}@endif</div>
                             @if ($tx->isReversed())
-                                <div class="mt-1 text-xs text-text-secondary">กลับรายการแล้ว</div>
+                                <x-ds.status>กลับรายการแล้ว</x-ds.status>
                             @endif
                         </div>
-                        <div class="flex shrink-0 flex-col items-end">
-                            <span class="money whitespace-nowrap text-sm {{ $isRev ? 'line-through text-text-secondary' : ($neg ? 'text-negative' : 'text-positive') }}"
-                                aria-label="{{ \App\Domain\Ledger\Satang::aria($tx->signedSatang) }}">{{ \App\Domain\Ledger\Satang::signed($tx->signedSatang) }}</span>
+                        <div class="flex min-w-0 max-w-full flex-col items-end">
+                            <x-ds.money :satang="$tx->signedSatang" :mode="$tx->kind === 'transfer' ? ($account_id !== '' ? 'leg' : 'transfer') : $tx->kind" :reversed="$tx->isReversed()" />
                             @if ($tx->hasTax())
-                                <span class="money mt-0.5 whitespace-nowrap text-xs text-text-secondary">VAT {{ $tx->vatSatang !== null ? \App\Domain\Ledger\Satang::toDisplay($tx->vatSatang) : '—' }} · WHT {{ $tx->whtSatang !== null ? \App\Domain\Ledger\Satang::toDisplay($tx->whtSatang) : '—' }}</span>
+                                <span class="mt-0.5 max-w-full text-end text-xs text-text-secondary">VAT <x-ds.money :satang="$tx->vatSatang" mode="vat" /> · WHT <x-ds.money :satang="$tx->whtSatang" mode="wht" /></span>
                             @endif
                         </div>
                     </button>
@@ -174,19 +157,19 @@
                 </div>
 
                 <dl class="grid grid-cols-1 lg:grid-cols-[7rem_minmax(0,1fr)] wrap-anywhere gap-x-3 gap-y-2 text-sm">
-                    <dt class="text-text-secondary">ชนิด</dt><dd>{{ $d->kindLabel() }}@if ($d->isReversed()) · <span class="text-text-secondary">กลับรายการแล้ว</span>@endif</dd>
+                    <dt class="text-text-secondary">ชนิด</dt><dd>{{ $d->kindLabel() }}@if ($d->isReversed()) · <x-ds.status>กลับรายการแล้ว</x-ds.status>@endif</dd>
                     <dt class="text-text-secondary">บัญชี</dt><dd>{{ $d->transferRoute() ?? $d->accountName }}</dd>
                     @if ($d->counterpartyName)
                         <dt class="text-text-secondary">คู่ค้า</dt><dd data-testid="tx-detail-counterparty">{{ $d->counterpartyName }}</dd>
                     @endif
-                    <dt class="text-text-secondary">ยอด</dt><dd><span class="money wrap-anywhere {{ $d->isReversed() ? 'line-through text-text-secondary' : ($d->signedSatang < 0 ? 'text-negative' : 'text-positive') }}">{{ \App\Domain\Ledger\Satang::signed($d->signedSatang) }}</span></dd>
+                    <dt class="text-text-secondary">ยอด</dt><dd class="text-end"><x-ds.money :satang="$d->signedSatang" :mode="$d->kind === 'transfer' ? ($account_id !== '' ? 'leg' : 'transfer') : $d->kind" :reversed="$d->isReversed()" /></dd>
                     <dt class="text-text-secondary">วันที่มีผล</dt><dd>{{ \App\Domain\Ledger\Satang::thaiDate($d->effectiveDate) }}</dd>
                     @if ($d->bucketName)
                         <dt class="text-text-secondary">กระเป๋าจัดสรร</dt><dd>{{ $d->bucketName }}</dd>
                     @endif
                     @if ($d->kind !== 'transfer')
-                        <dt class="text-text-secondary">VAT</dt><dd class="money">{{ $d->vatSatang !== null ? '฿ '.\App\Domain\Ledger\Satang::toDisplay($d->vatSatang) : '—' }}</dd>
-                        <dt class="text-text-secondary">WHT</dt><dd class="money">{{ $d->whtSatang !== null ? '฿ '.\App\Domain\Ledger\Satang::toDisplay($d->whtSatang) : '—' }}</dd>
+                        <dt class="text-text-secondary">VAT</dt><dd class="text-end"><x-ds.money :satang="$d->vatSatang" mode="vat" /></dd>
+                        <dt class="text-text-secondary">WHT</dt><dd class="text-end"><x-ds.money :satang="$d->whtSatang" mode="wht" /></dd>
                     @endif
                     <dt class="text-text-secondary">ที่มา</dt><dd>{{ $d->source === 'pending_settlement' ? 'ชำระรายการค้าง' : 'มือ (manual)' }}</dd>
                     @if ($d->reversesId !== null)
@@ -196,7 +179,7 @@
                         <dt class="text-text-secondary">ถูกกลับโดย</dt><dd>รายการ #{{ $detail['reversedBy']->id }}</dd>
                     @endif
                     @if ($sib)
-                        <dt class="text-text-secondary">ขาอีกด้าน</dt><dd>#{{ $sib->id }} · {{ $sib->accountName }} {{ \App\Domain\Ledger\Satang::signed($sib->signedSatang) }}</dd>
+                        <dt class="text-text-secondary">ขาอีกด้าน</dt><dd>#{{ $sib->id }} · {{ $sib->accountName }} <x-ds.money :satang="$sib->signedSatang" mode="leg" /></dd>
                     @endif
                     @if ($d->taxEventId)
                         <dt class="text-text-secondary">รหัสเหตุการณ์ภาษี</dt><dd class="break-all text-xs">{{ $d->taxEventId }}</dd>
@@ -205,7 +188,7 @@
 
                 <div class="mt-2 flex flex-wrap justify-end gap-2">
                     @if ($writable && ! $d->isReversed() && $d->kind !== 'reversal')
-                        <flux:button variant="outline" icon="arrow-uturn-left" wire:click="openReverse({{ $d->id }})" data-testid="detail-reverse-btn">กลับรายการ</flux:button>
+                        <flux:button variant="outline" class="border-border-control!" icon="arrow-uturn-left" wire:click="openReverse({{ $d->id }})" data-testid="detail-reverse-btn">กลับรายการ</flux:button>
                     @endif
                     @if ($writable && $d->isReversed() && $d->source === 'pending_settlement')
                         <flux:button variant="primary" :href="route('tenant.pending', ['tenant' => $tenant->id, 'direction' => $d->kind === 'income' ? 'receivable' : 'payable'])">ไปที่รายการค้าง</flux:button>
@@ -228,203 +211,153 @@
     </flux:modal>
 
     {{-- Reverse confirm modal --}}
-    <flux:modal name="tx-reverse" class="w-full max-w-lg border-t-4 border-t-caution!">
-        <form data-money="submitReverse" data-request="{{ $reverseRequest }}" data-ws-draft x-on:submit.prevent class="flex flex-col gap-4">
-            <x-write-outcome />
-            <div data-money-fields class="flex min-w-0 flex-col gap-4">
-            <div>
-                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
-                <flux:heading size="lg" level="3" class="mt-1">กลับรายการ</flux:heading>
+    <x-ds.confirm name="tx-reverse" :tenant="$tenant" method="submitReverse" title="กลับรายการ" :request-id="$reverseRequest" danger button="ยืนยันกลับรายการ" error-key="reversal">
+        @if ($reversing)
+            <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm" data-testid="reverse-echo">
+                <div>{{ $reversing->kindLabel() }} · {{ $reversing->description !== '' ? $reversing->description : $reversing->kindLabel() }}</div>
+                <div class="mt-1">{{ $reversing->accountName }}@if ($reversing->counterpartAccountName) ↔ {{ $reversing->counterpartAccountName }}@endif</div>
+                <div class="mt-1">ยอดเดิม <x-ds.money :satang="$reversing->signedSatang" mode="reference" /> → สร้างรายการกลับที่ผูกกับ #{{ $reversing->id }} (รายการเดิมไม่ถูกลบ)</div>
             </div>
-            <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm">
-                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
-            </div>
-            @if ($reversing)
-                <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm" data-testid="reverse-echo">
-                    <div>{{ $reversing->kindLabel() }} · {{ $reversing->description !== '' ? $reversing->description : $reversing->kindLabel() }}</div>
-                    <div class="mt-1">{{ $reversing->accountName }}@if ($reversing->counterpartAccountName) ↔ {{ $reversing->counterpartAccountName }}@endif</div>
-                    <div class="mt-1">ยอดเดิม <span class="money">{{ \App\Domain\Ledger\Satang::signed($reversing->signedSatang) }}</span> → สร้างรายการกลับที่ผูกกับ #{{ $reversing->id }} (รายการเดิมไม่ถูกลบ)</div>
-                </div>
-                @if ($pendingPreview)
-                    <div class="wrap-anywhere text-sm" data-testid="pending-reversal-preview">
-                        @if ($pendingPreview['item']->status === 'cancelled')
-                            รายการค้างที่ยกเลิกแล้วจะไม่กลับมาเป็นยอดค้าง
-                        @else
-                            คงค้างของ {{ $pendingPreview['item']->counterpartyName }} จะกลับเป็น <span class="money">{{ \App\Domain\Ledger\Satang::hero($pendingPreview['remaining']) }}</span>
-                        @endif
-                        @if ($reversing->whtSatang)
-                            <div>ภาษีหัก ณ ที่จ่าย {{ \App\Domain\Ledger\Satang::hero($reversing->whtSatang) }} ถูกกลับด้วย</div>
-                        @endif
-                        @if ($reversing->vatSatang !== null)
-                            <div>VAT {{ \App\Domain\Ledger\Satang::hero($reversing->vatSatang) }} ถูกกลับด้วย</div>
-                        @endif
-                    </div>
-                @endif
-                <flux:input wire:model="reversal_date" label="วันที่มีผลของรายการกลับ" type="date" />
-            @endif
-            <flux:error name="reversal" />
-            <div class="flex flex-wrap justify-end gap-2">
-                <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
-                </flux:modal.close>
-                <flux:button type="submit" variant="primary" :disabled="$tenant->readOnly() || $reverseRequest === ''">ยืนยันกลับรายการ</flux:button>
-            </div>
-            </div>
-        </form>
-    </flux:modal>
-
-    {{-- W-05 record form --}}
-    <flux:modal name="record-entry" class="w-full max-w-lg border-t-4 border-t-caution!">
-        <form data-money="submitRecord" data-request="{{ $recordRequest }}" data-ws-draft x-on:submit.prevent class="flex flex-col gap-4">
-            <x-write-outcome />
-            <div data-money-fields class="flex min-w-0 flex-col gap-4">
-            <div>
-                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
-                <flux:heading size="lg" level="3" class="mt-1">บันทึกรายการ</flux:heading>
-            </div>
-            <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm" data-testid="record-echo-tenant">
-                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
-            </div>
-
-            @if (! $writable)
-                <flux:callout data-info variant="warning" icon="exclamation-triangle" data-testid="record-readonly-callout">
-                    <flux:text>บัญชีนี้อยู่ในโหมดอ่านอย่างเดียว บันทึกรายการไม่ได้</flux:text>
-                </flux:callout>
-            @endif
-            @error('record')
-                <flux:callout variant="danger" data-danger icon="exclamation-triangle" data-testid="record-error-callout">
-                    <flux:text>{{ $message }}</flux:text>
-                </flux:callout>
-            @enderror
-
-            <flux:radio.group wire:model.live="entry_type" variant="segmented" label="ชนิดรายการ" data-testid="entry-type" data-wrap-group>
-                <flux:radio value="income" label="รับ" />
-                <flux:radio value="expense" label="จ่าย" />
-                <flux:radio value="transfer" label="โอน" />
-            </flux:radio.group>
-
-            <flux:input wire:model.live.debounce.300ms="amount" label="{{ $entry_type === 'transfer' ? 'ยอดโอน (฿)' : 'ยอดเงินที่เข้าออกจริง (฿)' }}" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" data-testid="record-amount" />
-
-            @if ($entry_type === 'transfer')
-                <div>
-                    <flux:select wire:model.live="transfer_from" label="จากบัญชี" data-testid="record-transfer-from">
-                        <option value="">เลือกบัญชีต้นทาง</option>
-                        @foreach ($accounts as $acc)
-                            <option value="{{ $acc->id }}">{{ $acc->name }} ({{ \App\Domain\Ledger\Satang::hero($acc->balanceSatang) }})</option>
-                        @endforeach
-                    </flux:select>
-                </div>
-                <div wire:key="transfer-destination-{{ $transfer_from }}">
-                    <flux:select wire:model.live="transfer_to" label="ไปบัญชี" data-testid="record-transfer-to">
-                        <option value="">เลือกบัญชีปลายทาง</option>
-                        @foreach ($accounts as $acc)
-                            @if ((string) $acc->id !== (string) $transfer_from)
-                                <option value="{{ $acc->id }}">{{ $acc->name }} ({{ \App\Domain\Ledger\Satang::hero($acc->balanceSatang) }})</option>
-                            @endif
-                        @endforeach
-                    </flux:select>
-                </div>
-            @else
-                <div>
-                    <flux:select wire:model.live="form_account_id" label="บัญชีเงินจริง" data-testid="record-account">
-                        <option value="">เลือกบัญชีเงินจริง</option>
-                        @foreach ($accounts as $acc)
-                            <option value="{{ $acc->id }}">{{ $acc->name }} ({{ \App\Domain\Ledger\Satang::hero($acc->balanceSatang) }})</option>
-                        @endforeach
-                    </flux:select>
-                </div>
-            @endif
-
-            <div>
-                <flux:input wire:model.live="effective_date" label="วันที่มีผล" type="date" data-testid="record-date" />
-            </div>
-
-            @if ($entry_type === 'expense')
-                <div>
-                    <flux:select wire:model.live="bucket_id" label="กระเป๋าจัดสรร (ไม่บังคับ)" data-testid="record-bucket">
-                        <option value="">— ไม่ผูกกระเป๋า —</option>
-                        @foreach ($buckets as $b)
-                            <option value="{{ $b->id }}">{{ $b->name }} ({{ \App\Domain\Ledger\Satang::hero($b->balanceSatang) }})</option>
-                        @endforeach
-                    </flux:select>
-                </div>
-            @endif
-
-            @if ($entry_type !== 'transfer')
-                <div>
-                    <flux:select wire:model.live="counterparty_id" label="คู่ค้า (ไม่บังคับ)" data-testid="record-counterparty">
-                        <option value="">— ไม่ผูกคู่ค้า —</option>
-                        @foreach ($counterparties as $cp)
-                            <option value="{{ $cp->id }}">{{ $cp->name }}@if ($cp->isArchived()) (เก็บถาวร)@endif</option>
-                        @endforeach
-                    </flux:select>
-                </div>
-            @endif
-
-            <flux:input wire:model.live.debounce.300ms="description" label="หมายเหตุ" type="text" maxlength="200" placeholder="เช่น ค่าที่ปรึกษา ลูกค้า ก" data-testid="record-description" />
-
-            @if ($entry_type !== 'transfer')
-                <div>
-                    <button type="button" wire:click="$toggle('tax_open')" class="text-sm underline" aria-expanded="{{ $tax_open ? 'true' : 'false' }}" data-testid="tax-toggle">
-                        {{ $tax_open ? '▾' : '▸' }} ภาษี (ไม่บังคับ)
-                    </button>
-                    @if ($tax_open)
-                        <div class="mt-3 flex flex-col gap-3 rounded-lg border border-border-subtle p-3" data-testid="tax-section">
-                            <flux:input wire:model.live.debounce.300ms="tax_base" label="ฐานก่อนภาษี (฿)" type="text" inputmode="decimal" placeholder="เว้นว่าง = ใช้ยอดเงินจริง" description="ใช้คำนวณ VAT/WHT จาก % เท่านั้น ไม่กระทบยอดเงินจริง" data-testid="record-tax-base" />
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <flux:input wire:model.live.debounce.300ms="vat" label="VAT (฿)" type="text" inputmode="decimal" placeholder="ว่าง = ไม่ระบุ" data-testid="record-vat" />
-                                <flux:select wire:model.live="vat_rate" label="คำนวณ VAT จาก %" data-testid="record-vat-rate">
-                                    <option value="">ไม่ใช้ %</option>
-                                    @foreach (['1', '3', '5', '7', '10'] as $r)
-                                        <option value="{{ $r }}">{{ $r }}%</option>
-                                    @endforeach
-                                </flux:select>
-                            </div>
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <flux:input wire:model.live.debounce.300ms="wht" label="WHT (฿)" type="text" inputmode="decimal" placeholder="ว่าง = ไม่ระบุ" data-testid="record-wht" />
-                                <flux:select wire:model.live="wht_rate" label="คำนวณ WHT จาก %" data-testid="record-wht-rate">
-                                    <option value="">ไม่ใช้ %</option>
-                                    @foreach (['1', '2', '3', '5', '10', '15'] as $r)
-                                        <option value="{{ $r }}">{{ $r }}%</option>
-                                    @endforeach
-                                </flux:select>
-                            </div>
-                            <div class="text-xs text-text-secondary">ว่าง = ไม่ระบุ · 0 = ไม่มีภาษี · ภาษีเก็บแยก ไม่ถูกบวก/ลบจากยอดเงินจริงซ้ำ</div>
-                            <div class="flex flex-wrap gap-3 text-xs" data-testid="record-tax-echo">
-                                @foreach ($echo['tax'] as $t)
-                                    <span>{{ $t['label'] }}: <span class="money">{{ $t['value'] }}</span></span>
-                                @endforeach
-                            </div>
-                        </div>
+            @if ($pendingPreview)
+                <div class="wrap-anywhere text-sm" data-testid="pending-reversal-preview">
+                    @if ($pendingPreview['item']->status === 'cancelled')
+                        รายการค้างที่ยกเลิกแล้วจะไม่กลับมาเป็นยอดค้าง
+                    @else
+                        คงค้างของ {{ $pendingPreview['item']->counterpartyName }} จะกลับเป็น <x-ds.money :satang="$pendingPreview['remaining']" mode="reference" />
+                    @endif
+                    @if ($reversing->whtSatang)
+                        <div>ภาษีหัก ณ ที่จ่าย <x-ds.money :satang="$reversing->whtSatang" mode="wht" /> ถูกกลับด้วย</div>
+                    @endif
+                    @if ($reversing->vatSatang !== null)
+                        <div>VAT <x-ds.money :satang="$reversing->vatSatang" mode="vat" /> ถูกกลับด้วย</div>
                     @endif
                 </div>
             @endif
+            <x-ds.field wire:model.live="reversal_date" label="วันที่มีผลของรายการกลับ" type="date" />
+        @endif
+    </x-ds.confirm>
 
-            <div class="flex flex-col gap-1 rounded-lg bg-surface-wash px-3 py-2 text-sm" data-testid="record-echo">
-                @if ($echo['lines'] === [])
-                    <div class="text-text-secondary">เลือกบัญชีและกรอกยอดเพื่อดูผลต่อยอดคงเหลือ</div>
-                @else
-                    @foreach ($echo['lines'] as $line)
-                        <div>{{ $line['label'] }}: <span class="money">{{ $line['before'] }}</span> → <span class="money">{{ $line['after'] }}</span></div>
+    {{-- W-05 record form --}}
+    <x-ds.confirm name="record-entry" :tenant="$tenant" method="submitRecord" title="บันทึกรายการ" :request-id="$recordRequest" button="บันทึก" button-id="record-submit" error-key="record" echo-id="record-echo-tenant" error-id="record-error-callout">
+        <x-ds.field control="radio" wire:model.live="entry_type" variant="segmented" label="ชนิดรายการ" data-testid="entry-type" data-wrap-group>
+            <flux:radio value="income" label="รับ" />
+            <flux:radio value="expense" label="จ่าย" />
+            <flux:radio value="transfer" label="โอน" />
+        </x-ds.field>
+
+        <x-ds.field wire:model.live.debounce.300ms="amount" :label="$entry_type === 'transfer' ? 'ยอดโอน (฿)' : 'ยอดเงินที่เข้าออกจริง (฿)'" type="text" inputmode="decimal" placeholder="0.00" description="ทศนิยมไม่เกิน 2 ตำแหน่ง" data-testid="record-amount" />
+
+        @if ($entry_type === 'transfer')
+            <div>
+                <x-ds.field control="select" wire:model.live="transfer_from" label="จากบัญชี" data-testid="record-transfer-from">
+                    <option value="">เลือกบัญชีต้นทาง</option>
+                    @foreach ($accounts as $acc)
+                        <option value="{{ $acc->id }}">{{ $acc->name }} ({{ \App\Domain\Ledger\Satang::hero($acc->balanceSatang) }})</option>
                     @endforeach
-                @endif
-                @if ($echo['bucket'])
-                    <div>กระเป๋า {{ $echo['bucket']['name'] }}: <span class="money">{{ $echo['bucket']['before'] }}</span> → <span class="money">{{ $echo['bucket']['after'] }}</span></div>
-                @endif
-                @if (isset($echo['total_before']))
-                    <div class="text-xs text-text-secondary">ยอดเงินจริงรวม: <span class="money">{{ $echo['total_before'] }}</span> → <span class="money">{{ $echo['total_after'] }}</span> (โอนไม่เปลี่ยนยอดรวม)</div>
-                @elseif ($entry_type !== 'transfer')
-                    <div class="text-xs text-text-secondary">ภาษีไม่กระทบยอดเงินจริง</div>
-                @endif
+                </x-ds.field>
             </div>
+            <div wire:key="transfer-destination-{{ $transfer_from }}">
+                <x-ds.field control="select" wire:model.live="transfer_to" label="ไปบัญชี" data-testid="record-transfer-to">
+                    <option value="">เลือกบัญชีปลายทาง</option>
+                    @foreach ($accounts as $acc)
+                        @if ((string) $acc->id !== (string) $transfer_from)
+                            <option value="{{ $acc->id }}">{{ $acc->name }} ({{ \App\Domain\Ledger\Satang::hero($acc->balanceSatang) }})</option>
+                        @endif
+                    @endforeach
+                </x-ds.field>
+            </div>
+        @else
+            <div>
+                <x-ds.field control="select" wire:model.live="form_account_id" label="บัญชีเงินจริง" data-testid="record-account">
+                    <option value="">เลือกบัญชีเงินจริง</option>
+                    @foreach ($accounts as $acc)
+                        <option value="{{ $acc->id }}">{{ $acc->name }} ({{ \App\Domain\Ledger\Satang::hero($acc->balanceSatang) }})</option>
+                    @endforeach
+                </x-ds.field>
+            </div>
+        @endif
 
-            <div class="flex flex-wrap justify-end gap-2">
-                <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
-                </flux:modal.close>
-                <flux:button type="submit" variant="primary" :disabled="$tenant->readOnly() || $recordRequest === ''" data-testid="record-submit">บันทึก</flux:button>
+        <div>
+            <x-ds.field wire:model.live="effective_date" label="วันที่มีผล" type="date" data-testid="record-date" />
+        </div>
+
+        @if ($entry_type === 'expense')
+            <div>
+                <x-ds.field control="select" wire:model.live="bucket_id" label="กระเป๋าจัดสรร (ไม่บังคับ)" data-testid="record-bucket">
+                    <option value="">— ไม่ผูกกระเป๋า —</option>
+                    @foreach ($buckets as $b)
+                        <option value="{{ $b->id }}">{{ $b->name }} ({{ \App\Domain\Ledger\Satang::hero($b->balanceSatang) }})</option>
+                    @endforeach
+                </x-ds.field>
             </div>
+        @endif
+
+        @if ($entry_type !== 'transfer')
+            <div>
+                <x-ds.field control="select" wire:model.live="counterparty_id" label="คู่ค้า (ไม่บังคับ)" data-testid="record-counterparty">
+                    <option value="">— ไม่ผูกคู่ค้า —</option>
+                    @foreach ($counterparties as $cp)
+                        <option value="{{ $cp->id }}">{{ $cp->name }}@if ($cp->isArchived()) (เก็บถาวร)@endif</option>
+                    @endforeach
+                </x-ds.field>
             </div>
-        </form>
-    </flux:modal>
+        @endif
+
+        <x-ds.field optional wire:model.live.debounce.300ms="description" label="หมายเหตุ" type="text" maxlength="200" placeholder="เช่น ค่าที่ปรึกษา ลูกค้า ก" data-testid="record-description" />
+
+        @if ($entry_type !== 'transfer')
+            <div>
+                <flux:button type="button" variant="ghost" wire:click="$toggle('tax_open')" class="h-auto! min-h-11 max-w-full whitespace-normal! text-sm underline" aria-expanded="{{ $tax_open ? 'true' : 'false' }}" data-testid="tax-toggle">
+                    {{ $tax_open ? '▾' : '▸' }} ภาษี (ไม่บังคับ)
+                </flux:button>
+                @if ($tax_open)
+                    <div class="mt-3 flex flex-col gap-3 rounded-lg border border-border-subtle p-3" data-testid="tax-section">
+                        <x-ds.field optional wire:model.live.debounce.300ms="tax_base" label="ฐานก่อนภาษี (฿)" type="text" inputmode="decimal" description="เว้นว่างเพื่อใช้ยอดเงินจริง · ใช้คำนวณ VAT/WHT จาก % เท่านั้น ไม่กระทบยอดเงินจริง" data-testid="record-tax-base" />
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <x-ds.field optional wire:model.live.debounce.300ms="vat" label="VAT (฿)" type="text" inputmode="decimal" description="ว่าง = ไม่ระบุ" data-testid="record-vat" />
+                            <x-ds.field optional control="select" wire:model.live="vat_rate" label="คำนวณ VAT จาก %" data-testid="record-vat-rate">
+                                <option value="">ไม่ใช้ %</option>
+                                @foreach (['1', '3', '5', '7', '10'] as $r)
+                                    <option value="{{ $r }}">{{ $r }}%</option>
+                                @endforeach
+                            </x-ds.field>
+                        </div>
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <x-ds.field optional wire:model.live.debounce.300ms="wht" label="WHT (฿)" type="text" inputmode="decimal" description="ว่าง = ไม่ระบุ" data-testid="record-wht" />
+                            <x-ds.field optional control="select" wire:model.live="wht_rate" label="คำนวณ WHT จาก %" data-testid="record-wht-rate">
+                                <option value="">ไม่ใช้ %</option>
+                                @foreach (['1', '2', '3', '5', '10', '15'] as $r)
+                                    <option value="{{ $r }}">{{ $r }}%</option>
+                                @endforeach
+                            </x-ds.field>
+                        </div>
+                        <div class="text-xs text-text-secondary">ว่าง = ไม่ระบุ · 0 = ไม่มีภาษี · ภาษีเก็บแยก ไม่ถูกบวก/ลบจากยอดเงินจริงซ้ำ</div>
+                        <div class="flex flex-wrap gap-3 text-xs" data-testid="record-tax-echo">
+                            @foreach ($echo['tax'] as $t)
+                                <span>{{ $t['label'] }}: <x-ds.money :satang="$t['value']" :mode="strtolower($t['label'])" /></span>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </div>
+        @endif
+
+        <div class="flex flex-col gap-1 rounded-lg bg-surface-wash px-3 py-2 text-sm" data-testid="record-echo">
+            @if ($echo['lines'] === [])
+                <div class="text-text-secondary">เลือกบัญชีและกรอกยอดเพื่อดูผลต่อยอดคงเหลือ</div>
+            @else
+                @foreach ($echo['lines'] as $line)
+                    <div>{{ $line['label'] }}: <x-ds.money :satang="$line['before']" mode="reference" /> → <x-ds.money :satang="$line['after']" mode="reference" /></div>
+                @endforeach
+            @endif
+            @if ($echo['bucket'])
+                <div>กระเป๋า {{ $echo['bucket']['name'] }}: <x-ds.money :satang="$echo['bucket']['before']" mode="reference" /> → <x-ds.money :satang="$echo['bucket']['after']" mode="reference" /></div>
+            @endif
+            @if (isset($echo['total_before']))
+                <div class="text-xs text-text-secondary">ยอดเงินจริงรวม: <x-ds.money :satang="$echo['total_before']" mode="reference" /> → <x-ds.money :satang="$echo['total_after']" mode="reference" /> (โอนไม่เปลี่ยนยอดรวม)</div>
+            @elseif ($entry_type !== 'transfer')
+                <div class="text-xs text-text-secondary">ภาษีไม่กระทบยอดเงินจริง</div>
+            @endif
+        </div>
+    </x-ds.confirm>
 </div>

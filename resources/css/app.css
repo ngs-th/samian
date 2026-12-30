@@ -213,3 +213,10 @@ h1[data-flux-heading] {
         transition-duration: 0.01ms !important;
     }
 }
+
+[data-ds-field] [aria-invalid="true"] {
+    border-color: var(--field-border-error) !important;
+}
+[data-confirm] [aria-disabled="true"] {
+    cursor: not-allowed;
+}
