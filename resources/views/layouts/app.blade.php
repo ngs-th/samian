@@ -16,6 +16,10 @@
     data-workspace-current-name="{{ $tenant->name }}"
     data-workspace-current-type="{{ $tenant->typeLabel() }}"
     data-workspace-active="1"
+    data-money-owner="{{ auth()->id() }}"
+    data-money-tenants="{{ collect(app(\App\Domain\Tenant\Contracts\TenantRegistry::class)->forOwner((int) auth()->id()))->pluck('id')->implode(',') }}"
+    data-money-writable="{{ $tenant->readOnly() ? '0' : '1' }}"
+    data-money-recent="{{ route('tenant.recent-writes', ['tenant' => $tenant->id]) }}"
     data-workspace-target="{{ $workspaceRetryTarget ?? '' }}"
     data-workspace-retry-label="{{ $workspaceRetryLabel ?? '' }}"
     data-workspace-switch-error="{{ $workspaceSwitchError ?? '' }}"
@@ -117,6 +121,7 @@
         :key="'ws-add-'.$tenant->id"
     />
 
+    <x-recent-writes>{{ $tenant->badgeLabel() }}</x-recent-writes>
     <flux:modal name="ws-unsaved" :closable="false" class="w-full max-w-md" data-testid="ws-unsaved-modal">
         <div class="flex flex-col gap-4">
             <flux:heading size="lg" level="2" id="ws-unsaved-title" autofocus tabindex="-1" data-testid="ws-unsaved-title">มีข้อมูลที่ยังไม่บันทึก</flux:heading>
@@ -172,6 +177,7 @@
             </flux:callout>
         @endif
 
+        <x-write-outcome />
         {{ $slot }}
     </flux:main>
 

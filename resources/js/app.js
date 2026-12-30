@@ -1,3 +1,5 @@
+import { initMoneyWrites, moneyCalls } from './write-outcome.js';
+
 /*
  * E01-S6 workspace switcher client guards (ux-spec-workspace-switcher §4–§6, §9).
  *
@@ -97,8 +99,7 @@ const activeDialogBody = () => {
 
         clearStoreBusy();
 
-        // A workspace page shows its own callout, with ตรวจผล, for a write with an unknown result, and
-        // cancels this event. One unknown result shows one callout, never two.
+        // A workspace page may replace this message when a money command is unresolved.
         const event = new CustomEvent('samian:store-busy', { cancelable: true, detail: { outcome, request } });
 
         if (!document.dispatchEvent(event)) {
@@ -167,6 +168,7 @@ const activeDialogBody = () => {
                 return;
             }
 
+            if (moneyCalls(request).length) return;
             showStoreBusy(request, responseBody);
         });
     });
@@ -181,6 +183,7 @@ const activeDialogBody = () => {
         return;
     }
     window.__samianWorkspaceInit = true;
+    window.moneyWrites = initMoneyWrites(body, activeDialog);
 
     const pendingTarget = body.dataset.workspaceTarget || '';
 
@@ -408,76 +411,25 @@ const activeDialogBody = () => {
 
     // ----- in-flight save lock -----
     let livewireInFlight = 0;
-    let saveUncertain = false;
-
     const showUncertainCallout = () => {
-        // The page callout always stays in #main-content. It is still seen after a dialog closes, and it is
-        // the reason switching is blocked. An open dialog also gets its own copy, shown above the backdrop.
-        const page = $('#main-content');
-        const dialogBody = activeDialogBody();
-
-        const build = (testid, checkId) => {
-            const box = document.createElement('div');
-            box.setAttribute('data-testid', testid);
-            box.setAttribute('role', 'alert');
-            box.className = 'mb-6 flex scroll-mt-20 flex-wrap items-center gap-x-3 rounded-xl border border-caution bg-surface-raised px-3 py-2.5 text-sm text-caution';
-            const text = document.createElement('span');
-            text.textContent = 'ยังไม่รู้ผลบันทึกล่าสุด ตรวจผลก่อนสลับบัญชี';
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.setAttribute('data-testid', checkId);
-            btn.className = 'inline-flex min-h-11 min-w-11 items-center underline lg:min-h-0';
-            btn.textContent = 'ตรวจผล';
-            btn.addEventListener('click', () => window.location.reload());
-            box.append(text, btn);
-
-            return box;
-        };
-
-        if (page && !page.querySelector('[data-testid="ws-uncertain-callout"]')) {
-            page.prepend(build('ws-uncertain-callout', 'ws-uncertain-check'));
-        }
-
-        let shown = page?.querySelector('[data-testid="ws-uncertain-callout"]');
-
-        if (dialogBody) {
-            // There is one copy, in the dialog on top.
-            let copy = document.querySelector('[data-testid="ws-uncertain-callout-copy"]');
-
-            if (!copy) {
-                copy = build('ws-uncertain-callout-copy', 'ws-uncertain-check-copy');
-                // The copy starts below the dialog's close button.
-                copy.classList.add('mt-8');
-            }
-
-            if (!dialogBody.contains(copy)) {
-                dialogBody.prepend(copy);
-            }
-
-            shown = copy;
-        }
-
-        // It is the only message for this result, so bring it into view: a long dialog or page can hide it.
-        shown?.scrollIntoView({ block: 'nearest' });
+        const text = 'เชื่อมต่อไม่ได้ โหลดหน้านี้ใหม่ดูก่อนลองอีกครั้ง';
+        const dialog = activeDialogBody();
+        if (!dialog || dialog.querySelector('[data-write-notices]')) return window.moneyWrites.note(text);
+        if (dialog.querySelector('[data-connection-error]')) return;
+        const alert = document.createElement('p');
+        alert.dataset.connectionError = '';
+        alert.setAttribute('role', 'alert');
+        alert.className = 'mt-8 text-sm text-caution';
+        alert.textContent = text;
+        dialog.prepend(alert);
+        activeDialog().addEventListener('close', () => alert.remove(), {once: true});
     };
-
-    // A dialog that closes hands the copy to the dialog now on top, if one is still open (E01-S13).
-    document.addEventListener('close', (event) => {
-        const copy = document.querySelector('[data-testid="ws-uncertain-callout-copy"]');
-        if (copy && event.target instanceof HTMLDialogElement && event.target.contains(copy)) {
-            activeDialogBody()?.prepend(copy);
-        }
-    }, true);
 
     const isSaving = () => livewireInFlight > 0 || $$('[data-loading="true"]').length > 0;
 
     const blockingReason = () => {
-        if (isSaving()) {
+        if (window.moneyWrites.blockSwitch() || isSaving()) {
             return 'รอผลบันทึกก่อนสลับ';
-        }
-        if (saveUncertain) {
-            showUncertainCallout();
-            return '';
         }
         return null;
     };
@@ -568,6 +520,14 @@ const activeDialogBody = () => {
     };
 
     const submitSwitch = (form) => {
+        if (window.moneyWrites.blockSwitch()) {
+            showToast('รอผลบันทึกก่อนสลับ', 'info');
+            return;
+        }
+        if (window.moneyWrites.parked()) {
+            location.assign('/choose-workspace');
+            return;
+        }
         HTMLFormElement.prototype.submit.call(form);
     };
 
@@ -653,7 +613,7 @@ const activeDialogBody = () => {
                 // (E01-S9 TEA P2). Keep this list in step with ResolveTenant::isReadAction.
                 const read = method === ''
                     || ['$commit', '$refresh', '$dispatch', '$toggle', '$set', '__lazyLoad'].includes(method)
-                    || /^(updated[A-Z]|clearFilters|goToPage|closeDetail|open[A-Z])/.test(method);
+                    || /^(updated[A-Z]|clearFilters|goToPage|closeDetail|closeMoneyForm|recordAgain|open[A-Z])/.test(method);
                 if (!read) {
                     allRead = false;
                 }
@@ -681,22 +641,28 @@ const activeDialogBody = () => {
             readOnly = false;
         }
 
+        if (readOnly && window.moneyWrites.blocked()) {
+            event.preventDefault();
+            window.moneyWrites.note('โหลดรายการไม่สำเร็จ ลองอีกครั้ง');
+            return;
+        }
         if (detail.outcome === 'unknown' && !readOnly) {
             event.preventDefault();
-            saveUncertain = true;
             showUncertainCallout();
         }
     });
 
     if (window.Livewire && typeof window.Livewire.interceptRequest === 'function') {
         window.Livewire.interceptRequest(({ request, onSend, onFinish, onFailure, onError }) => {
+            let money = false;
             let counted = false;
             let readOnly = true;
             let lazy = false;
             onSend(() => {
                 try {
                     const payload = JSON.parse(request.options.body || '{}');
-                    readOnly = isReadOnlyPayload(payload);
+                    money = moneyCalls(request).length > 0;
+                    readOnly = money || isReadOnlyPayload(payload);
                     lazy = isLazyLoadPayload(payload);
                 } catch (e) {
                     readOnly = false;
@@ -717,12 +683,20 @@ const activeDialogBody = () => {
             onFailure(() => {
                 done();
                 if (!readOnly) {
-                    saveUncertain = true;
                     showUncertainCallout();
                 }
             });
             onError(({ response, body: responseBody, preventDefault }) => {
                 done();
+                if (money) {
+                    preventDefault();
+                    return;
+                }
+                if (readOnly && window.moneyWrites.blocked() && response?.status >= 400) {
+                    preventDefault();
+                    window.moneyWrites.note('โหลดรายการไม่สำเร็จ ลองอีกครั้ง');
+                    return;
+                }
                 if (response && response.status === 409) {
                     preventDefault();
                     let wasWrite = true;
@@ -742,7 +716,6 @@ const activeDialogBody = () => {
                     return;
                 }
                 if (response && response.status >= 500 && response.status !== 503 && !readOnly) {
-                    saveUncertain = true;
                     showUncertainCallout();
                 }
             });
@@ -811,7 +784,7 @@ const activeDialogBody = () => {
 
     // ----- §9 retry after failed switch -----
     window.addEventListener('workspace-retry', () => {
-        if (pendingTarget === '') {
+        if (window.moneyWrites.blockSwitch() || pendingTarget === '') {
             return;
         }
         const token = $('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -834,7 +807,7 @@ const activeDialogBody = () => {
         target.value = pendingTarget;
         retryForm.append(tokenInput, target);
         document.body.appendChild(retryForm);
-        retryForm.submit();
+        submitSwitch(retryForm);
     });
 
     // ----- successful save: clear dirty state and recapture every baseline -----
