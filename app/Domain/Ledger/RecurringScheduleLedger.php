@@ -83,9 +83,11 @@ final class RecurringScheduleLedger
                 throw new LedgerRejectedException('RECURRING_NOT_FOUND', 'ไม่พบบิลประจำนี้ในบัญชีของคุณ');
             }
 
-            self::assertCounterparty($db, $tenant->id, $data['counterparty_id']);
-            // An archived counterparty already linked to an existing schedule
-            // may remain linked; only new links are refused.
+            // Keep an archived counterparty only when it is the one already
+            // linked to this schedule (same exception as LedgerWriter.php:845).
+            $existingLink = $data['counterparty_id'] !== null
+                && $data['counterparty_id'] === $current->counterpartyId;
+            self::assertCounterparty($db, $tenant->id, $data['counterparty_id'], $existingLink);
             $db->table('recurring_schedules')->where('tenant_id', $tenant->id)->where('id', $id)->update([
                 'name' => $data['name'],
                 'name_key' => self::nameKey($data['name']),
@@ -119,7 +121,7 @@ final class RecurringScheduleLedger
         });
     }
 
-    private static function assertCounterparty(Connection $db, string $tenantId, ?int $counterpartyId): void
+    private static function assertCounterparty(Connection $db, string $tenantId, ?int $counterpartyId, bool $existingLink = false): void
     {
         if ($counterpartyId === null) {
             return;
@@ -128,7 +130,7 @@ final class RecurringScheduleLedger
         if ($row === null) {
             throw new LedgerRejectedException('COUNTERPARTY_NOT_FOUND', 'ไม่พบคู่ค้านี้ในบัญชีของคุณ');
         }
-        if ((string) $row->status === 'archived') {
+        if (! $existingLink && (string) $row->status === 'archived') {
             throw new LedgerRejectedException('COUNTERPARTY_ARCHIVED', 'คู่ค้านี้เก็บถาวรแล้ว เลือกผูกกับบิลประจำใหม่ไม่ได้');
         }
     }

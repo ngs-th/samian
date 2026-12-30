@@ -28,8 +28,7 @@
             <flux:card size="sm" :highlight="false" class="bg-surface-raised! dark:bg-surface-raised! border-border-subtle! shadow-none!">
                 <flux:text size="sm" class="text-text-secondary">ยอดต่อเดือนที่เปิดใช้งาน</flux:text>
                 <div class="mt-1 min-w-0 wrap-anywhere">
-                    <span class="money wrap-normal" aria-hidden="true">{{ $satang::hero($monthlyTotalSatang) }}</span>
-                    <span class="sr-only">{{ $satang::hero($monthlyTotalSatang) }}</span>
+                    <x-recurring-amount :satang="$monthlyTotalSatang" />
                 </div>
             </flux:card>
         </div>
@@ -96,8 +95,7 @@
                                             </div>
                                         </div>
                                         <span wire:key="rec-mobile-amount-{{ $schedule->id }}-{{ $schedule->amountSatang }}" class="ms-auto min-w-0 max-w-full text-end lg:hidden">
-                                            <span class="money wrap-normal" aria-hidden="true">{{ $satang::hero($schedule->amountSatang) }}</span>
-                                            <span class="sr-only">{{ $satang::hero($schedule->amountSatang) }}</span>
+                                            <x-recurring-amount :satang="$schedule->amountSatang" />
                                         </span>
                                     </div>
                                     <div class="mt-1 flex items-end justify-end lg:hidden">
@@ -110,8 +108,7 @@
                                 <flux:table.cell class="hidden lg:table-cell">{{ $next !== null ? $satang::thaiDate($next) : 'ปิดใช้งาน' }}</flux:table.cell>
                                 <flux:table.cell align="end" class="hidden lg:table-cell">
                                     <span wire:key="rec-lg-amount-{{ $schedule->id }}-{{ $schedule->amountSatang }}">
-                                        <span class="money wrap-normal" aria-hidden="true">{{ $satang::hero($schedule->amountSatang) }}</span>
-                                        <span class="sr-only">{{ $satang::hero($schedule->amountSatang) }}</span>
+                                        <x-recurring-amount :satang="$schedule->amountSatang" nowrap />
                                     </span>
                                 </flux:table.cell>
                                 <flux:table.cell align="end" class="hidden lg:table-cell">
