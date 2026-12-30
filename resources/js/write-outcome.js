@@ -1,3 +1,4 @@
+import {confirmAction, focusError, lockConfirm} from './confirm.js';
 import {store, validId, operations, terminal, sameAttempt} from './write-store.js';
 import {notice, warning, clock, cannotStore, resultText, pendingNotice} from './write-messages.js';
 
@@ -68,8 +69,7 @@ export function initMoneyWrites(body, activeDialog) {
         }
         for (const form of forms()) {
             const id = form.dataset.request, current = active.get(db.keyFor(id));
-            const fields = form.querySelector('[data-money-fields]');
-            if (fields) fields.inert = !!(waiting?.form === form || current || (id && seen.has(db.keyFor(id))));
+            lockConfirm(form, !!(waiting?.form === form || current || (id && seen.has(db.keyFor(id)))));
         }
         const locked = blocked() || !!waiting;
         document.querySelectorAll(buttons).forEach(el => el.setAttribute('aria-disabled', String(locked)));
@@ -439,10 +439,13 @@ export function initMoneyWrites(body, activeDialog) {
     if (window.Livewire) register();
     else document.addEventListener('livewire:init', register, {once:true});
     document.addEventListener('submit', event => {
-        if (!event.target.matches('form[data-money]')) return;
+        const form = event.target;
+        if (!form.matches('form[data-confirm]')) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        void submit(event.target);
+        if (!form.closest('dialog')?.open || form.querySelector('[type=submit]').getAttribute('aria-disabled') === 'true') return;
+        if (form.hasAttribute('data-money')) void submit(form);
+        else void confirmAction(form, wireFor(form));
     }, true);
     document.addEventListener('click', event => {
         const switcher = event.target.closest('[data-testid=ws-mobile-trigger],[data-testid=ws-desktop-trigger],[data-ws-switch-form]');
@@ -539,6 +542,7 @@ export function initMoneyWrites(body, activeDialog) {
                     prior.replacement = false;
                     remembered.set(next, {marker: prior.marker, previous: prior.id, opened: true});
                     state(prior.key).editId = next;
+                    focusError(change.target);
                 }
             }
             refresh();

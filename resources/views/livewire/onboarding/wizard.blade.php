@@ -15,21 +15,19 @@
     @if ($step === 1)
         <flux:card class="dark:bg-surface-raised!">
             <form wire:submit="nextFromType" class="flex flex-col gap-5">
+                <span role="status" wire:loading wire:target="nextFromType">กำลังดำเนินการ…</span>
                 <div>
                     <flux:subheading size="sm">ขั้น 1 จาก 3</flux:subheading>
                     <flux:heading size="lg" level="2" class="mt-1">บัญชีนี้ใช้สำหรับ</flux:heading>
                 </div>
 
-                <flux:radio.group wire:model="account_type" variant="cards" class="flex flex-col gap-3 sm:flex-row" disabled>
-                    <flux:radio value="personal" icon="user" label="ส่วนตัว (บุคคล)" description="เงินส่วนตัว ค่าใช้จ่าย" />
-                    <flux:radio value="company" icon="building-office" label="บริษัท / ฟรีแลนซ์" description="รายรับ เอกสาร ภาษี" />
-                </flux:radio.group>
+                <x-ds.field label="ประเภทบัญชี" control="radio" name="account_type" read-only :selected="$tenant->typeLabel()" />
 
                 <flux:callout data-info icon="information-circle" variant="secondary">
                     <flux:text>ประเภทบัญชีถูกกำหนดตอนสมัครแล้ว และเปลี่ยนภายหลังไม่ได้</flux:text>
                 </flux:callout>
 
-                <flux:input wire:model="tenant_name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น บ้านของฉัน" autocomplete="organization" />
+                <x-ds.field wire:model="tenant_name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น บ้านของฉัน" autocomplete="organization" />
 
                 <div class="flex justify-end">
                     <flux:button type="submit" variant="primary">ถัดไป</flux:button>
@@ -39,23 +37,24 @@
     @elseif ($step === 2)
         <flux:card class="dark:bg-surface-raised!">
             <form wire:submit="completeFirstAccount" class="flex flex-col gap-5">
+                <span role="status" wire:loading wire:target="completeFirstAccount">กำลังดำเนินการ…</span>
                 <div>
                     <flux:subheading size="sm">ขั้น 2 จาก 3 · บัญชีเงินจริงอันแรก</flux:subheading>
                     <flux:heading size="lg" level="2" class="mt-1">เพิ่มบัญชีเงินจริงอันแรก</flux:heading>
                 </div>
 
-                <flux:input wire:model="account_name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น กสิกร ออมทรัพย์" />
+                <x-ds.field wire:model="account_name" label="ชื่อบัญชี" type="text" maxlength="80" placeholder="เช่น กสิกร ออมทรัพย์" />
 
-                <flux:radio.group wire:model.live="account_type_choice" variant="segmented" label="ชนิด" data-wizard-type-group data-wrap-group>
+                <x-ds.field control="radio" wire:model.live="account_type_choice" variant="segmented" label="ชนิด" data-wizard-type-group data-wrap-group>
                     <flux:radio value="cash" label="เงินสด" />
                     <flux:radio value="bank" label="ธนาคาร" />
                     <flux:radio value="credit_card" label="บัตรเครดิต" />
-                </flux:radio.group>
+                </x-ds.field>
 
-                <flux:input wire:model="opening_balance" label="{{ $account_type_choice === 'credit_card' ? 'ยอดหนี้ตั้งต้น (฿)' : 'ยอดตั้งต้น (฿)' }}" type="text" inputmode="decimal" placeholder="0.00" description="ใส่ทศนิยมได้ไม่เกิน 2 ตำแหน่ง" />
+                <x-ds.field wire:model="opening_balance" :label="$account_type_choice === 'credit_card' ? 'ยอดหนี้ตั้งต้น (฿)' : 'ยอดตั้งต้น (฿)'" type="text" inputmode="decimal" placeholder="0.00" description="ใส่ทศนิยมได้ไม่เกิน 2 ตำแหน่ง" />
 
                 @if ($account_type_choice === 'credit_card')
-                    <flux:input wire:model="credit_limit" label="วงเงินบัตร (฿) — ไม่บังคับ" type="text" inputmode="decimal" placeholder="เว้นว่างถ้าไม่กำหนด" />
+                    <x-ds.field wire:model="credit_limit" label="วงเงินบัตร (฿) — ไม่บังคับ" type="text" inputmode="decimal" description="เว้นว่างถ้าไม่กำหนดวงเงิน" />
                 @endif
 
                 <div class="flex flex-wrap justify-between gap-3">
@@ -78,7 +77,7 @@
                         <flux:heading>เชื่อม AI agent ผ่าน MCP</flux:heading>
                         <flux:subheading size="sm">จะเปิดใช้งานในรอบถัดไป</flux:subheading>
                     </div>
-                    <flux:button variant="outline" size="sm" disabled class="h-auto min-h-10 max-w-full min-w-0 whitespace-normal!">ตั้งค่า</flux:button>
+                    <flux:button variant="outline" size="sm" disabled class="border-border-control! h-auto min-h-10 max-w-full min-w-0 whitespace-normal!">ตั้งค่า</flux:button>
                 </flux:card>
 
                 <flux:card class="flex flex-wrap items-center justify-between gap-3 dark:bg-surface-overlay!">
@@ -86,7 +85,7 @@
                         <flux:heading>จับคู่แอปมือถือ</flux:heading>
                         <flux:subheading size="sm">จะเปิดใช้งานในรอบถัดไป</flux:subheading>
                     </div>
-                    <flux:button variant="outline" size="sm" disabled class="h-auto min-h-10 max-w-full min-w-0 whitespace-normal!">ตั้งค่า</flux:button>
+                    <flux:button variant="outline" size="sm" disabled class="border-border-control! h-auto min-h-10 max-w-full min-w-0 whitespace-normal!">ตั้งค่า</flux:button>
                 </flux:card>
 
                 <div class="flex flex-wrap justify-between gap-3">

@@ -10,13 +10,13 @@
         </div>
 
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <flux:radio.group wire:model.live="tab" variant="pills" label="ตัวกรองคู่ค้า" data-testid="counterparty-tabs" data-wrap-group>
+            <x-ds.field control="radio" wire:model.live="tab" variant="pills" label="ตัวกรองคู่ค้า" data-testid="counterparty-tabs" data-wrap-group>
                 <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="all" label="ทั้งหมด" data-testid="counterparty-tab-all" />
                 <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="debtor" label="ลูกหนี้" data-testid="counterparty-tab-debtor" />
                 <flux:radio class="min-h-11 max-w-full whitespace-normal! data-checked:underline" value="creditor" label="เจ้าหนี้" data-testid="counterparty-tab-creditor" />
-            </flux:radio.group>
+            </x-ds.field>
             <div class="w-full sm:max-w-xs">
-                <flux:input wire:model.live.debounce.300ms="q" icon="magnifying-glass" placeholder="ค้นหาชื่อ เลขภาษี อีเมล เบอร์" aria-label="ค้นหาคู่ค้า" data-testid="counterparty-search" />
+                <x-ds.field filter type="search" wire:model.live.debounce.300ms="q" icon="magnifying-glass" placeholder="ค้นหาชื่อ เลขภาษี อีเมล เบอร์" label="ค้นหาคู่ค้า" data-testid="counterparty-search" />
             </div>
         </div>
 
@@ -29,29 +29,11 @@
     </div>
 
     @if ($readError !== null)
-        <flux:callout variant="danger" data-danger icon="exclamation-triangle" heading="โหลดรายการไม่สำเร็จ" data-testid="counterparties-error">
-            <flux:text>{{ $readError }}</flux:text>
-            <flux:button variant="ghost" size="sm" wire:click="$refresh" class="mt-2" data-testid="counterparties-retry">ลองอีกครั้ง</flux:button>
-        </flux:callout>
+        <x-ds.empty title="โหลดรายการไม่สำเร็จ" data-testid="counterparties-error" button-id="counterparties-retry" state="error" />
     @elseif ($all === [])
-        <flux:card class="dark:bg-surface-raised!" data-testid="counterparties-empty">
-            <div class="flex flex-col gap-1">
-                <flux:text>ยังไม่มีคู่ค้าในบัญชีนี้</flux:text>
-                @if ($writable)
-                    <flux:subheading size="sm" class="text-text-secondary">เพิ่มลูกค้า ผู้ขาย หรือคู่ค้าเพื่อผูกกับรายการและติดตามยอดค้าง</flux:subheading>
-                    <div class="mt-3">
-                        <flux:button variant="primary" icon="plus" wire:click="openCreate" data-testid="counterparty-empty-create">เพิ่มคู่ค้าแรก</flux:button>
-                    </div>
-                @endif
-            </div>
-        </flux:card>
+        <x-ds.empty title="ยังไม่มีคู่ค้าในบัญชีนี้" description="เพิ่มลูกค้า ผู้ขาย หรือคู่ค้าเพื่อผูกกับรายการและติดตามยอดค้าง" data-testid="counterparties-empty" button-id="counterparty-empty-create" action="openCreate" button="เพิ่มคู่ค้าแรก" :read-only="! $writable" />
     @elseif ($items === [])
-        <flux:card class="dark:bg-surface-raised!" data-testid="counterparties-filter-empty">
-            <flux:text>ไม่พบคู่ค้าตามเงื่อนไขนี้</flux:text>
-            <div class="mt-3">
-                <flux:button variant="outline" size="sm" wire:click="clearFilters" data-testid="counterparty-filter-empty-clear">ล้างตัวกรอง</flux:button>
-            </div>
-        </flux:card>
+        <x-ds.empty title="ไม่พบคู่ค้าตามเงื่อนไขนี้" data-testid="counterparties-filter-empty" button-id="counterparty-filter-empty-clear" state="filtered" />
     @else
         {{-- Desktop table (lg and up) --}}
         <flux:card class="hidden lg:block dark:bg-surface-raised!">
@@ -70,13 +52,13 @@
                                 <span class="flex min-w-0 max-w-full items-baseline gap-1.5">
                                     <span class="min-w-0 truncate {{ $item->isArchived() ? 'font-normal text-text-secondary' : '' }}" data-testid="cp-name-{{ $item->id }}">{{ $item->name }}</span>
                                     @if ($item->isArchived())
-                                        <flux:badge size="sm" color="zinc" variant="outline" class="shrink-0 border border-current! bg-transparent! text-text-secondary!" data-testid="cp-archived-badge-{{ $item->id }}">เก็บถาวร</flux:badge>
+                                        <x-ds.status inset="top bottom" data-testid="cp-archived-badge-{{ $item->id }}">เก็บถาวร</x-ds.status>
                                     @endif
                                 </span>
                                 <span class="mt-0.5 block truncate text-xs font-normal text-text-secondary">{{ $item->roleLabel() }}@if ($item->taxId) · เลขภาษี {{ $item->taxId }}@endif</span>
                             </flux:table.cell>
-                            <flux:table.cell align="end"><span class="money whitespace-normal! wrap-anywhere text-text-secondary" data-testid="cp-owed-to-us-{{ $item->id }}">{{ isset($balances[$item->id]['receivable']) ? $satang::hero($balances[$item->id]['receivable']) : '—' }}</span></flux:table.cell>
-                            <flux:table.cell align="end"><span class="money whitespace-normal! wrap-anywhere text-text-secondary" data-testid="cp-owed-by-us-{{ $item->id }}">{{ isset($balances[$item->id]['payable']) ? $satang::hero($balances[$item->id]['payable']) : '—' }}</span></flux:table.cell>
+                            <flux:table.cell align="end"><x-ds.money :satang="$balances[$item->id]['receivable'] ?? null" data-testid="cp-owed-to-us-{{ $item->id }}" /></flux:table.cell>
+                            <flux:table.cell align="end"><x-ds.money :satang="$balances[$item->id]['payable'] ?? null" data-testid="cp-owed-by-us-{{ $item->id }}" /></flux:table.cell>
                             <flux:table.cell><span class="text-text-secondary">—</span></flux:table.cell>
                             <flux:table.cell align="end">
                                 <flux:button size="sm" variant="ghost" icon="chevron-right" square wire:click.stop="openDetail({{ $item->id }})" aria-label="ดูรายละเอียด {{ $item->name }}" data-testid="cp-open-{{ $item->id }}" />
@@ -101,15 +83,15 @@
                         </span>
                         <span class="shrink-0">
                             @if ($item->isArchived())
-                                <flux:badge size="sm" color="zinc" variant="outline" class="border border-current! bg-transparent! text-text-secondary!">เก็บถาวร</flux:badge>
+                                <x-ds.status>เก็บถาวร</x-ds.status>
                             @else
-                                <flux:badge size="sm" color="zinc" variant="outline" class="text-text-primary!">{{ $item->roleLabel() }}</flux:badge>
+                                <x-ds.status>{{ $item->roleLabel() }}</x-ds.status>
                             @endif
                         </span>
                     </span>
                     <span class="flex w-full flex-col gap-1 text-xs text-text-secondary">
-                        <span class="flex flex-wrap items-baseline justify-between gap-x-2">เขาค้างเรา <span class="money min-w-0 max-w-full text-end whitespace-normal! wrap-anywhere text-sm text-text-primary" data-testid="cp-owed-to-us-mobile-{{ $item->id }}">{{ isset($balances[$item->id]['receivable']) ? $satang::hero($balances[$item->id]['receivable']) : '—' }}</span></span>
-                        <span class="flex flex-wrap items-baseline justify-between gap-x-2">เราค้างเขา <span class="money min-w-0 max-w-full text-end whitespace-normal! wrap-anywhere text-sm text-text-primary" data-testid="cp-owed-by-us-mobile-{{ $item->id }}">{{ isset($balances[$item->id]['payable']) ? $satang::hero($balances[$item->id]['payable']) : '—' }}</span></span>
+                        <span class="flex flex-wrap items-baseline justify-between gap-x-2">เขาค้างเรา <x-ds.money :satang="$balances[$item->id]['receivable'] ?? null" data-testid="cp-owed-to-us-mobile-{{ $item->id }}" /></span>
+                        <span class="flex flex-wrap items-baseline justify-between gap-x-2">เราค้างเขา <x-ds.money :satang="$balances[$item->id]['payable'] ?? null" data-testid="cp-owed-by-us-mobile-{{ $item->id }}" /></span>
                         <span class="block">เอกสารล่าสุด <span class="block text-sm text-text-primary" data-testid="cp-latest-doc-mobile-{{ $item->id }}">—</span></span>
                     </span>
                 </button>
@@ -127,7 +109,7 @@
                     <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
                         <span>{{ $detail->roleLabel() }}</span>
                         @if ($detail->isArchived())
-                            <flux:badge size="sm" color="zinc" variant="outline" class="border border-current! bg-transparent! text-text-secondary!">เก็บถาวร</flux:badge>
+                            <x-ds.status>เก็บถาวร</x-ds.status>
                         @endif
                     </div>
                 </div>
@@ -137,11 +119,11 @@
                 </div>
 
                 <dl class="flex flex-col gap-2 text-sm lg:grid lg:grid-cols-[7.5rem_minmax(0,1fr)] lg:gap-x-3">
-                    <dt class="text-text-secondary">เขาค้างเรา</dt><dd class="money min-w-0 max-w-full text-end whitespace-normal! wrap-anywhere text-text-secondary" data-testid="cp-detail-owed-to-us">{{ isset($balances[$detail->id]['receivable']) ? $satang::hero($balances[$detail->id]['receivable']) : '—' }}</dd>
-                    <dt class="text-text-secondary">เราค้างเขา</dt><dd class="money min-w-0 max-w-full text-end whitespace-normal! wrap-anywhere text-text-secondary" data-testid="cp-detail-owed-by-us">{{ isset($balances[$detail->id]['payable']) ? $satang::hero($balances[$detail->id]['payable']) : '—' }}</dd>
+                    <dt class="text-text-secondary">เขาค้างเรา</dt><dd class="min-w-0 max-w-full text-end" data-testid="cp-detail-owed-to-us"><x-ds.money :satang="$balances[$detail->id]['receivable'] ?? null" /></dd>
+                    <dt class="text-text-secondary">เราค้างเขา</dt><dd class="min-w-0 max-w-full text-end" data-testid="cp-detail-owed-by-us"><x-ds.money :satang="$balances[$detail->id]['payable'] ?? null" /></dd>
                     <dt class="text-text-secondary">ยอดสุทธิ</dt><dd class="min-w-0 text-end wrap-anywhere" data-testid="cp-detail-net">
                         @php $net = ($balances[$detail->id]['receivable'] ?? 0) - ($balances[$detail->id]['payable'] ?? 0); @endphp
-                        {{ $net > 0 ? 'เขาค้างเรา' : ($net < 0 ? 'เราค้างเขา' : '') }} <span class="money">{{ $satang::hero(abs($net)) }}</span></dd>
+                        {{ $net > 0 ? 'เขาค้างเรา' : ($net < 0 ? 'เราค้างเขา' : '') }} <x-ds.money :satang="abs($net)" mode="reference" /></dd>
                     <dt class="text-text-secondary">เอกสารล่าสุด</dt><dd class="text-text-secondary">—</dd>
                     @if ($detail->taxId)
                         <dt class="text-text-secondary">เลขประจำตัวผู้เสียภาษี</dt><dd class="break-all">{{ $detail->taxId }}</dd>
@@ -163,24 +145,24 @@
                 <div>
                     <flux:heading size="base" level="4">ไทม์ไลน์รายการ</flux:heading>
                     @if ($timeline === [])
-                        <flux:text size="sm" class="mt-2 text-text-secondary" data-testid="cp-timeline-empty">ยังไม่มีรายการที่ผูกกับคู่ค้านี้</flux:text>
+                        <x-ds.empty title="ยังไม่มีรายการที่ผูกกับคู่ค้านี้" description="รายการจะแสดงเมื่อเลือกคู่ค้านี้ตอนบันทึก" data-testid="cp-timeline-empty" :framed="false" />
                     @else
                         <ol class="mt-3 flex flex-col gap-3" data-testid="cp-timeline">
                             @foreach ($timeline as $tx)
-                                @php $neg = $tx->signedSatang < 0; $rev = $tx->isReversed(); @endphp
+                                @php $rev = $tx->isReversed(); @endphp
                                 <li class="flex flex-col gap-2 border-s-2 border-border-subtle ps-3" wire:key="cp-tl-{{ $tx->id }}" data-testid="cp-timeline-item-{{ $tx->id }}">
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            <flux:badge size="sm" color="zinc" variant="outline" class="text-text-primary!">{{ $tx->kindLabel() }}</flux:badge>
+                                            <x-ds.status>{{ $tx->kindLabel() }}</x-ds.status>
                                             <span class="text-xs text-text-secondary">{{ \App\Domain\Ledger\Satang::thaiDate($tx->effectiveDate) }}</span>
                                             @if ($rev)
-                                                <span class="text-xs text-text-secondary">· กลับรายการแล้ว</span>
+                                                <x-ds.status>กลับรายการแล้ว</x-ds.status>
                                             @endif
                                         </div>
                                         <div class="mt-1 wrap-anywhere text-sm {{ $rev ? 'text-text-secondary line-through' : '' }}">{{ $tx->description !== '' ? $tx->description : $tx->kindLabel() }}</div>
                                         <div class="mt-0.5 wrap-anywhere text-xs text-text-secondary">{{ $tx->transferRoute() ?? $tx->accountName }}</div>
                                     </div>
-                                    <span class="money min-w-0 max-w-full text-end wrap-anywhere text-sm {{ $rev ? 'line-through text-text-secondary' : ($neg ? 'text-negative' : 'text-positive') }}" aria-hidden="true">{{ $satang::signed($tx->signedSatang) }}</span><span class="sr-only">{{ $satang::aria($tx->signedSatang) }}</span>
+                                    <x-ds.money :satang="$tx->signedSatang" :mode="$tx->kind === 'transfer' ? 'transfer' : $tx->kind" :reversed="$tx->isReversed()" />
                                 </li>
                             @endforeach
                         </ol>
@@ -188,7 +170,7 @@
                 </div>
 
                 <div class="rounded-lg border border-border-subtle p-3 text-sm">
-                    <flux:button variant="outline" icon="document-plus" disabled class="w-full h-auto! min-h-11 whitespace-normal!" data-testid="cp-issue-invoice-btn">ออกใบแจ้งหนี้</flux:button>
+                    <flux:button variant="outline" icon="document-plus" disabled class="border-border-control! w-full h-auto! min-h-11 whitespace-normal!" data-testid="cp-issue-invoice-btn">ออกใบแจ้งหนี้</flux:button>
                     <flux:text size="sm" class="mt-2 text-text-secondary">ออกใบแจ้งหนี้และใบเสนอราคาจากคู่ค้านี้จะรองรับในขั้นถัดไป (E05)</flux:text>
                 </div>
 
@@ -200,8 +182,8 @@
 
                 <div class="mt-2 flex flex-wrap justify-end gap-2">
                     @if ($writable && ! $detail->isArchived())
-                        <flux:button variant="outline" icon="pencil" wire:click="openEdit({{ $detail->id }})" data-testid="cp-detail-edit-btn">แก้ไข</flux:button>
-                        <flux:button variant="outline" icon="archive-box" wire:click="openArchive({{ $detail->id }})" data-testid="cp-detail-archive-btn">เก็บถาวร</flux:button>
+                        <flux:button variant="outline" class="border-border-control!" icon="pencil" wire:click="openEdit({{ $detail->id }})" data-testid="cp-detail-edit-btn">แก้ไข</flux:button>
+                        <flux:button variant="outline" class="border-border-control!" icon="archive-box" wire:click="openArchive({{ $detail->id }})" data-testid="cp-detail-archive-btn">เก็บถาวร</flux:button>
                     @elseif ($writable && $detail->isArchived())
                         <flux:button variant="primary" icon="arrow-uturn-left" wire:click="restore({{ $detail->id }})" data-testid="cp-detail-restore-btn">กู้คืน</flux:button>
                     @endif
@@ -221,68 +203,29 @@
     </flux:modal>
 
     {{-- Create / edit modal --}}
-    <flux:modal name="counterparty-form" class="w-full max-w-lg border-t-4 border-t-caution! ">
-        <form wire:submit="submitForm" class="flex flex-col gap-4">
-            <div class="pe-12">
-                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
-                <flux:heading size="lg" level="3" class="mt-1">{{ $editingId !== null ? 'แก้ไขคู่ค้า' : 'เพิ่มคู่ค้า' }}</flux:heading>
-            </div>
-            <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm">
-                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
-            </div>
+    <x-ds.confirm name="counterparty-form" :tenant="$tenant" method="submitForm" :title="$editingId !== null ? 'แก้ไขคู่ค้า' : 'เพิ่มคู่ค้า'" :blocked="! $writable" button-id="cp-submit-btn" error-key="form" error-id="cp-form-error-callout">
+        <x-ds.field wire:model.live.debounce.300ms="name" label="ชื่อคู่ค้า" type="text" maxlength="80" placeholder="เช่น ลูกค้า ข หรือ ร้าน ง" data-testid="cp-name-input" />
 
-            @error('form')
-                <flux:callout variant="danger" data-danger icon="exclamation-triangle" data-testid="cp-form-error-callout">
-                    <flux:text>{{ $message }}</flux:text>
-                </flux:callout>
-            @enderror
+        <x-ds.field control="select" wire:model.live="role_hint" label="ประเภท (ไม่บังคับ)" data-testid="cp-role-select">
+            @foreach (\App\Domain\Ledger\Counterparty::ROLE_LABELS as $value => $label)
+                <option value="{{ $value }}">{{ $label }}</option>
+            @endforeach
+        </x-ds.field>
 
-            <flux:input wire:model.live.debounce.300ms="name" label="ชื่อคู่ค้า" type="text" maxlength="80" placeholder="เช่น ลูกค้า ข หรือ ร้าน ง" data-testid="cp-name-input" />
-
-            <flux:select wire:model.live="role_hint" label="ประเภท (ไม่บังคับ)" data-testid="cp-role-select">
-                @foreach (\App\Domain\Ledger\Counterparty::ROLE_LABELS as $value => $label)
-                    <option value="{{ $value }}">{{ $label }}</option>
-                @endforeach
-            </flux:select>
-
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <flux:input wire:model.live.debounce.300ms="tax_id" label="เลขประจำตัวผู้เสียภาษี (ไม่บังคับ)" type="text" maxlength="30" placeholder="13 หลัก" data-testid="cp-tax-input" />
-                <flux:input wire:model.live.debounce.300ms="phone" label="โทรศัพท์ (ไม่บังคับ)" type="text" maxlength="40" placeholder="08x-xxx-xxxx" data-testid="cp-phone-input" />
-            </div>
-            <flux:input wire:model.live.debounce.300ms="email" label="อีเมล (ไม่บังคับ)" type="text" maxlength="120" placeholder="name@example.com" data-testid="cp-email-input" />
-            <flux:input wire:model.live.debounce.300ms="address" label="ที่อยู่ (ไม่บังคับ)" type="text" maxlength="300" data-testid="cp-address-input" />
-            <flux:input wire:model.live.debounce.300ms="notes" label="บันทึก (ไม่บังคับ)" type="text" maxlength="500" data-testid="cp-notes-input" />
-
-            <div class="flex flex-wrap justify-end gap-2">
-                <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
-                </flux:modal.close>
-                <flux:button type="submit" variant="primary" :disabled="! $writable" data-testid="cp-submit-btn">ยืนยันบันทึก</flux:button>
-            </div>
-        </form>
-    </flux:modal>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <x-ds.field wire:model.live.debounce.300ms="tax_id" label="เลขประจำตัวผู้เสียภาษี (ไม่บังคับ)" type="text" maxlength="30" placeholder="13 หลัก" data-testid="cp-tax-input" />
+            <x-ds.field wire:model.live.debounce.300ms="phone" label="โทรศัพท์ (ไม่บังคับ)" type="text" maxlength="40" placeholder="08x-xxx-xxxx" data-testid="cp-phone-input" />
+        </div>
+        <x-ds.field wire:model.live.debounce.300ms="email" label="อีเมล (ไม่บังคับ)" type="text" maxlength="120" placeholder="name@example.com" data-testid="cp-email-input" />
+        <x-ds.field wire:model.live.debounce.300ms="address" label="ที่อยู่ (ไม่บังคับ)" type="text" maxlength="300" data-testid="cp-address-input" />
+        <x-ds.field control="textarea" wire:model.live.debounce.300ms="notes" label="บันทึก (ไม่บังคับ)" type="text" maxlength="500" data-testid="cp-notes-input" />
+    </x-ds.confirm>
 
     {{-- Archive confirm modal --}}
-    <flux:modal name="counterparty-archive" class="w-full max-w-lg border-t-4 border-t-caution! ">
-        <form wire:submit="submitArchive" class="flex flex-col gap-4">
-            <div class="pe-12">
-                <flux:subheading size="sm">ตรวจก่อนบันทึก</flux:subheading>
-                <flux:heading size="lg" level="3" class="mt-1">เก็บคู่ค้าเข้าคลัง</flux:heading>
-            </div>
-            <div class="rounded-lg bg-surface-wash px-3 py-2 text-sm">
-                บันทึกเข้าบัญชี <strong>{{ $tenant->badgeLabel() }}</strong>
-            </div>
-            <div class="text-sm">
-                <div class="font-medium">{{ $archiveName }}</div>
-                <div class="mt-1 text-text-secondary">เก็บถาวรแล้วจะเลือกผูกกับรายการใหม่ไม่ได้ แต่รายการเก่ายังแสดงชื่อเดิมและกู้คืนได้</div>
-            </div>
-            <flux:error name="archive" />
-            <div class="flex flex-wrap justify-end gap-2">
-                <flux:modal.close>
-                    <flux:button variant="ghost" type="button">ยกเลิก</flux:button>
-                </flux:modal.close>
-                <flux:button type="submit" variant="primary" :disabled="! $writable" data-testid="cp-archive-submit-btn">ยืนยันเก็บถาวร</flux:button>
-            </div>
-        </form>
-    </flux:modal>
+    <x-ds.confirm name="counterparty-archive" :tenant="$tenant" method="submitArchive" title="เก็บคู่ค้าเข้าคลัง" :blocked="! $writable" danger button="ยืนยันเก็บถาวร" button-id="cp-archive-submit-btn" error-key="archive">
+        <div class="text-sm">
+            <div class="font-medium">{{ $archiveName }}</div>
+            <div class="mt-1 text-text-secondary">เก็บถาวรแล้วจะเลือกผูกกับรายการใหม่ไม่ได้ แต่รายการเก่ายังแสดงชื่อเดิมและกู้คืนได้</div>
+        </div>
+    </x-ds.confirm>
 </div>

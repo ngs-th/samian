@@ -15,7 +15,7 @@
         </p>
         <form method="POST" action="{{ route('logout') }}" class="mt-4">
             @csrf
-            <flux:button type="submit" variant="outline">ออกจากระบบ</flux:button>
+            <flux:button type="submit" variant="outline" class="border-border-control!">ออกจากระบบ</flux:button>
         </form>
     </main>
 </body>

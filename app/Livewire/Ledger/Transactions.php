@@ -620,7 +620,7 @@ final class Transactions extends Component
             'lines' => [],
             'tax' => [],
             'bucket' => null,
-            'amount' => '—',
+            'amount' => null,
         ];
 
         $amount = null;
@@ -628,7 +628,7 @@ final class Transactions extends Component
             $parsed = Satang::fromDecimalString($this->amount);
             if ($parsed > 0) {
                 $amount = $parsed;
-                $echo['amount'] = Satang::hero($parsed);
+                $echo['amount'] = $parsed;
             }
         } catch (\InvalidArgumentException) {
         }
@@ -642,15 +642,15 @@ final class Transactions extends Component
             $to = $this->findAccount($accounts, (int) $this->transfer_to);
 
             if ($from !== null) {
-                $echo['lines'][] = ['label' => $from->name, 'before' => Satang::hero($from->balanceSatang), 'after' => Satang::hero($from->balanceSatang - $amount)];
+                $echo['lines'][] = ['label' => $from->name, 'before' => $from->balanceSatang, 'after' => $from->balanceSatang - $amount];
             }
             if ($to !== null) {
-                $echo['lines'][] = ['label' => $to->name, 'before' => Satang::hero($to->balanceSatang), 'after' => Satang::hero($to->balanceSatang + $amount)];
+                $echo['lines'][] = ['label' => $to->name, 'before' => $to->balanceSatang, 'after' => $to->balanceSatang + $amount];
             }
             if ($from !== null && $to !== null) {
                 $echo['valid'] = $from->id !== $to->id;
-                $echo['total_before'] = Satang::hero($this->sumAccounts($accounts));
-                $echo['total_after'] = Satang::hero($this->sumAccounts($accounts));
+                $echo['total_before'] = $this->sumAccounts($accounts);
+                $echo['total_after'] = $this->sumAccounts($accounts);
             }
 
             return $echo;
@@ -660,7 +660,7 @@ final class Transactions extends Component
         $delta = $this->entry_type === 'income' ? $amount : -$amount;
 
         if ($account !== null) {
-            $echo['lines'][] = ['label' => $account->name, 'before' => Satang::hero($account->balanceSatang), 'after' => Satang::hero($account->balanceSatang + $delta)];
+            $echo['lines'][] = ['label' => $account->name, 'before' => $account->balanceSatang, 'after' => $account->balanceSatang + $delta];
             $echo['valid'] = true;
         }
 
@@ -670,7 +670,7 @@ final class Transactions extends Component
         if ($this->entry_type === 'expense' && $this->bucket_id !== '') {
             foreach ($buckets as $bucket) {
                 if ($bucket->id === (int) $this->bucket_id) {
-                    $echo['bucket'] = ['name' => $bucket->name, 'before' => Satang::hero($bucket->balanceSatang), 'after' => Satang::hero($bucket->balanceSatang - $amount)];
+                    $echo['bucket'] = ['name' => $bucket->name, 'before' => $bucket->balanceSatang, 'after' => $bucket->balanceSatang - $amount];
                     break;
                 }
             }
@@ -679,18 +679,18 @@ final class Transactions extends Component
         return $echo;
     }
 
-    private function taxDisplay(string $raw): string
+    private function taxDisplay(string $raw): ?int
     {
         $raw = trim($raw);
 
         if ($raw === '') {
-            return '—';
+            return null;
         }
 
         try {
-            return Satang::hero(Satang::fromDecimalString($raw));
+            return Satang::fromDecimalString($raw);
         } catch (\InvalidArgumentException) {
-            return $raw;
+            return null;
         }
     }
 

@@ -203,22 +203,22 @@ final class Accounts extends Component
      * Live Gate echo for the create modal: name, the balance that will be
      * stored (credit card debt shown negative) and total real money before → after.
      *
-     * @return array{name: string, stored: string, before: string, after: string, valid: bool}
+     * @return array{name: string, stored: ?int, before: int, after: ?int, valid: bool}
      */
     private function createEcho(int $total): array
     {
         $name = trim(preg_replace('/\s+/u', ' ', $this->name) ?? '');
-        $before = Satang::hero($total);
-        $stored = '—';
-        $after = '—';
+        $before = $total;
+        $stored = null;
+        $after = null;
         $valid = false;
 
         try {
             $satang = Satang::fromDecimalString($this->opening_balance);
             if (in_array($this->type, BalancePolicy::TYPES, true)) {
                 $balance = $this->type === 'credit_card' && $satang > 0 ? -$satang : $satang;
-                $stored = Satang::hero($balance);
-                $after = Satang::hero($total + $balance);
+                $stored = $balance;
+                $after = $total + $balance;
                 $valid = true;
             }
         } catch (\InvalidArgumentException) {
