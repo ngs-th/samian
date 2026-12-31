@@ -1,4 +1,4 @@
-<div class="flex min-w-0 flex-col gap-5 wrap-anywhere [&_ui-radio]:scroll-mt-32 [&_button]:scroll-mt-32 [&_input]:scroll-mt-32 [&_[data-flux-button]]:min-h-11 [&_button]:min-w-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_[data-flux-button]]:h-auto! [&_[data-flux-button]]:max-w-full [&_[data-flux-button]]:whitespace-normal! [&_[data-flux-button]]:py-2" data-testid="pending-surface" x-data
+<div class="min-w-0 space-y-6 wrap-anywhere" data-testid="pending-surface" x-data
     x-on:pending-invalid="$nextTick(() => $el.querySelector('dialog[open] [name=' + $event.detail.field + ']')?.focus())"
     x-on:pending-saved="$nextTick(() => $el.querySelector('[data-testid=pending-detail-status]')?.focus())">
     @if ($saved_message && ! $detail)
@@ -8,86 +8,84 @@
         </div>
     @endif
 
-    <div class="flex flex-col gap-3">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-            <div class="min-w-0">
-                <flux:text size="sm" class="text-text-secondary">รายการรอรับและรอจ่ายของบัญชี {{ $tenant->badgeLabel() }}</flux:text>
-            </div>
-            @if ($writable && ($rows || $filtersActive))
-                <flux:button variant="primary" icon="plus" wire:click="openCreate" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 shrink-0 self-start" data-testid="pending-create-btn">เพิ่มรายการค้าง</flux:button>
-            @endif
-        </div>
-
-        <x-ds.field control="radio" wire:model.live="direction" variant="pills" label="ประเภทรายการ" data-testid="pending-direction-tabs">
-            <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 min-h-11 max-w-full whitespace-normal! data-checked:underline" value="receivable" label="รอรับ ({{ $receivableOpen }})" data-testid="pending-tab-receivable" />
-            <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 min-h-11 max-w-full whitespace-normal! data-checked:underline" value="payable" label="รอจ่าย ({{ $payableOpen }})" data-testid="pending-tab-payable" />
-        </x-ds.field>
-
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <x-ds.field control="radio" wire:model.live="filter" variant="pills" label="ตัวกรอง" data-testid="pending-filter-tabs">
-                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 min-h-11 max-w-full whitespace-normal! data-checked:underline" value="all" label="ทั้งหมด" data-testid="pending-filter-all" />
-                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 min-h-11 max-w-full whitespace-normal! data-checked:underline" value="overdue" label="เกินกำหนด" data-testid="pending-filter-overdue" />
-                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 min-h-11 max-w-full whitespace-normal! data-checked:underline" value="next7" label="7 วันนี้" data-testid="pending-filter-next7" />
-                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 min-h-11 max-w-full whitespace-normal! data-checked:underline" value="part" label="ชำระบางส่วน" data-testid="pending-filter-part" />
-            </x-ds.field>
-            <div class="w-full lg:max-w-xs">
-                <x-ds.field filter type="search" wire:model.live.debounce.300ms="counterparty_search" icon="magnifying-glass" placeholder="ค้นหาคู่ค้า อ้างอิง" label="ค้นหารายการค้าง" data-testid="pending-search" />
-            </div>
-        </div>
-
-        @if ($filtersActive)
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
-                <span data-testid="pending-result-count">แสดง {{ count($rows) }} รายการ</span>
-                <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" size="sm" variant="ghost" wire:click="clearFilters" data-testid="pending-clear-filters">ล้างตัวกรอง</flux:button>
-            </div>
-        @endif
-    </div>
-
-    <div wire:loading.delay wire:target="direction,filter,counterparty_search">
-        <span role="status" class="text-sm text-text-secondary">กำลังโหลดรายการ…</span>
-        <flux:skeleton.group animate="pulse"><flux:skeleton.line /><flux:skeleton.line /></flux:skeleton.group>
-    </div>
-    @if ($readError !== null)
-        <x-ds.empty title="โหลดรายการไม่สำเร็จ" data-testid="pending-error" button-id="pending-retry" state="error" />
-    @elseif ($rows === [])
-        <x-ds.empty :title="$filtersActive ? 'ไม่มีรายการตามเงื่อนไขนี้' : ($direction === 'receivable' ? 'ยังไม่มีรายการรอรับ' : 'ยังไม่มีรายการรอจ่าย')" :description="$filtersActive ? '' : 'เพิ่มรายการเพื่อติดตามยอดค้างและวันครบกำหนด'" data-testid="pending-empty" :button-id="$filtersActive ? 'pending-empty-clear' : 'pending-empty-create'" action="openCreate" button="เพิ่มรายการ" :read-only="! $writable" :state="$filtersActive ? 'filtered' : 'empty'" />
-    @else
-        <flux:table class="w-full whitespace-normal! wrap-anywhere [&_td]:px-1! [&_th]:px-1!" data-testid="pending-list">
-            <flux:table.columns>
-                <flux:table.column class="lg:w-1/4">คู่ค้า / อ้างอิง</flux:table.column>
-                <flux:table.column class="hidden lg:table-cell">ครบกำหนด</flux:table.column>
-                <flux:table.column align="end" class="hidden lg:table-cell">ยอดเต็ม</flux:table.column>
-                <flux:table.column align="end" class="hidden lg:table-cell">คงค้าง</flux:table.column>
-                <flux:table.column class="hidden lg:table-cell">สถานะ</flux:table.column>
-            </flux:table.columns>
-            <flux:table.rows>
-                @foreach ($rows as $item)
-                    @php
-                        $status = $item->isOverdue($today) ? 'เกินกำหนด'.($item->isPartiallySettled() ? ' · ชำระบางส่วน' : '') : $item->statusLabel();
-                    @endphp
-                    <flux:table.row wire:key="pi-row-{{ $item->id }}" data-testid="pending-row-{{ $item->id }}">
-                        <flux:table.cell variant="strong">
-                            <div class="flex min-w-0 flex-wrap items-baseline gap-x-3">
-                                <flux:button variant="ghost" wire:click="openDetail({{ $item->id }})" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 min-w-11 justify-start! px-0! text-start underline wrap-anywhere" data-testid="pending-name-{{ $item->id }}">{{ $item->counterpartyName }}</flux:button>
-                                <span class="ms-auto min-w-0 text-end lg:hidden" data-testid="pending-remaining-mobile-{{ $item->id }}">
-                                    <span class="sr-only">คงค้าง</span>
-                                    <x-ds.money :satang="$item->status === 'cancelled' ? null : $item->remainingSatang()" :mode="$item->isOverdue($today) ? 'overdue' : 'balance'" />
-                                </span>
-                            </div>
-                            @if ($item->referenceCode !== '')<div class="text-sm">{{ $item->referenceCode }}</div>@endif
-                            <div class="lg:hidden text-sm text-text-secondary">ครบกำหนด {{ $satang::thaiDate($item->dueDate) }} · <x-ds.status inset="top bottom">{{ $status }}</x-ds.status></div>
-                        </flux:table.cell>
-                        <flux:table.cell class="hidden lg:table-cell">{{ $satang::thaiDate($item->dueDate) }}</flux:table.cell>
-                        <flux:table.cell align="end" class="hidden lg:table-cell"><x-ds.money :satang="$item->amountSatang" mode="reference" /></flux:table.cell>
-                        <flux:table.cell align="end" class="hidden lg:table-cell align-top" data-testid="pending-remaining-{{ $item->id }}">
-                            <x-ds.money :satang="$item->status === 'cancelled' ? null : $item->remainingSatang()" :mode="$item->isOverdue($today) ? 'overdue' : 'balance'" />
-                        </flux:table.cell>
-                        <flux:table.cell class="hidden lg:table-cell" data-testid="pending-status-{{ $item->id }}"><x-ds.status inset="top bottom">{{ $status }}</x-ds.status></flux:table.cell>
-                    </flux:table.row>
-                @endforeach
-            </flux:table.rows>
-        </flux:table>
+    @if ($writable && ($rows || $filtersActive))
+        @teleport('#page-actions')
+            <div class="min-w-0"><flux:button variant="primary" icon="plus" wire:click="openCreate" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 shrink-0 self-start" data-testid="pending-create-btn">เพิ่มรายการค้าง</flux:button></div>
+        @endteleport
     @endif
+    <flux:card body="divided" :highlight="false" class="min-w-0 rounded! shadow-none! bg-surface-raised! [--flux-card-px:1rem] lg:[--flux-card-px:1.5rem]">
+        <flux:card.header class="flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <x-ds.field filter control="radio" wire:model.live="direction" variant="pills" label="ประเภทรายการ" data-testid="pending-direction-tabs">
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" value="receivable" label="รอรับ ({{ $receivableOpen }})" data-testid="pending-tab-receivable" />
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" value="payable" label="รอจ่าย ({{ $payableOpen }})" data-testid="pending-tab-payable" />
+            </x-ds.field>
+            <x-ds.field filter control="radio" wire:model.live="filter" variant="pills" label="ตัวกรอง" data-testid="pending-filter-tabs">
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" value="all" label="ทั้งหมด" data-testid="pending-filter-all" />
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" value="overdue" label="เกินกำหนด" data-testid="pending-filter-overdue" />
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" value="next7" label="7 วันนี้" data-testid="pending-filter-next7" />
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" value="part" label="ชำระบางส่วน" data-testid="pending-filter-part" />
+            </x-ds.field>
+            <flux:card.actions class="m-0! min-w-0 w-full flex-wrap lg:w-auto">
+                <div class="w-full lg:max-w-xs">
+                    <x-ds.field filter type="search" wire:model.live.debounce.300ms="counterparty_search" icon="magnifying-glass" placeholder="ค้นหาคู่ค้า อ้างอิง" label="ค้นหารายการค้าง" data-testid="pending-search" />
+                </div>
+            </flux:card.actions>
+
+            @if ($filtersActive)
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+                    <span data-testid="pending-result-count">แสดง {{ count($rows) }} รายการ</span>
+                    <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" size="sm" variant="ghost" wire:click="clearFilters" data-testid="pending-clear-filters">ล้างตัวกรอง</flux:button>
+                </div>
+            @endif
+        </flux:card.header>
+        <flux:card.body class="min-w-0 [--flux-bleed:var(--flux-card-px)]">
+        <div wire:loading.delay wire:target="direction,filter,counterparty_search">
+            <span role="status" class="text-sm text-text-secondary">กำลังโหลดรายการ…</span>
+            <flux:skeleton.group animate="pulse"><flux:skeleton.line /><flux:skeleton.line /></flux:skeleton.group>
+        </div>
+        @if ($readError !== null)
+            <x-ds.empty :framed="false" title="โหลดรายการไม่สำเร็จ" data-testid="pending-error" button-id="pending-retry" state="error" />
+        @elseif ($rows === [])
+            <x-ds.empty :framed="false" :title="$filtersActive ? 'ไม่มีรายการตามเงื่อนไขนี้' : ($direction === 'receivable' ? 'ยังไม่มีรายการรอรับ' : 'ยังไม่มีรายการรอจ่าย')" :description="$filtersActive ? '' : 'เพิ่มรายการเพื่อติดตามยอดค้างและวันครบกำหนด'" data-testid="pending-empty" :button-id="$filtersActive ? 'pending-empty-clear' : 'pending-empty-create'" action="openCreate" button="เพิ่มรายการ" :read-only="! $writable" :state="$filtersActive ? 'filtered' : 'empty'" />
+        @else
+            <flux:table bleed class="w-full whitespace-normal! wrap-anywhere [&_td]:whitespace-normal! [&_th]:whitespace-normal!" data-testid="pending-list">
+                <flux:table.columns>
+                    <flux:table.column class="lg:w-1/4">คู่ค้า / อ้างอิง</flux:table.column>
+                    <flux:table.column class="hidden lg:table-cell">ครบกำหนด</flux:table.column>
+                    <flux:table.column align="end" class="hidden lg:table-cell">ยอดเต็ม</flux:table.column>
+                    <flux:table.column align="end" class="hidden lg:table-cell">คงค้าง</flux:table.column>
+                    <flux:table.column class="hidden lg:table-cell">สถานะ</flux:table.column>
+                </flux:table.columns>
+                <flux:table.rows>
+                    @foreach ($rows as $item)
+                        @php
+                            $status = $item->isOverdue($today) ? 'เกินกำหนด'.($item->isPartiallySettled() ? ' · ชำระบางส่วน' : '') : $item->statusLabel();
+                        @endphp
+                        <flux:table.row wire:key="pi-row-{{ $item->id }}" data-testid="pending-row-{{ $item->id }}">
+                            <flux:table.cell variant="strong">
+                                <div class="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                                    <flux:button variant="ghost" data-row-open wire:click="openDetail({{ $item->id }})" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 justify-start! px-0! text-start underline" data-testid="pending-name-{{ $item->id }}">{{ $item->counterpartyName }}</flux:button>
+                                    <span class="ms-auto min-w-0 text-end lg:hidden" data-testid="pending-remaining-mobile-{{ $item->id }}">
+                                        <span class="sr-only">คงค้าง</span>
+                                        <x-ds.money :satang="$item->status === 'cancelled' ? null : $item->remainingSatang()" :mode="$item->isOverdue($today) ? 'overdue' : 'balance'" />
+                                    </span>
+                                </div>
+                                @if ($item->referenceCode !== '')<div class="text-sm">{{ $item->referenceCode }}</div>@endif
+                                <div class="lg:hidden text-sm text-text-secondary">ครบกำหนด {{ $satang::thaiDate($item->dueDate) }} · <x-ds.status inset="top bottom">{{ $status }}</x-ds.status></div>
+                            </flux:table.cell>
+                            <flux:table.cell class="hidden lg:table-cell">{{ $satang::thaiDate($item->dueDate) }}</flux:table.cell>
+                            <flux:table.cell align="end" class="hidden lg:table-cell"><x-ds.money :satang="$item->amountSatang" mode="reference" /></flux:table.cell>
+                            <flux:table.cell align="end" class="hidden lg:table-cell align-top" data-testid="pending-remaining-{{ $item->id }}">
+                                <x-ds.money :satang="$item->status === 'cancelled' ? null : $item->remainingSatang()" :mode="$item->isOverdue($today) ? 'overdue' : 'balance'" />
+                            </flux:table.cell>
+                            <flux:table.cell class="hidden lg:table-cell" data-testid="pending-status-{{ $item->id }}"><x-ds.status inset="top bottom">{{ $status }}</x-ds.status></flux:table.cell>
+                        </flux:table.row>
+                    @endforeach
+                </flux:table.rows>
+            </flux:table>
+        @endif
+        </flux:card.body>
+    </flux:card>
 
     <flux:modal name="pending-detail" variant="flyout" position="right" class="min-w-0! p-4! lg:p-6! shadow-none! wrap-anywhere [&_[data-flux-modal-close]_button]:size-11! w-full! max-w-full! lg:max-w-md!" data-testid="pending-detail">
         @if ($readError)
@@ -166,8 +164,8 @@
             <div class="text-sm">{{ $editing->directionLabel() }} · {{ $editing->counterpartyName }} (ชำระบางส่วนแล้ว เปลี่ยนประเภทและคู่ค้าไม่ได้)</div>
         @else
             <x-ds.field control="radio" wire:model.live="form_direction" name="form_direction" variant="pills" label="ประเภท">
-                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 min-h-11 max-w-full whitespace-normal! data-checked:underline" value="receivable" label="รอรับ" />
-                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 min-h-11 max-w-full whitespace-normal! data-checked:underline" value="payable" label="รอจ่าย" />
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" value="receivable" label="รอรับ" />
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" value="payable" label="รอจ่าย" />
             </x-ds.field>
             @if ($contactCount > 20)
                 <x-ds.field type="search" wire:model.live.debounce.300ms="contactQuery" label="ค้นหาคู่ค้า" placeholder="พิมพ์ชื่อคู่ค้า" />
