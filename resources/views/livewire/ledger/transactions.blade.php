@@ -1,76 +1,65 @@
 <div data-testid="transactions-surface" x-data
      x-init="const entry = new URLSearchParams(location.search).get('entry'); if (/^[1-9][0-9]{0,14}$/.test(entry)) $wire.openDetail(Number(entry))"
      x-on:record-open.window="if ($wire.writable && window.moneyWrites?.canOpen()) { $wire.openRecord('income'); }">
-    {{-- Filters (W-04) --}}
-    <div class="mb-4 flex flex-col gap-3">
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <x-ds.field filter type="search" wire:model.live.debounce.300ms="q" placeholder="ค้นหารายการ คู่ค้า…" icon="magnifying-glass" label="ค้นหารายการ" data-testid="filter-q" />
-            <x-ds.field filter wire:model.live="from" type="date" label="วันที่เริ่มต้น" data-testid="filter-from" />
-            <x-ds.field filter wire:model.live="to" type="date" label="วันที่สิ้นสุด" data-testid="filter-to" />
-            <x-ds.field filter control="select" wire:model.live="account_id" label="กรองตามบัญชี" data-testid="filter-account">
-                <option value="">ทุกบัญชี</option>
-                @foreach ($allAccounts as $acc)
-                    <option value="{{ $acc->id }}">{{ $acc->name }}@if ($acc->isClosed()) (ปิดแล้ว)@endif</option>
+    <flux:card body="divided" :highlight="false" class="min-w-0 rounded! shadow-none! bg-surface-raised! [--flux-card-px:1rem] lg:[--flux-card-px:1.5rem]">
+        <flux:card.header class="flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <x-ds.field control="radio" filter wire:model.live="type" variant="pills" label="กรองตามชนิด">
+                @foreach (['' => 'ทั้งหมด', 'income' => 'รับ', 'expense' => 'จ่าย', 'transfer' => 'โอน', 'reversal' => 'กลับรายการ'] as $val => $label)
+                    <flux:radio :value="$val" :label="$label" class="min-h-11 min-w-11 max-w-full justify-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" data-testid="filter-type-{{ $val === '' ? 'all' : $val }}" />
                 @endforeach
             </x-ds.field>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="กรองตามชนิด">
-                @foreach (['' => 'ทั้งหมด', 'income' => 'รับ', 'expense' => 'จ่าย', 'transfer' => 'โอน', 'reversal' => 'กลับรายการ'] as $val => $label)
-                    <button type="button" wire:click="$set('type', '{{ $val }}')" data-testid="filter-type-{{ $val === '' ? 'all' : $val }}" aria-pressed="{{ $type === $val ? 'true' : 'false' }}"
-                        class="rounded-full border px-3 py-1 text-xs {{ $type === $val ? 'border-action bg-action text-on-action' : 'border-border-control text-text-secondary' }}">
-                        {{ $label }}
-                    </button>
-                @endforeach
-            </div>
-            <div class="flex items-center gap-2 text-xs text-text-secondary">
+            <flux:card.actions class="m-0! min-w-0 w-full flex-wrap! gap-2! lg:w-auto">
+                <div class="min-w-0 flex-1 lg:w-60">
+                    <x-ds.field filter type="search" wire:model.live.debounce.300ms="q" placeholder="ค้นหารายการ คู่ค้า…" icon="magnifying-glass" label="ค้นหารายการ" data-testid="filter-q" />
+                </div>
+                <flux:dropdown position="bottom" align="end">
+                    <flux:button icon="funnel" variant="outline" square aria-label="กรองวันที่และบัญชี" data-testid="filter-menu" class="size-11! lg:size-8! border-border-control!" />
+                    <flux:menu keep-open class="min-w-0! w-80 max-w-[calc(100vw-2rem)]! max-h-[75dvh] overflow-y-auto space-y-3 p-4!">
+                        <x-ds.field wire:model.live="from" type="date" label="วันที่เริ่มต้น" data-testid="filter-from" />
+                        <x-ds.field wire:model.live="to" type="date" label="วันที่สิ้นสุด" data-testid="filter-to" />
+                        <x-ds.field control="select" wire:model.live="account_id" label="กรองตามบัญชี" data-testid="filter-account">
+                            <option value="">ทุกบัญชี</option>
+                            @foreach ($allAccounts as $acc)
+                                <option value="{{ $acc->id }}">{{ $acc->name }}@if ($acc->isClosed()) (ปิดแล้ว)@endif</option>
+                            @endforeach
+                        </x-ds.field>
+                    </flux:menu>
+                </flux:dropdown>
+            </flux:card.actions>
+            <div class="flex w-full flex-wrap items-center justify-between gap-2 text-sm text-text-secondary">
                 <span data-testid="result-count">ทั้งหมด {{ $result['total'] }} รายการ</span>
                 @if ($filtersActive)
-                    <button type="button" wire:click="clearFilters" class="underline" data-testid="clear-filters">ล้างตัวกรอง</button>
+                    <flux:button variant="ghost" wire:click="clearFilters" class="h-auto! min-h-11 whitespace-normal! lg:min-h-8" data-testid="clear-filters">ล้างตัวกรอง</flux:button>
                 @endif
             </div>
-        </div>
-    </div>
-
-    {{-- Loading skeleton while filters/page fetch --}}
-    <div wire:loading.delay.short data-testid="transactions-skeleton" class="flex flex-col gap-3">
-        <flux:card :highlight="false" class="shadow-none! rounded! min-w-0 wrap-anywhere dark:bg-surface-raised!">
-            <span role="status" class="text-sm text-text-secondary">กำลังโหลดรายการ…</span>
-            <flux:skeleton.group animate="pulse" class="flex flex-col gap-3">
-                <flux:skeleton.line class="w-1/3" />
-                <flux:skeleton.line class="w-2/3" />
-                <flux:skeleton.line class="w-1/2" />
-            </flux:skeleton.group>
-        </flux:card>
-    </div>
-
-    <div wire:loading.remove.delay.short>
-        @if ($readError !== null)
-            <x-ds.empty title="โหลดรายการไม่สำเร็จ" data-testid="transactions-error" state="error" />
-        @elseif ($result['items'] === [] && $result['total'] === 0 && $filtersActive)
-            <x-ds.empty title="ไม่พบรายการตามเงื่อนไขนี้" data-testid="filter-empty" state="filtered" />
-        @elseif ($result['items'] === [])
-            <x-ds.empty title="ยังไม่มีรายการ" description="บันทึกรายรับหรือรายจ่ายเพื่อเริ่มติดตามยอดเงิน" data-testid="transactions-empty" action="openRecord('income')" button="บันทึกรายการแรก" :read-only="! $writable" />
-        @else
-            {{-- Desktop table (md and up) --}}
-            <flux:card :highlight="false" class="shadow-none! rounded! min-w-0 wrap-anywhere hidden lg:block dark:bg-surface-raised!">
-                <flux:table class="w-full" style="table-layout: fixed">
-                    <flux:table.columns>
-                        <flux:table.column class="w-[7.5rem]">วันที่</flux:table.column>
-                        <flux:table.column>รายการ</flux:table.column>
-                        <flux:table.column class="w-[10rem]">บัญชี</flux:table.column>
-                        <flux:table.column align="end" class="w-[10.5rem]">ยอด</flux:table.column>
-                    </flux:table.columns>
-                    <flux:table.rows>
-                        @foreach ($result['items'] as $tx)
-                            @php $isRev = $tx->isReversed(); @endphp
-                            <flux:table.row wire:key="tx-row-{{ $tx->id }}" data-testid="tx-row-{{ $tx->id }}" data-tx-id="{{ $tx->id }}" class="cursor-pointer" wire:click="openDetail({{ $tx->id }})">
-                                <flux:table.cell class="whitespace-nowrap">{{ \App\Domain\Ledger\Satang::thaiDate($tx->effectiveDate) }}</flux:table.cell>
-                                <flux:table.cell class="min-w-0">
-                                    <div class="flex min-w-0 flex-col">
-                                        <span class="flex min-w-0 items-baseline gap-1 {{ $isRev ? 'text-text-secondary line-through' : '' }}">
-                                            <span class="min-w-0 truncate">{{ $tx->description !== '' ? $tx->description : $tx->kindLabel() }}</span>
-                                        </span>
+        </flux:card.header>
+        <flux:card.body class="min-w-0 [--flux-bleed:var(--flux-card-px)]">
+        <div wire:loading.delay.short data-testid="transactions-skeleton" role="status">กำลังโหลดรายการ…</div>
+        <div wire:loading.remove.delay.short>
+            @if ($readError !== null)
+                <x-ds.empty :framed="false" title="โหลดรายการไม่สำเร็จ" data-testid="transactions-error" state="error" />
+            @elseif ($result['items'] === [] && $result['total'] === 0 && $filtersActive)
+                <x-ds.empty :framed="false" title="ไม่พบรายการตามเงื่อนไขนี้" data-testid="filter-empty" state="filtered" />
+            @elseif ($result['items'] === [])
+                <x-ds.empty :framed="false" title="ยังไม่มีรายการ" description="บันทึกรายรับหรือรายจ่ายเพื่อเริ่มติดตามยอดเงิน" data-testid="transactions-empty" action="openRecord('income')" button="บันทึกรายการแรก" :read-only="! $writable" />
+            @else
+            <flux:table bleed class="w-full whitespace-normal! wrap-anywhere [&_td]:whitespace-normal! [&_th]:whitespace-normal!">
+                <flux:table.columns>
+                    <flux:table.column>รายการ</flux:table.column>
+                    <flux:table.column class="hidden lg:table-cell">บัญชี</flux:table.column>
+                    <flux:table.column align="end" class="hidden lg:table-cell">ยอด</flux:table.column>
+                </flux:table.columns>
+                <flux:table.rows>
+                    @foreach ($result['items'] as $tx)
+                        @php $isRev = $tx->isReversed(); $route = $tx->transferRoute() ?? $tx->accountName; @endphp
+                        <flux:table.row wire:key="tx-row-{{ $tx->id }}" data-testid="tx-row-{{ $tx->id }}" data-tx-id="{{ $tx->id }}" class="cursor-pointer">
+                            <flux:table.cell variant="strong">
+                                <div class="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                                    <div class="min-w-0 flex-1 basis-24">
+                                        <flux:button variant="ghost" type="button" data-row-open class="justify-start! text-start! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere h-auto! px-0! lg:min-h-6 lg:min-w-0 hover:underline" wire:click="openDetail({{ $tx->id }})">
+                                            <span @class(['wrap-anywhere', 'line-through text-text-secondary' => $isRev])>{{ $tx->description !== '' ? $tx->description : $tx->kindLabel() }}</span>
+                                        </flux:button>
+                                        <div class="text-sm text-text-secondary">{{ \App\Domain\Ledger\Satang::thaiDate($tx->effectiveDate) }}<span class="lg:hidden"> · {{ $route }}</span></div>
                                         <span class="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-text-secondary">
                                             <span>{{ $tx->kindLabel() }}</span>
                                             @if ($tx->bucketName)
@@ -84,62 +73,46 @@
                                             @endif
                                         </span>
                                     </div>
-                                </flux:table.cell>
-                                <flux:table.cell class="min-w-0">
-                                    @php $route = $tx->transferRoute(); @endphp
-                                    <span class="block truncate" title="{{ $route ?? $tx->accountName }}">{{ $route ?? $tx->accountName }}</span>
-                                </flux:table.cell>
-                                <flux:table.cell align="end">
-                                    <div class="flex flex-col items-end">
-                                        <x-ds.money :satang="$tx->signedSatang" :mode="$tx->kind === 'transfer' ? ($account_id !== '' ? 'leg' : 'transfer') : $tx->kind" :reversed="$tx->isReversed()" data-testid="tx-amount-{{ $tx->id }}" />
+                                    <div class="ms-auto flex min-w-0 max-w-full flex-col items-end text-end lg:hidden">
+                                        <x-ds.money :satang="$tx->signedSatang" :mode="$tx->kind === 'transfer' ? ($account_id !== '' ? 'leg' : 'transfer') : $tx->kind" :reversed="$tx->isReversed()" />
                                         @if ($tx->isReversed())
-                                            <x-ds.status data-testid="tx-reversed-tag-{{ $tx->id }}">กลับรายการแล้ว</x-ds.status>
+                                            <x-ds.status>กลับรายการแล้ว</x-ds.status>
                                         @endif
                                         @if ($tx->hasTax())
-                                            <span class="mt-0.5 max-w-full text-end text-xs text-text-secondary" data-testid="tx-tax-{{ $tx->id }}">VAT <x-ds.money :satang="$tx->vatSatang" mode="vat" /> · WHT <x-ds.money :satang="$tx->whtSatang" mode="wht" /></span>
+                                            <span class="mt-0.5 max-w-full text-end text-xs text-text-secondary">VAT <x-ds.money :satang="$tx->vatSatang" mode="vat" /> · WHT <x-ds.money :satang="$tx->whtSatang" mode="wht" /></span>
                                         @endif
                                     </div>
-                                </flux:table.cell>
-                            </flux:table.row>
-                        @endforeach
-                    </flux:table.rows>
-                </flux:table>
-            </flux:card>
-
-            {{-- Mobile 2-line list (< md) --}}
-            <div class="flex flex-col gap-3 lg:hidden">
-                @foreach ($result['items'] as $tx)
-                    @php $isRev = $tx->isReversed(); @endphp
-                    <button type="button" wire:key="tx-mobile-{{ $tx->id }}" data-testid="tx-mobile-{{ $tx->id }}" wire:click="openDetail({{ $tx->id }})"
-                        class="flex w-full flex-wrap items-start justify-between gap-3 rounded-xl border border-border-subtle bg-surface-raised p-3 text-start">
-                        <div class="min-w-0 flex-1">
-                            <div class="truncate text-sm font-medium {{ $isRev ? 'line-through text-text-secondary' : '' }}">{{ $tx->description !== '' ? $tx->description : $tx->kindLabel() }}</div>
-                            <div class="mt-0.5 text-xs text-text-secondary">{{ \App\Domain\Ledger\Satang::thaiDate($tx->effectiveDate) }} · {{ $tx->kindLabel() }} · {{ $tx->transferRoute() ?? $tx->accountName }}@if ($tx->counterpartyName) · {{ $tx->counterpartyName }}@endif</div>
-                            @if ($tx->isReversed())
-                                <x-ds.status>กลับรายการแล้ว</x-ds.status>
-                            @endif
+                                </div>
+                            </flux:table.cell>
+                            <flux:table.cell class="hidden lg:table-cell">{{ $route }}</flux:table.cell>
+                            <flux:table.cell align="end" class="hidden lg:table-cell">
+                                <div class="flex flex-col items-end">
+                                    <x-ds.money :satang="$tx->signedSatang" :mode="$tx->kind === 'transfer' ? ($account_id !== '' ? 'leg' : 'transfer') : $tx->kind" :reversed="$tx->isReversed()" data-testid="tx-amount-{{ $tx->id }}" />
+                                    @if ($tx->isReversed())
+                                        <x-ds.status data-testid="tx-reversed-tag-{{ $tx->id }}">กลับรายการแล้ว</x-ds.status>
+                                    @endif
+                                    @if ($tx->hasTax())
+                                        <span class="mt-0.5 max-w-full text-end text-xs text-text-secondary" data-testid="tx-tax-{{ $tx->id }}">VAT <x-ds.money :satang="$tx->vatSatang" mode="vat" /> · WHT <x-ds.money :satang="$tx->whtSatang" mode="wht" /></span>
+                                    @endif
+                                </div>
+                            </flux:table.cell>
+                        </flux:table.row>
+                    @endforeach
+                </flux:table.rows>
+            </flux:table>
+                @if ($result['lastPage'] > 1)
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+                        <span class="text-text-secondary">หน้า {{ $result['page'] }} จาก {{ $result['lastPage'] }}</span>
+                        <div class="flex flex-wrap gap-2">
+                            <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" size="sm" variant="ghost" icon="chevron-left" :disabled="$result['page'] <= 1" wire:click="goToPage({{ $result['page'] - 1 }})">ก่อนหน้า</flux:button>
+                            <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" size="sm" variant="ghost" icon-trailing="chevron-right" :disabled="$result['page'] >= $result['lastPage']" wire:click="goToPage({{ $result['page'] + 1 }})">ถัดไป</flux:button>
                         </div>
-                        <div class="flex min-w-0 max-w-full flex-col items-end">
-                            <x-ds.money :satang="$tx->signedSatang" :mode="$tx->kind === 'transfer' ? ($account_id !== '' ? 'leg' : 'transfer') : $tx->kind" :reversed="$tx->isReversed()" />
-                            @if ($tx->hasTax())
-                                <span class="mt-0.5 max-w-full text-end text-xs text-text-secondary">VAT <x-ds.money :satang="$tx->vatSatang" mode="vat" /> · WHT <x-ds.money :satang="$tx->whtSatang" mode="wht" /></span>
-                            @endif
-                        </div>
-                    </button>
-                @endforeach
-            </div>
-
-            @if ($result['lastPage'] > 1)
-                <div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-                    <span class="text-text-secondary">หน้า {{ $result['page'] }} จาก {{ $result['lastPage'] }}</span>
-                    <div class="flex gap-2">
-                        <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" size="sm" variant="ghost" icon="chevron-left" :disabled="$result['page'] <= 1" wire:click="goToPage({{ $result['page'] - 1 }})">ก่อนหน้า</flux:button>
-                        <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8" size="sm" variant="ghost" icon-trailing="chevron-right" :disabled="$result['page'] >= $result['lastPage']" wire:click="goToPage({{ $result['page'] + 1 }})">ถัดไป</flux:button>
                     </div>
-                </div>
+                @endif
             @endif
-        @endif
-    </div>
+        </div>
+        </flux:card.body>
+    </flux:card>
 
     {{-- Detail flyout (W-04): full record + origin + กลับรายการ only --}}
     <flux:modal name="tx-detail" variant="flyout" position="right" class="min-w-0! p-4! lg:p-6! shadow-none! wrap-anywhere [&_[data-flux-modal-close]_button]:size-11! w-full! max-w-full! lg:max-w-md!" data-testid="tx-detail">
@@ -313,7 +286,7 @@
                 @if ($tax_open)
                     <div class="mt-3 flex flex-col gap-3 rounded-lg border border-border-subtle p-3" data-testid="tax-section">
                         <x-ds.field optional wire:model.live.debounce.300ms="tax_base" label="ฐานก่อนภาษี (฿)" type="text" inputmode="decimal" description="เว้นว่างเพื่อใช้ยอดเงินจริง · ใช้คำนวณ VAT/WHT จาก % เท่านั้น ไม่กระทบยอดเงินจริง" data-testid="record-tax-base" />
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
                             <x-ds.field optional wire:model.live.debounce.300ms="vat" label="VAT (฿)" type="text" inputmode="decimal" description="ว่าง = ไม่ระบุ" data-testid="record-vat" />
                             <x-ds.field optional control="select" wire:model.live="vat_rate" label="คำนวณ VAT จาก %" data-testid="record-vat-rate">
                                 <option value="">ไม่ใช้ %</option>
@@ -322,7 +295,7 @@
                                 @endforeach
                             </x-ds.field>
                         </div>
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
                             <x-ds.field optional wire:model.live.debounce.300ms="wht" label="WHT (฿)" type="text" inputmode="decimal" description="ว่าง = ไม่ระบุ" data-testid="record-wht" />
                             <x-ds.field optional control="select" wire:model.live="wht_rate" label="คำนวณ WHT จาก %" data-testid="record-wht-rate">
                                 <option value="">ไม่ใช้ %</option>
