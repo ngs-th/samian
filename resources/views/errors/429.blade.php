@@ -15,7 +15,7 @@
             <div class="flex flex-col items-center gap-3">
                 <flux:heading size="lg" level="1">ลองหลายครั้งเกินไป</flux:heading>
                 <flux:text data-testid="error-429-message">รอประมาณ 1 นาทีแล้วลองใหม่ บัญชีที่ใช้อยู่ยังไม่เปลี่ยน</flux:text>
-                <flux:button variant="primary" :href="url('/')" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 mt-2 min-h-11!" data-testid="error-429-action">กลับไปหน้าแรก</flux:button>
+                <flux:button variant="primary" :href="url('/')" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 mt-2" data-testid="error-429-action">กลับไปหน้าแรก</flux:button>
             </div>
         </flux:card>
     </main>

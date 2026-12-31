@@ -1,6 +1,5 @@
 @php
     $currentBadge = $tenant instanceof \App\Domain\Tenant\Tenant ? $tenant->badgeLabel() : '';
-    $isPersonal = $tenant instanceof \App\Domain\Tenant\Tenant && $tenant->isPersonal();
 @endphp
 
 @if ($view === 'desktop')
@@ -56,7 +55,7 @@
                 <form method="POST" action="{{ route('tenant.switch', ['tenant' => $tenant->id]) }}" data-ws-switch-form data-target="{{ $dest['id'] }}">
                     @csrf
                     <input type="hidden" name="target" value="{{ $dest['id'] }}">
-                    <flux:button as="button" type="submit" variant="outline" icon="{{ $dest['icon'] }}" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control! min-h-[44px] h-auto w-full! min-w-0 justify-start dark:bg-surface-overlay! dark:hover:bg-surface-wash! py-2 text-start [&>[data-flux-icon]]:mt-1 whitespace-normal!" data-testid="ws-switch-item" data-target-id="{{ $dest['id'] }}" aria-label="{{ $dest['switch_label'] }}">
+                    <flux:button as="button" type="submit" variant="outline" icon="{{ $dest['icon'] }}" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control! min-h-[44px] h-auto w-full! min-w-0 justify-start dark:bg-surface-overlay! dark:hover:bg-surface-wash! text-start [&>[data-flux-icon]]:mt-1" data-testid="ws-switch-item" data-target-id="{{ $dest['id'] }}" aria-label="{{ $dest['switch_label'] }}">
                         <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-start whitespace-normal">
                             <span class="w-full wrap-anywhere whitespace-normal" data-testid="ws-switch-label">{{ $dest['switch_label'] }}</span>
                             @if ($dest['note'])

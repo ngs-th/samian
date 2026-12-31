@@ -32,7 +32,7 @@
     @elseif ($control === 'textarea')
         <flux:textarea :attributes="$attrs->class($sizing)" :invalid="(bool) $error" />
     @else
-        <flux:input :attributes="$attrs" :class:input="$sizing" :invalid="(bool) $error" />
+        <flux:input class="[&_button]:size-11! lg:[&_button]:size-8!" :attributes="$attrs" :class:input="$sizing" :invalid="(bool) $error" />
     @endif
     @if ($date)
         <span class="text-sm text-text-secondary" id="{{ $id }}-date" data-thai-date>{{ \App\Domain\Ledger\Satang::thaiDate((string) data_get($__livewire ?? null, $model, $attributes->get('value'))) }}</span>

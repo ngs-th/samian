@@ -37,7 +37,7 @@
                 @if ($activeWorkspace !== null)
                     <flux:text data-testid="error-404-active">คุณกำลังใช้ {{ $activeWorkspace->badgeLabel() }} ถ้าหน้านี้อยู่ในอีกบัญชีของคุณ ให้สลับบัญชีก่อน</flux:text>
                 @endif
-                <flux:button variant="primary" :href="$actionUrl" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 mt-2" data-testid="error-404-action">ไปหน้าภาพรวม</flux:button>
+                <flux:button variant="primary" :href="$actionUrl" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 mt-2" data-testid="error-404-action">ไปหน้าภาพรวม</flux:button>
             </div>
         </flux:card>
     </main>

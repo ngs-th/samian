@@ -28,13 +28,13 @@
     data-workspace-stale-write="{{ ! empty($workspaceStaleWrite) ? '1' : '0' }}"
     data-workspace-stale-old-label="{{ filled($workspaceStaleOldLabel ?? null) ? $workspaceStaleOldLabel : $tenant->badgeLabel() }}"
 >
-    <flux:link href="#main-content" variant="ghost" :accent="false" class="sr-only focus:not-sr-only focus:fixed! focus:start-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-action focus:px-4 focus:py-2 focus:text-on-action!">
+    <flux:link href="#main-content" variant="ghost" :accent="false" class="sr-only focus:not-sr-only focus:fixed! focus:start-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-action focus:px-4 focus:py-2 focus:min-h-11 focus:text-on-action!">
         ข้ามไปเนื้อหาหลัก
     </flux:link>
 
     <div class="pointer-events-none fixed inset-x-0 top-0 z-30 h-[3px]" style="background-color: {{ $tenant->accentColor() }}" aria-hidden="true"></div>
 
-    <flux:sidebar sticky collapsible="mobile" breakpoint="64rem" class="max-w-[85vw] pt-[3px] border-e border-border-subtle bg-surface-raised">
+    <flux:sidebar sticky collapsible="mobile" breakpoint="64rem" class="max-w-[85vw] overflow-y-auto pt-[3px] border-e border-border-subtle bg-surface-raised">
         <flux:sidebar.header class="pt-1 min-w-0 justify-between">
             <flux:sidebar.brand href="{{ route('tenant.'.($currentPage ?? 'overview'), ['tenant' => $tenant->id]) }}" name="เสมียน" class="font-semibold min-w-0 h-auto! min-h-11" />
             <flux:sidebar.collapse tooltip="ปิดเมนู" class="size-11! lg:hidden [&_button]:size-11!" />
@@ -55,7 +55,7 @@
                     @foreach ($group['items'] as $itemKey)
                         @php $item = \App\Livewire\Shell\Navigation::page($itemKey); @endphp
                         <flux:sidebar.item
-                            :accent="false" class="h-auto! min-h-11 whitespace-normal! wrap-anywhere lg:min-h-8"
+                            :accent="false" class="h-auto! min-h-11 whitespace-normal! wrap-anywhere [&_[data-content]]:whitespace-normal! lg:min-h-8"
                             :icon="$item['icon']"
                             :href="route('tenant.'.$itemKey, ['tenant' => $tenant->id])"
                             :current="($currentPage ?? 'overview') === $itemKey"
@@ -95,7 +95,7 @@
         <flux:spacer class="min-w-0" />
         <flux:button
             variant="outline"
-            class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 h-auto! min-h-11 px-2! w-auto min-w-0 shrink border-border-control! bg-surface-raised text-sm"
+            class="h-auto! min-h-11 max-w-full px-2! w-auto min-w-0 shrink border-border-control! bg-surface-raised text-sm"
             aria-label="บัญชีที่ใช้อยู่ {{ $tenant->badgeLabel() }} เปิดเมนูสลับบัญชี"
             x-data
             x-on:click="$flux.modal('ws-mobile').show()"

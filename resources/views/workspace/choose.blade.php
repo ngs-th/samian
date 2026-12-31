@@ -40,7 +40,7 @@
 
             <form method="POST" action="{{ route('logout') }}" class="text-center">
                 @csrf
-                <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 " type="submit" variant="ghost" data-testid="ws-choose-logout">ออกจากระบบ</flux:button>
+                <flux:button class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2" type="submit" variant="ghost" data-testid="ws-choose-logout">ออกจากระบบ</flux:button>
             </form>
         </div>
     </flux:card>

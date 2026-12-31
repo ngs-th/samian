@@ -18,7 +18,7 @@
             <flux:button type="submit" variant="primary" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 w-full">สมัครและสร้างบัญชี</flux:button>
 
             <flux:text size="sm" class="text-center">
-                มีบัญชีแล้ว? <flux:link href="{{ route('login') }}">เข้าสู่ระบบ</flux:link>
+                มีบัญชีแล้ว? <flux:link class="inline-flex min-h-11 min-w-11 items-center lg:min-h-6" href="{{ route('login') }}">เข้าสู่ระบบ</flux:link>
             </flux:text>
         </form>
     </flux:card>

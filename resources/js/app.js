@@ -734,9 +734,6 @@ const activeDialogBody = () => {
         if (!(dialog instanceof HTMLDialogElement) || !dialog.hasAttribute('data-modal')) {
             return;
         }
-        if (dialog.hasAttribute('aria-label') || dialog.contains(document.getElementById(dialog.getAttribute('aria-labelledby')))) {
-            return;
-        }
         const heading = $('h1, h2, h3, h4, [data-flux-heading]', dialog);
         if (!heading) {
             return;
@@ -745,6 +742,7 @@ const activeDialogBody = () => {
             heading.id = `${dialog.dataset.modal}-title`;
         }
         dialog.setAttribute('aria-labelledby', heading.id);
+        dialog.setAttribute('aria-label', heading.textContent.trim());
     };
 
     const labelDialogs = () => {
@@ -876,10 +874,11 @@ const activeDialogBody = () => {
 })();
 
 // Flux owns the breakpoint and the backdrop. Follow its state, not window width.
+let boundSidebar;
 function bindDrawer() {
     const sidebar = document.querySelector('ui-sidebar');
-    if (!sidebar || sidebar.dataset.focusReady) return;
-    sidebar.dataset.focusReady = '1';
+    if (!sidebar || sidebar === boundSidebar) return;
+    boundSidebar = sidebar;
     const events = new AbortController();
     const listen = (type, fn) => document.addEventListener(type, fn, {capture: true, signal: events.signal});
     const opener = document.querySelector('[data-flux-sidebar-toggle]');
@@ -892,8 +891,15 @@ function bindDrawer() {
     let last, open = false;
     const mobile = () => sidebar.hasAttribute('data-flux-sidebar-on-mobile');
     const toggle = () => document.dispatchEvent(new CustomEvent('flux-sidebar-toggle'));
+    let desktop = sidebar.hasAttribute('data-flux-sidebar-on-desktop');
     function sync() {
         const next = mobile() && !sidebar.hasAttribute('data-flux-sidebar-collapsed-mobile');
+        const enteringMobile = desktop && mobile();
+        desktop = sidebar.hasAttribute('data-flux-sidebar-on-desktop');
+        if (enteringMobile && next) {
+            toggle();
+            return;
+        }
         const changed = next !== open;
         open = next;
         opener.setAttribute('aria-expanded', String(open));
@@ -908,7 +914,7 @@ function bindDrawer() {
     sync();
     document.addEventListener('livewire:navigating', () => {
         watcher.disconnect();
-        delete sidebar.dataset.focusReady;
+        boundSidebar = null;
         events.abort();
         document.querySelectorAll('[data-behind-drawer]').forEach(el => el.inert = false);
     }, {once: true});
@@ -924,6 +930,9 @@ function bindDrawer() {
     }
     listen('pointerdown', remember);
     listen('focusin', remember);
+    listen('focusout', e => {
+        if (!e.relatedTarget && e.target === last && visible(last) && !activeDialog()) last = null;
+    });
     listen('close', e => {
         const entry = returns.get(e.target);
         returns.delete(e.target);
@@ -943,10 +952,14 @@ function bindDrawer() {
             return;
         }
         if (e.target.closest('a,button,input,select,textarea,ui-radio,[role=menuitem]') || window.getSelection()?.toString()) return;
-        e.target.closest('tr')?.querySelector('[data-row-open]')?.click();
+        const row = e.target.closest('tr')?.querySelector('[data-row-open]');
+        if (row) {
+            last = row;
+            row.click();
+        }
     });
     listen('keydown', e => {
-        if (!open || activeDialog() || sidebar.querySelector(':popover-open')) return;
+        if (!open || activeDialog() || sidebar.querySelector('ui-menu:popover-open')) return;
         if (e.key === 'Escape') {
             e.preventDefault();
             e.stopPropagation();

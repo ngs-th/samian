@@ -10,7 +10,7 @@
             <flux:button type="submit" variant="primary" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 w-full">เข้าสู่ระบบ</flux:button>
 
             <flux:text size="sm" class="text-center">
-                ยังไม่มีบัญชี? <flux:link href="{{ route('register') }}">สมัครใช้งาน</flux:link>
+                ยังไม่มีบัญชี? <flux:link class="inline-flex min-h-11 min-w-11 items-center lg:min-h-6" href="{{ route('register') }}">สมัครใช้งาน</flux:link>
             </flux:text>
         </form>
     </flux:card>

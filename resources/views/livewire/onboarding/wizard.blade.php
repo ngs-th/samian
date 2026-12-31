@@ -58,8 +58,8 @@
                 @endif
 
                 <div class="flex flex-wrap justify-between gap-3">
-                    <flux:button type="button" variant="ghost" wire:click="backToType" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 h-auto! whitespace-normal!">ย้อนกลับ</flux:button>
-                    <flux:button type="submit" variant="primary" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 h-auto! whitespace-normal!">ถัดไป</flux:button>
+                    <flux:button type="button" variant="ghost" wire:click="backToType" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8">ย้อนกลับ</flux:button>
+                    <flux:button type="submit" variant="primary" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8">ถัดไป</flux:button>
                 </div>
             </form>
         </flux:card>
@@ -77,7 +77,7 @@
                         <flux:heading>เชื่อม AI agent ผ่าน MCP</flux:heading>
                         <flux:subheading size="sm">จะเปิดใช้งานในรอบถัดไป</flux:subheading>
                     </div>
-                    <flux:button variant="outline" size="sm" disabled class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control! h-auto max-w-full min-w-0 whitespace-normal!">ตั้งค่า</flux:button>
+                    <flux:button variant="outline" size="sm" disabled class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control! h-auto min-w-0">ตั้งค่า</flux:button>
                 </flux:card>
 
                 <flux:card :highlight="false" class="shadow-none! rounded! min-w-0 wrap-anywhere flex flex-wrap items-center justify-between gap-3 dark:bg-surface-overlay!">
@@ -85,12 +85,12 @@
                         <flux:heading>จับคู่แอปมือถือ</flux:heading>
                         <flux:subheading size="sm">จะเปิดใช้งานในรอบถัดไป</flux:subheading>
                     </div>
-                    <flux:button variant="outline" size="sm" disabled class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control! h-auto max-w-full min-w-0 whitespace-normal!">ตั้งค่า</flux:button>
+                    <flux:button variant="outline" size="sm" disabled class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 border-border-control! h-auto min-w-0">ตั้งค่า</flux:button>
                 </flux:card>
 
                 <div class="flex flex-wrap justify-between gap-3">
-                    <flux:button type="button" variant="ghost" wire:click="finish" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 h-auto! min-w-0 whitespace-normal!">ทำทีหลัง</flux:button>
-                    <flux:button type="button" variant="primary" wire:click="finish" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 h-auto! min-w-0 whitespace-normal!">เริ่มใช้งาน</flux:button>
+                    <flux:button type="button" variant="ghost" wire:click="finish" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 min-w-0">ทำทีหลัง</flux:button>
+                    <flux:button type="button" variant="primary" wire:click="finish" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 min-w-0">เริ่มใช้งาน</flux:button>
                 </div>
             </div>
         </flux:card>

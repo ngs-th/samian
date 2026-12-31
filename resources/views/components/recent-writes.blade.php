@@ -17,6 +17,6 @@
                 </ol>
             </section>
         @endforeach
-        <flux:modal.close><flux:button variant="ghost" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8 min-h-11">ปิด</flux:button></flux:modal.close>
+        <flux:modal.close><flux:button variant="ghost" class="h-auto! min-h-11 min-w-11 max-w-full whitespace-normal! wrap-anywhere py-2 lg:min-h-8">ปิด</flux:button></flux:modal.close>
     </div>
 </flux:modal>
