@@ -1,9 +1,5 @@
 {
  "breakpoint": {
-  "views/livewire/ledger/counterparties.blade.php": 8,
   "views/livewire/ledger/settings.blade.php": 3
- },
- "raw-control": {
-  "views/livewire/ledger/counterparties.blade.php": 2
  }
 }
