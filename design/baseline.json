@@ -1,6 +1,5 @@
 {
  "breakpoint": {
-  "views/livewire/ledger/allocations.blade.php": 1,
   "views/livewire/ledger/counterparties.blade.php": 8,
   "views/livewire/ledger/settings.blade.php": 3,
   "views/livewire/ledger/transactions.blade.php": 3
