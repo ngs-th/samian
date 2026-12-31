@@ -5,7 +5,6 @@ usage: python3 -I tools/design/design_check.py <target-ref>   (default: origin/m
 
 1. Fails when the target ref does not exist.
 2. Checks both target and working rules against the TARGET baseline.
-   On first introduction, derive only the approved legacy exceptions from target resources.
 3. Runs check_ui.py on resources against that baseline (fails when a rule rises above it).
 4. Compares contrast pairs with the target's design/tokens.json: a pair must not be removed or have its minimum lowered.
 5. Regenerates tokens.css from tokens.json in a temp dir: fails on a contrast pair below its minimum,
@@ -19,13 +18,6 @@ import json, pathlib, re, subprocess, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools" / "design"
 NAMED = r"(?:red|orange|yellow|green|blue|purple|pink|black|white|gray|grey)"
-
-# On the first merge there is no target ruleset to enforce these IDs yet.
-INITIAL_RULES = {
-    "raw-color", "palette-color", "flux-color", "inline-color", "breakpoint", "css-breakpoint",
-    "shadow-gradient", "raw-control", "raw-text-size", "css-color", "svg-color", "raw-type",
-    "css-shadow-gradient", "callout-tone", "token-opacity", "css-type",
-}
 
 def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True, cwd=ROOT, check=True).stdout
@@ -64,25 +56,6 @@ def run(args):
     r = subprocess.run([sys.executable, "-I", *args], capture_output=True, text=True, cwd=ROOT)
     return r.returncode, (r.stdout + r.stderr).strip()
 
-def initial_baseline(revision, working, baseline, tmp):
-    # No checked-in baseline yet. Only pre-existing controls and breakpoints
-    # may survive, in the same files. Never trust counts from the proposed PR.
-    sources = tmp / "resources"
-    for name in git("ls-tree", "-r", "--name-only", revision, "--", "resources").splitlines():
-        if not name.endswith((".blade.php", ".js")): continue
-        dest = tmp / name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(git("show", f"{revision}:{name}"))
-    code, out = run([str(TOOLS / "check_ui.py"), str(working), str(sources), "--save-baseline", str(baseline)])
-    if code != 0: raise ValueError(f"cannot scan target resources: {out}")
-    counts = json.loads(baseline.read_text())
-    # 7 controls in Blade and 1 button that resources/js/app.js already builds.
-    limits = {"breakpoint": 27, "raw-control": 8}
-    baseline.write_text(json.dumps({k: counts.get(k, {}) for k in limits}))
-    for rule, limit in limits.items():
-        if sum(counts.get(rule, {}).values()) > limit:
-            raise ValueError(f"target exceeds initial {rule} allowance of {limit}")
-
 def pairs(text):
     return {(p["fg"], p["bg"]): (p["min"], set(p.get("modes", ["light", "dark"]))) for p in json.loads(text).get("contrast", [])}
 
@@ -108,23 +81,15 @@ def check(ref, tmp):
     present = set(git("ls-tree", "--name-only", revision, "--", *paths).splitlines())
     working = ROOT / "design/rules.json"
     baseline = tmp / "baseline.json"
-    target_tokens = None
-    required = INITIAL_RULES
-    rulesets = [working]
-    if not present:
-        print(f"NOTE {ref} has no design files yet: first introduction, scanning target resources")
-        initial_baseline(revision, working, baseline, tmp)
-    elif present != set(paths):
+    if present != set(paths):
         print(f"FAIL incomplete design files in {ref}: {sorted(set(paths) - present)}")
         return 1
-    else:
-        target = tmp / "rules.json"
-        target.write_text(git("show", f"{revision}:design/rules.json"))
-        baseline.write_text(git("show", f"{revision}:design/baseline.json"))
-        target_tokens = git("show", f"{revision}:design/tokens.json")
-        required = {r["id"] for r in json.loads(target.read_text())["rules"]}
-        if target.read_text() != working.read_text():
-            rulesets.insert(0, target)
+    target = tmp / "rules.json"
+    target.write_text(git("show", f"{revision}:design/rules.json"))
+    baseline.write_text(git("show", f"{revision}:design/baseline.json"))
+    target_tokens = git("show", f"{revision}:design/tokens.json")
+    required = {r["id"] for r in json.loads(target.read_text())["rules"]}
+    rulesets = [working] if target.read_text() == working.read_text() else [target, working]
 
     ids = [r["id"] for r in json.loads(working.read_text())["rules"]]
     if len(ids) != len(set(ids)): failures.append("duplicate rule ID")
@@ -167,15 +132,11 @@ def check(ref, tmp):
         failures.append("resources/css/app.css must import ./tokens.css once after Flux")
 
     current_tokens = (ROOT / "design/tokens.json").read_text()
-    if target_tokens is None:
-        print(f"NOTE {ref} has no design/tokens.json yet: contrast minimums are not compared")
-    else:
-        now = pairs(current_tokens)
-        for key, (minimum, modes) in pairs(target_tokens).items():
-            if key not in now: failures.append(f"contrast pair removed: {key[0]} on {key[1]}")
-            elif now[key][0] < minimum: failures.append(f"contrast minimum lowered: {key[0]} on {key[1]} {now[key][0]} < {minimum}")
-            elif not modes <= now[key][1]: failures.append(f"contrast modes removed: {key[0]} on {key[1]} {sorted(modes - now[key][1])}")
-
+    now = pairs(current_tokens)
+    for key, (minimum, modes) in pairs(target_tokens).items():
+        if key not in now: failures.append(f"contrast pair removed: {key[0]} on {key[1]}")
+        elif now[key][0] < minimum: failures.append(f"contrast minimum lowered: {key[0]} on {key[1]} {now[key][0]} < {minimum}")
+        elif not modes <= now[key][1]: failures.append(f"contrast modes removed: {key[0]} on {key[1]} {sorted(modes - now[key][1])}")
     code, out = run([str(TOOLS / "build_tokens.py"), "design/tokens.json", str(tmp)])
     print(out)
     if code != 0: failures.append("build_tokens: contrast pair below minimum or bad reference")

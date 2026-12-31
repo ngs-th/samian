@@ -59,3 +59,6 @@
 <span class="border-be-negative/30"></span> {{-- expect: token-opacity --}}
 <span class="text-(--color-text-secondary)/[0.5]"></span> {{-- expect: token-opacity --}}
 <span class="text-[var(--color-info)]/[.3]"></span> {{-- expect: token-opacity --}}
+
+<div style="content: 'test'; font-size: 12px">mixed quotes</div> <!-- expect: raw-type -->
+<div style='content: "test"; font-family: serif'>mixed quotes</div> <!-- expect: raw-type -->

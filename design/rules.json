@@ -106,7 +106,7 @@
     },
     {
       "id": "raw-type",
-      "pattern": "<style\\b|style=[\"'][^\"']*(?:font-(?:size|family)|\\bfont:)|\\.style\\.font\\w*\\s*=|@style\\((?:[^()]|\\([^()]*\\))*font-(?:size|family)|(?<![\\w-])font-\\[(?!\\d)",
+      "pattern": "<style\\b|style\\s*=\\s*(?:\"[^\"]*|'[^']*)(?:font-(?:size|family)|\\bfont:)|\\.style\\.font\\w*\\s*=|@style\\((?:[^()]|\\([^()]*\\))*font-(?:size|family)|(?<![\\w-])font-\\[(?!\\d)",
       "fix": "ใช้ font-display หรือ font-sans และคลาสขนาดตาม token"
     }
   ]
