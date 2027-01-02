@@ -6,10 +6,10 @@
 
     <flux:card size="sm" :highlight="false" class="min-w-0 rounded! shadow-none! bg-surface-raised! wrap-anywhere">
         <div class="flex min-w-0 flex-col gap-4">
-            <x-ds.field filter control="radio" wire:model.live="range" variant="segmented" label="ช่วงเวลาพยากรณ์" data-testid="cashflow-range-tabs">
-                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8" value="30d" label="30 วัน" data-testid="cashflow-range-30d" />
-                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8" value="90d" label="90 วัน" data-testid="cashflow-range-90d" />
-                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8" value="custom" label="กำหนดเอง" data-testid="cashflow-range-custom" />
+            <x-ds.field filter control="radio" wire:model.live="range" variant="pills" label="ช่วงเวลาพยากรณ์" data-testid="cashflow-range-tabs">
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" value="30d" label="30 วัน" data-testid="cashflow-range-30d" />
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" value="90d" label="90 วัน" data-testid="cashflow-range-90d" />
+                <flux:radio class="min-h-11 min-w-11 max-w-full justify-center text-center whitespace-normal! wrap-anywhere lg:min-h-8 data-checked:underline" value="custom" label="กำหนดเอง" data-testid="cashflow-range-custom" />
             </x-ds.field>
 
             @if ($range === 'custom')
@@ -32,7 +32,7 @@
         <x-ds.empty title="โหลดพยากรณ์ไม่สำเร็จ" data-testid="cashflow-error" button-id="cashflow-retry" state="error" />
     @elseif ($forecast !== null)
         @if ($forecast['overdue']['count'] > 0)
-            <flux:callout data-caution icon="exclamation-triangle" class="rounded! shadow-none!" data-testid="cashflow-overdue-callout">
+            <flux:callout data-danger icon="exclamation-triangle" class="rounded! shadow-none!" data-testid="cashflow-overdue-callout">
                 <flux:callout.heading>มีรายการค้างเกินกำหนด {{ $forecast['overdue']['count'] }} รายการ (ก่อนวันนี้)</flux:callout.heading>
                 <flux:callout.text>
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -57,12 +57,12 @@
             </flux:card>
             <flux:card size="sm" :highlight="false" class="min-w-0 rounded! shadow-none! bg-surface-raised! wrap-anywhere">
                 <flux:text size="sm" class="text-text-secondary">ยอดคาดการณ์สิ้นช่วง</flux:text>
-                <x-ds.money :satang="$forecast['endingBalanceSatang']" size="stat" :mode="$forecast['endingBalanceSatang'] < 0 ? 'overdue' : 'balance'" data-testid="cashflow-ending-balance" class="mt-1" />
+                <x-ds.money :satang="$forecast['endingBalanceSatang']" size="stat" mode="balance" data-testid="cashflow-ending-balance" class="mt-1" />
                 <flux:text size="sm" class="mt-1 text-text-secondary">{{ $rangeLabel }}</flux:text>
             </flux:card>
             <flux:card size="sm" :highlight="false" class="min-w-0 rounded! shadow-none! bg-surface-raised! wrap-anywhere">
                 <flux:text size="sm" class="text-text-secondary">ต่ำสุดในช่วงนี้</flux:text>
-                <x-ds.money :satang="$forecast['lowestBalanceSatang']" size="stat" :mode="$forecast['lowestBalanceSatang'] < 0 ? 'overdue' : 'balance'" data-testid="cashflow-lowest-balance" class="mt-1" />
+                <x-ds.money :satang="$forecast['lowestBalanceSatang']" size="stat" mode="balance" data-testid="cashflow-lowest-balance" class="mt-1" />
                 <flux:text size="sm" class="mt-1 text-text-secondary">วันที่ {{ $satang::thaiDate($forecast['lowestDate']) }}</flux:text>
             </flux:card>
         </div>
@@ -72,7 +72,7 @@
                 <div class="min-w-0">
                     <flux:heading size="lg" level="2">กราฟกระแสเงินสดคาดการณ์</flux:heading>
                     <flux:text size="sm" class="mt-1 text-text-secondary" data-testid="cashflow-lowest-summary">
-                        ต่ำสุด <x-ds.money :satang="$forecast['lowestBalanceSatang']" :mode="$forecast['lowestBalanceSatang'] < 0 ? 'overdue' : 'balance'" /> วันที่ {{ $satang::thaiDate($forecast['lowestDate']) }}
+                        ต่ำสุด <x-ds.money :satang="$forecast['lowestBalanceSatang']" mode="balance" /> วันที่ {{ $satang::thaiDate($forecast['lowestDate']) }}
                     </flux:text>
                 </div>
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary">
@@ -84,12 +84,13 @@
             <flux:card.body class="min-w-0">
                 @if ($svg !== null)
                     @php
+                        $spokenSigned = static fn (int $v): string => ($v < 0 ? 'ติดลบ ' : '').$satang::words($v);
                         $ariaChart = sprintf(
                             'กราฟกระแสเงินสดคาดการณ์ %s: ยอดเงินจริงเริ่มต้น %s ยอดคาดการณ์สิ้นช่วง %s ต่ำสุด %s วันที่ %s',
                             $rangeLabel,
-                            $satang::words($forecast['realCashSatang']),
-                            $satang::words($forecast['endingBalanceSatang']),
-                            $satang::words($forecast['lowestBalanceSatang']),
+                            $spokenSigned($forecast['realCashSatang']),
+                            $spokenSigned($forecast['endingBalanceSatang']),
+                            $spokenSigned($forecast['lowestBalanceSatang']),
                             $satang::thaiDate($forecast['lowestDate']),
                         );
                     @endphp
@@ -173,21 +174,23 @@
                                         <div class="mt-0.5 text-sm text-text-secondary lg:hidden">
                                             {{ $satang::thaiDate($row['date']) }} · <x-ds.status inset="top bottom">{{ $row['sourceLabel'] }}</x-ds.status>
                                         </div>
-                                        <div class="mt-2 flex flex-wrap items-baseline justify-between gap-2 text-sm lg:hidden">
-                                            <span class="text-text-secondary">{{ $row['signedSatang'] >= 0 ? 'ยอดรับ' : 'ยอดจ่าย' }}</span>
-                                            <x-ds.money :satang="abs($row['signedSatang'])" :mode="$row['signedSatang'] >= 0 ? 'income' : 'expense'" />
-                                        </div>
-                                        <div class="mt-1 flex flex-wrap items-baseline justify-between gap-2 text-sm lg:hidden">
-                                            <span class="text-text-secondary">คาดว่าเหลือ</span>
-                                            <x-ds.money :satang="$row['projectedBalanceSatang']" :mode="$row['projectedBalanceSatang'] < 0 ? 'overdue' : 'balance'" />
-                                        </div>
+                                        <dl class="mt-2 flex flex-col gap-1 text-sm lg:hidden">
+                                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                                <dt class="text-text-secondary">{{ $row['signedSatang'] >= 0 ? 'ยอดรับ' : 'ยอดจ่าย' }}</dt>
+                                                <dd class="min-w-0 text-end"><x-ds.money :satang="abs($row['signedSatang'])" :mode="$row['signedSatang'] >= 0 ? 'income' : 'expense'" /></dd>
+                                            </div>
+                                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                                <dt class="text-text-secondary">คาดว่าเหลือ</dt>
+                                                <dd class="min-w-0 text-end"><x-ds.money :satang="$row['projectedBalanceSatang']" mode="balance" /></dd>
+                                            </div>
+                                        </dl>
                                     </flux:table.cell>
                                     <flux:table.cell class="hidden lg:table-cell"><x-ds.status inset="top bottom">{{ $row['sourceLabel'] }}</x-ds.status></flux:table.cell>
                                     <flux:table.cell align="end" class="hidden lg:table-cell">
                                         <x-ds.money :satang="abs($row['signedSatang'])" :mode="$row['signedSatang'] >= 0 ? 'income' : 'expense'" />
                                     </flux:table.cell>
                                     <flux:table.cell align="end" class="hidden lg:table-cell">
-                                        <x-ds.money :satang="$row['projectedBalanceSatang']" :mode="$row['projectedBalanceSatang'] < 0 ? 'overdue' : 'balance'" />
+                                        <x-ds.money :satang="$row['projectedBalanceSatang']" mode="balance" />
                                     </flux:table.cell>
                                 </flux:table.row>
                             @endforeach

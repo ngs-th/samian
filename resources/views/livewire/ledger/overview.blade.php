@@ -5,18 +5,20 @@
         <x-ds.money :satang="$totalSatang" size="hero" data-testid="money-hero" class="mt-1" />
         <flux:text size="sm" class="mt-2 text-text-secondary">ไม่รวมกระเป๋าจัดสรร</flux:text>
         @if ($summary !== null)
-            <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border-subtle pt-3 text-sm text-text-secondary" data-testid="overview-summary-strip">
+            <div class="mt-3 flex flex-col items-start gap-y-1 border-t border-border-subtle pt-3 text-sm text-text-secondary lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-3" data-testid="overview-summary-strip">
                 <span>รอรับ <x-ds.money :satang="$summary['openReceivableSatang']" mode="reference" /></span>
-                <span aria-hidden="true">·</span>
+                <span class="hidden lg:inline" aria-hidden="true">·</span>
                 <span>รอจ่าย <x-ds.money :satang="$summary['openPayableSatang']" mode="reference" /></span>
-                <span aria-hidden="true">·</span>
-                <span>
-                    VAT/WHT เดือนนี้
-                    @if ($summary['monthVatSatang'] > 0 || $summary['monthWhtSatang'] > 0)
-                        (VAT <x-ds.money :satang="$summary['monthVatSatang']" mode="vat" /> · WHT <x-ds.money :satang="$summary['monthWhtSatang']" mode="wht" />)
-                    @endif
+                <span class="hidden lg:inline" aria-hidden="true">·</span>
+                <span class="inline-flex flex-wrap items-center gap-x-2">
+                    <span>
+                        VAT/WHT เดือนนี้
+                        @if ($summary['monthVatSatang'] > 0 || $summary['monthWhtSatang'] > 0)
+                            (VAT <x-ds.money :satang="$summary['monthVatSatang']" mode="vat" /> · WHT <x-ds.money :satang="$summary['monthWhtSatang']" mode="wht" />)
+                        @endif
+                    </span>
+                    <flux:link class="inline-flex min-h-11 min-w-11 items-center justify-center underline lg:min-h-6 lg:min-w-0 lg:justify-start" href="{{ route('tenant.tax', ['tenant' => $tenant->id]) }}" data-testid="overview-tax-link">ดูสรุป</flux:link>
                 </span>
-                <flux:link class="inline-flex min-h-11 items-center underline lg:min-h-6" href="{{ route('tenant.tax', ['tenant' => $tenant->id]) }}" data-testid="overview-tax-link">ดูสรุป</flux:link>
             </div>
         @endif
     </flux:card>
@@ -51,7 +53,7 @@
                                     </span>
                                     <x-ds.money :satang="$summary['overduePayableSatang']" mode="overdue" class="ms-1" />
                                 </div>
-                                <flux:link class="inline-flex min-h-11 items-center underline lg:min-h-6" href="{{ route('tenant.pending', ['tenant' => $tenant->id, 'direction' => 'payable', 'filter' => 'overdue']) }}" data-testid="overview-overdue-payable-link">ดู</flux:link>
+                                <flux:link class="inline-flex min-h-11 min-w-11 items-center justify-center underline lg:min-h-6 lg:min-w-0 lg:justify-start" href="{{ route('tenant.pending', ['tenant' => $tenant->id, 'direction' => 'payable', 'filter' => 'overdue']) }}" data-testid="overview-overdue-payable-link">ดู</flux:link>
                             </div>
                         @endif
                         @if ($summary['overdueReceivableCount'] > 0)
@@ -66,7 +68,7 @@
                                     </span>
                                     <x-ds.money :satang="$summary['overdueReceivableSatang']" mode="reference" class="ms-1" />
                                 </div>
-                                <flux:link class="inline-flex min-h-11 items-center underline lg:min-h-6" href="{{ route('tenant.pending', ['tenant' => $tenant->id, 'direction' => 'receivable', 'filter' => 'overdue']) }}" data-testid="overview-overdue-receivable-link">ดู</flux:link>
+                                <flux:link class="inline-flex min-h-11 min-w-11 items-center justify-center underline lg:min-h-6 lg:min-w-0 lg:justify-start" href="{{ route('tenant.pending', ['tenant' => $tenant->id, 'direction' => 'receivable', 'filter' => 'overdue']) }}" data-testid="overview-overdue-receivable-link">ดู</flux:link>
                             </div>
                         @endif
                         @if ($summary['due7PayableCount'] > 0 || $summary['due7ReceivableCount'] > 0)
@@ -75,7 +77,7 @@
                                     <x-ds.status>ใกล้ครบกำหนด</x-ds.status>
                                     <span class="ms-1">ครบกำหนด 7 วัน: รอจ่าย {{ $summary['due7PayableCount'] }} · รอรับ {{ $summary['due7ReceivableCount'] }}</span>
                                 </div>
-                                <flux:link class="inline-flex min-h-11 items-center underline lg:min-h-6" href="{{ route('tenant.pending', ['tenant' => $tenant->id, 'direction' => $due7Direction, 'filter' => 'next7']) }}" data-testid="overview-due-7d-link">ดู</flux:link>
+                                <flux:link class="inline-flex min-h-11 min-w-11 items-center justify-center underline lg:min-h-6 lg:min-w-0 lg:justify-start" href="{{ route('tenant.pending', ['tenant' => $tenant->id, 'direction' => $due7Direction, 'filter' => 'next7']) }}" data-testid="overview-due-7d-link">ดู</flux:link>
                             </div>
                         @endif
                     </div>
@@ -88,7 +90,7 @@
                 <div class="min-w-0">
                     <flux:heading size="lg" level="2">กระแสเงินสด 30 วันข้างหน้า (ประมาณการ)</flux:heading>
                     <flux:text size="sm" class="mt-1 text-text-secondary" data-testid="overview-cashflow-lowest">
-                        ต่ำสุด <x-ds.money :satang="$summary['forecast30']['lowestBalanceSatang']" :mode="$summary['forecast30']['lowestBalanceSatang'] < 0 ? 'overdue' : 'balance'" /> วันที่ {{ $satang::thaiDate($summary['forecast30']['lowestDate']) }}
+                        ต่ำสุด <x-ds.money :satang="$summary['forecast30']['lowestBalanceSatang']" mode="balance" /> วันที่ {{ $satang::thaiDate($summary['forecast30']['lowestDate']) }}
                     </flux:text>
                 </div>
                 <flux:link class="inline-flex min-h-11 items-center lg:min-h-6" href="{{ route('tenant.cashflow', ['tenant' => $tenant->id]) }}" data-testid="overview-cashflow-link">ดูรายละเอียด</flux:link>
@@ -96,11 +98,12 @@
             <flux:card.body class="min-w-0">
                 @if ($svg30 !== null)
                     @php
+                        $spokenSigned = static fn (int $v): string => ($v < 0 ? 'ติดลบ ' : '').$satang::words($v);
                         $aria30 = sprintf(
                             'กราฟเส้นประพยากรณ์กระแสเงินสด 30 วันข้างหน้า: เริ่มต้น %s สิ้นช่วง %s ต่ำสุด %s วันที่ %s',
-                            $satang::words($summary['forecast30']['realCashSatang']),
-                            $satang::words($summary['forecast30']['endingBalanceSatang']),
-                            $satang::words($summary['forecast30']['lowestBalanceSatang']),
+                            $spokenSigned($summary['forecast30']['realCashSatang']),
+                            $spokenSigned($summary['forecast30']['endingBalanceSatang']),
+                            $spokenSigned($summary['forecast30']['lowestBalanceSatang']),
                             $satang::thaiDate($summary['forecast30']['lowestDate']),
                         );
                     @endphp
