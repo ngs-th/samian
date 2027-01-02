@@ -3,10 +3,13 @@
 namespace App\Domain\Backup;
 
 use App\Domain\Ledger\LedgerDatabase;
+use App\Domain\Ledger\LedgerSchema;
 use App\Domain\Tenant\Contracts\TenantDatabaseProvisioner;
 use App\Domain\Tenant\Contracts\TenantRegistry;
 use App\Domain\Tenant\Exceptions\InvalidTenantState;
+use App\Domain\Tenant\Manifest;
 use App\Domain\Tenant\Support\TenantContext;
+use App\Domain\Tenant\Support\TenantSchemaUpgrader;
 use App\Domain\Tenant\Tenant;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -44,12 +47,19 @@ final class TenantBackup
         'recurring_schedules',
     ];
 
+    /** Minimum schema version whose backup format this build can restore (E02-REQ-23). */
+    private const MIN_RESTORE_SCHEMA = '4';
+
+    /** Schema versions this build can step through with TenantSchemaUpgrader. */
+    private const UPGRADEABLE_SCHEMAS = ['4', '5', '6'];
+
     public function __construct(
         private readonly TenantRegistry $registry,
         private readonly TenantDatabaseProvisioner $provisioner,
         private readonly TenantContext $context,
         private readonly LedgerDatabase $ledgerDatabase,
         private readonly string $root,
+        private readonly ?TenantSchemaUpgrader $upgrader = null,
     ) {}
 
     public static function defaultRoot(): string
@@ -143,6 +153,10 @@ final class TenantBackup
             throw new RuntimeException('SNAPSHOT_INTEGRITY_FAILED');
         }
 
+        // Check the backup against its own declared schema version before any
+        // upgrade, so v4/v5 snapshots are never compared to current-only tables.
+        $backupVersion = $this->assertBackupSchemaVersion($meta);
+
         $stagingRoot = rtrim($this->root, '/').'/staging/'.$tenantId.'/'.bin2hex(random_bytes(8));
         $staged = $stagingRoot.'/tenant.sqlite';
         $this->ensureDir($stagingRoot);
@@ -153,7 +167,7 @@ final class TenantBackup
             $stagedDigest = $this->fingerprintPath($staged, $tenantId);
             unset($stagedDigest['_path']);
 
-            $this->assertStagedMatchesManifest($tenant, $meta, $stagedDigest);
+            $this->assertStagedMatchesManifest($tenant, $meta, $stagedDigest, $backupVersion);
             // Recompute the snapshot's write marker from the staged SQLite file
             // itself; the manifest sidecar is never the sole source of truth.
             if (($stagedDigest['write_marker'] ?? null) !== ($meta['write_marker'] ?? null)) {
@@ -161,21 +175,39 @@ final class TenantBackup
             }
             $meta['write_marker'] = $stagedDigest['write_marker'];
 
+            $upgradeSteps = $this->upgradeStagedCopy($staged, $tenantId, $backupVersion);
+            $upgradedDigest = $this->fingerprintPath($staged, $tenantId);
+            unset($upgradedDigest['_path']);
+            $this->assertUpgradedMatchesSource($meta, $upgradedDigest, $upgradeSteps);
+            // After upgrade, the staged digest (including its write marker) is
+            // the trusted baseline for post-snapshot write detection against the
+            // live database, while $source keeps the original manifest.
+            $source = $meta;
+            $meta = array_merge($meta, $upgradedDigest, [
+                'schema_version' => $backupVersion,
+                'source_write_marker' => $stagedDigest['write_marker'],
+            ]);
+
             $live = $this->fingerprint($tenant);
             $postSnapshot = $this->diff($meta, $live);
 
             $result = [
                 'tenant_id' => $tenant->id,
                 'snapshot_id' => $snapshotId,
-                'schema_version' => $tenant->schemaVersion,
+                'schema_version' => Manifest::SCHEMA_VERSION,
+                'upgraded_from_schema_version' => $backupVersion !== Manifest::SCHEMA_VERSION ? $backupVersion : null,
+                'upgrade_steps' => $upgradeSteps,
                 'verified' => [
                     'tenant_id' => $tenant->id,
-                    'schema_version' => $tenant->schemaVersion === (string) ($meta['schema_version'] ?? ''),
-                    'counts' => $stagedDigest['counts'] === $meta['counts'],
-                    'account_balances' => $stagedDigest['accounts'] === $meta['accounts'],
-                    'tax_sums' => $stagedDigest['tax_sums'] === $meta['tax_sums'],
+                    'schema_version' => $upgradedDigest['schema_version'] === Manifest::SCHEMA_VERSION,
+                    'counts' => $upgradedDigest['counts'] === $source['counts'],
+                    'account_balances' => $upgradedDigest['accounts'] === $source['accounts'],
+                    'tax_sums' => $upgradedDigest['tax_sums'] === $source['tax_sums'],
                     'staged_db_sha256' => hash_file('sha256', $staged),
                     'snapshot_db_sha256' => $meta['db_sha256'],
+                    'post_upgrade_db_sha256' => hash_file('sha256', $staged),
+                    'source_schema_version' => $backupVersion,
+                    'post_upgrade_schema_version' => $upgradedDigest['schema_version'],
                 ],
                 'snapshot' => $this->businessView($meta),
                 'live' => $this->businessView($live),
@@ -291,7 +323,6 @@ final class TenantBackup
         if (($stored['schema_version'] ?? null) !== $tenant->schemaVersion) {
             throw new RuntimeException('SNAPSHOT_SCHEMA_MISMATCH');
         }
-
         $pdo = $this->openReadOnly($dbFile);
         try {
             $sums = [];
@@ -319,9 +350,9 @@ final class TenantBackup
      * @param  array<string, mixed>  $meta
      * @param  array<string, mixed>  $staged
      */
-    private function assertStagedMatchesManifest(Tenant $tenant, array $meta, array $staged): void
+    private function assertStagedMatchesManifest(Tenant $tenant, array $meta, array $staged, string $backupVersion): void
     {
-        if (($meta['schema_version'] ?? null) !== $tenant->schemaVersion) {
+        if (($meta['schema_version'] ?? null) !== $backupVersion) {
             throw new RuntimeException('RESTORE_SCHEMA_MISMATCH');
         }
 
@@ -329,7 +360,7 @@ final class TenantBackup
             throw new RuntimeException('RESTORE_TENANT_MISMATCH');
         }
 
-        if (($staged['schema_version'] ?? null) !== $tenant->schemaVersion) {
+        if (($staged['schema_version'] ?? null) !== $backupVersion) {
             throw new RuntimeException('RESTORE_SCHEMA_MISMATCH');
         }
 
@@ -359,6 +390,165 @@ final class TenantBackup
 
         if ($staged['reversal_links'] !== $meta['reversal_links']) {
             throw new RuntimeException('RESTORE_LINK_MISMATCH');
+        }
+    }
+
+    /**
+     * Validate the backup against its own declared schema version before any
+     * upgrade runs: known, supported (>= v4, <= current), and consistent across
+     * manifest, tenant_meta and PRAGMA user_version.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    private function assertBackupSchemaVersion(array $meta): string
+    {
+        $declared = $meta['schema_version'] ?? null;
+        if (! is_string($declared) || ! in_array($declared, Manifest::KNOWN_SCHEMAS, true)) {
+            throw new RuntimeException('RESTORE_SCHEMA_UNSUPPORTED');
+        }
+        if (version_compare($declared, self::MIN_RESTORE_SCHEMA, '<')
+            || version_compare($declared, Manifest::SCHEMA_VERSION, '>')
+            || ! in_array($declared, [...self::UPGRADEABLE_SCHEMAS, Manifest::SCHEMA_VERSION], true)) {
+            throw new RuntimeException('RESTORE_SCHEMA_UNSUPPORTED');
+        }
+
+        return $declared;
+    }
+
+    /**
+     * Upgrade the isolated staged copy one version per transaction using the
+     * tenant schema upgrader (E02-REQ-22), then restore the full ledger guard
+     * set before cutover. Never touches the live database.
+     *
+     * @return list<string> executed version transitions
+     */
+    private function upgradeStagedCopy(string $stagedPath, string $tenantId, string $backupVersion): array
+    {
+        $steps = [];
+        if ($backupVersion === Manifest::SCHEMA_VERSION) {
+            return $steps;
+        }
+
+        $this->setDeleteJournalMode($stagedPath);
+        $this->removeUpgradeTriggers($stagedPath);
+        $upgrader = $this->upgrader ?? new TenantSchemaUpgrader;
+        $this->assertStagedSchemaVersion($stagedPath, $tenantId, $backupVersion);
+        $version = $backupVersion;
+        while ($version !== Manifest::SCHEMA_VERSION) {
+            if (! in_array($version, self::UPGRADEABLE_SCHEMAS, true)) {
+                throw new RuntimeException('RESTORE_SCHEMA_UNSUPPORTED');
+            }
+            $next = (string) ((int) $version + 1);
+            $upgrader->upgrade($stagedPath, $next);
+            $this->assertStagedSchemaVersion($stagedPath, $tenantId, $next);
+            $steps[] = $version.'->'.$next;
+            $version = $next;
+        }
+
+        $pdo = new PDO('sqlite:'.$stagedPath, null, null, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        try {
+            $pdo->exec('PRAGMA foreign_keys = ON');
+            $pdo->exec('BEGIN IMMEDIATE');
+            LedgerSchema::installGuards($pdo);
+            LedgerSchema::replaceLedgerTransactionTriggers($pdo);
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) {
+            try {
+                $pdo->exec('ROLLBACK');
+            } catch (Throwable) {
+            }
+            throw new RuntimeException('RESTORE_UPGRADE_FAILED', 0, $e);
+        } finally {
+            $pdo = null;
+        }
+
+        $this->assertSqliteIntegrity($stagedPath);
+
+        return $steps;
+    }
+
+    /**
+     * Staged upgrades run outside LedgerWriter; drop old triggers so upgrade
+     * transactions can run, then install the full current guard set above.
+     */
+    private function removeUpgradeTriggers(string $stagedPath): void
+    {
+        $pdo = $this->openReadOnly($stagedPath);
+        try {
+            $triggers = $pdo->query("SELECT name FROM sqlite_master WHERE type = 'trigger'")->fetchAll(PDO::FETCH_COLUMN);
+        } finally {
+            $pdo = null;
+        }
+        if ($triggers === []) {
+            return;
+        }
+        $db = new SQLite3($stagedPath, SQLITE3_OPEN_READWRITE);
+        try {
+            $db->busyTimeout(10000);
+            foreach ($triggers as $name) {
+                if (is_string($name)) {
+                    $db->exec('DROP TRIGGER IF EXISTS "'.str_replace('"', '""', $name).'"');
+                }
+            }
+        } finally {
+            $db->close();
+        }
+    }
+
+    private function assertStagedSchemaVersion(string $dbPath, string $tenantId, string $expected): void
+    {
+        $pdo = $this->openReadOnly($dbPath);
+        try {
+            $meta = $pdo->query('SELECT tenant_id, schema_version, protection FROM tenant_meta WHERE id = 1')->fetch(PDO::FETCH_ASSOC) ?: [];
+            if (($meta['tenant_id'] ?? null) !== $tenantId
+                || ($meta['schema_version'] ?? null) !== $expected
+                || ($meta['protection'] ?? null) !== Manifest::PROTECTION) {
+                throw new RuntimeException('RESTORE_UPGRADE_FAILED');
+            }
+            $userVersion = (string) $pdo->query('PRAGMA user_version')->fetchColumn();
+            if ($userVersion !== '0' && $userVersion !== $expected) {
+                throw new RuntimeException('RESTORE_SCHEMA_MISMATCH');
+            }
+        } finally {
+            $pdo = null;
+        }
+    }
+
+    /**
+     * Re-verify integrity, preserved row counts and integer-satang totals after
+     * the staged upgrade. Every numeric total must remain identical to the
+     * source backup; newer tables start empty.
+     *
+     * @param  array<string, mixed>  $source
+     * @param  array<string, mixed>  $upgraded
+     * @param  list<string>  $steps
+     */
+    private function assertUpgradedMatchesSource(array $source, array $upgraded, array $steps): void
+    {
+        if ($upgraded['schema_version'] !== Manifest::SCHEMA_VERSION) {
+            throw new RuntimeException('RESTORE_UPGRADE_FAILED');
+        }
+        if ($upgraded['tenant_id'] !== ($source['tenant_id'] ?? null)) {
+            throw new RuntimeException('RESTORE_TENANT_MISMATCH');
+        }
+        if (($source['accounts'] ?? []) !== $upgraded['accounts']
+            || ($source['buckets'] ?? []) !== $upgraded['buckets']
+            || ($source['transactions'] ?? []) !== $upgraded['transactions']
+            || ($source['counterparties'] ?? []) !== $upgraded['counterparties']
+            || ($source['tax_sums'] ?? []) !== $upgraded['tax_sums']
+            || ($source['reversal_links'] ?? []) !== $upgraded['reversal_links']
+            || ($source['total_real_satang'] ?? null) !== $upgraded['total_real_satang']) {
+            throw new RuntimeException('RESTORE_UPGRADE_DATA_MISMATCH');
+        }
+        if ($steps !== []) {
+            foreach (self::COUNT_TABLES as $table) {
+                if ((int) ($source['counts'][$table] ?? 0) !== (int) ($upgraded['counts'][$table] ?? 0)) {
+                    throw new RuntimeException('RESTORE_COUNT_MISMATCH');
+                }
+            }
         }
     }
 

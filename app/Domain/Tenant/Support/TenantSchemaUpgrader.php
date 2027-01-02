@@ -18,8 +18,13 @@ use Throwable;
  */
 final class TenantSchemaUpgrader
 {
-    public function upgrade(string $dbPath): void
+    public function upgrade(string $dbPath, ?string $targetVersion = null): void
     {
+        $target = $targetVersion ?? Manifest::SCHEMA_VERSION;
+        if (! in_array($target, Manifest::KNOWN_SCHEMAS, true)) {
+            throw new InvalidTenantState('TENANT_SCHEMA_UNSUPPORTED');
+        }
+
         try {
             $pdo = new PDO('sqlite:'.$dbPath, null, null, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -36,10 +41,13 @@ final class TenantSchemaUpgrader
             try {
                 // A concurrent opener may already have finished either step.
                 $version = (string) $pdo->query('SELECT schema_version FROM tenant_meta WHERE id = 1')->fetchColumn();
-                if ($version === Manifest::SCHEMA_VERSION) {
+                if ($version === $target) {
                     $pdo->exec('COMMIT');
 
                     return;
+                }
+                if ($version === Manifest::SCHEMA_VERSION) {
+                    throw new InvalidTenantState('TENANT_SCHEMA_UNSUPPORTED');
                 }
                 match ($version) {
                     '4' => $this->addCounterparties($pdo),
@@ -60,7 +68,7 @@ final class TenantSchemaUpgrader
                 }
                 throw $e instanceof InvalidTenantState ? $e : new InvalidTenantState('TENANT_SCHEMA_UPGRADE_FAILED');
             }
-        } while ($next !== Manifest::SCHEMA_VERSION);
+        } while ($next !== $target);
     }
 
     private function addCounterparties(PDO $pdo): void
