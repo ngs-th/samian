@@ -9,6 +9,8 @@
         <livewire:ledger.overview />
     @elseif ($pageKey === 'settings')
         <livewire:ledger.settings />
+    @elseif ($pageKey === 'cashflow')
+        <livewire:ledger.cashflow />
     @elseif ($pageKey === 'pending')
         <livewire:ledger.pending />
     @elseif ($pageKey === 'recurring')
