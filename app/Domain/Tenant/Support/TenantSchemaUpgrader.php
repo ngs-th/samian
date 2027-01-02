@@ -12,8 +12,9 @@ use Throwable;
  * Step-by-step transactional per-tenant SQLite schema upgrade (E02-REQ-22).
  * Each version step runs in its own IMMEDIATE transaction: v4 -> v5 adds
  * counterparties and ledger counterparty columns; v5 -> v6 adds pending
- * receivables/payables and settlement links. Re-running is a no-op; unknown
- * versions fail closed.
+ * receivables/payables and settlement links; v6 -> v7 adds recurring bill
+ * schedules and the recurring-period dedup index. Re-running is a no-op;
+ * unknown versions fail closed.
  */
 final class TenantSchemaUpgrader
 {
@@ -42,7 +43,7 @@ final class TenantSchemaUpgrader
                 }
                 match ($version) {
                     '4' => $this->addCounterparties($pdo),
-                    '5' => LedgerSchema::installPendingTables($pdo),
+                    '5', '6' => LedgerSchema::installPendingTables($pdo),
                     default => throw new InvalidTenantState('TENANT_SCHEMA_UNSUPPORTED'),
                 };
                 $next = (string) ((int) $version + 1);

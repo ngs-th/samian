@@ -6,7 +6,7 @@ final class Manifest
 {
     public const FORMAT_VERSION = '1.0';
 
-    public const SCHEMA_VERSION = '6';
+    public const SCHEMA_VERSION = '7';
 
     public const PROTECTION = 'plaintext';
 
@@ -17,7 +17,7 @@ final class Manifest
      *
      * @var list<string>
      */
-    public const KNOWN_SCHEMAS = ['1', '2', '3', '4', '5', self::SCHEMA_VERSION];
+    public const KNOWN_SCHEMAS = ['1', '2', '3', '4', '5', '6', self::SCHEMA_VERSION];
 
     /**
      * No real encryption key exists in S1; these stay null until the

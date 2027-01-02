@@ -41,6 +41,7 @@ final class TenantBackup
         'counterparties',
         'pending_items',
         'pending_settlements',
+        'recurring_schedules',
     ];
 
     public function __construct(
